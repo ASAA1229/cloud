@@ -30,7 +30,8 @@ Progress (increment 1: tenancy foundation; tests listed are in `src/test`):
 - Done: organizations, projects, memberships with OWNER/ADMIN/MEMBER/VIEWER roles; server-side tenant scoping (outsiders get 404, insufficient role 403); isolation tests (`TenancyIsolationIT`)
 - Done: append-only audit log of changes and denied attempts, readable by ADMIN+
 - Done: Flyway migrations, request validation, RFC 9457 problem-detail error model, request ids
-- Open: choose and run the identity provider (review point RP-3), login/registration/MFA/recovery flows, session/device management, rate limits, threat model review
+- Done (increment 2): Keycloak 26.8.2 chosen (RP-3) and added to the Compose lab with its own database; realm `asaa-cloud` as code with self-registration, mandatory TOTP setup for every new user, optional WebAuthn/passkeys, password policy, brute-force lockout, 5-minute access tokens; console client is public with PKCE S256 and no password grant; tokens carry the `asaa-cloud-api` audience. Verified against a real Keycloak (`KeycloakIntegrationIT`)
+- Open: console login (authorization code + PKCE) in the web console, password recovery (needs an SMTP server), session/device management UI, rate limits, threat model review
 
 ## Stage 2 — Resource control plane
 - Resource catalogue and typed resource metadata
