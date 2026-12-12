@@ -16,11 +16,27 @@ docker compose up --build
 
 Open http://localhost:8080. API: `/api/v1/platform/overview`. Health: `/actuator/health`.
 
+### API (Stage 1, in progress)
+
+Public: the console, `GET /api/v1/platform/overview`, `/actuator/health`, `/actuator/info`. Everything else needs a bearer token from the OIDC provider set in `ASAA_CLOUD_OIDC_ISSUER_URI` (audience `ASAA_CLOUD_OIDC_AUDIENCE`, default `asaa-cloud-api`). With no provider configured, every token is rejected.
+
+| Endpoint | Minimum role |
+|---|---|
+| `GET /api/v1/me`, `GET/POST /api/v1/organizations` | signed in |
+| `GET /api/v1/organizations/{id}`, `.../members`, `.../projects`, `.../projects/{projectId}` | VIEWER |
+| `POST /api/v1/organizations/{id}/projects` | MEMBER |
+| `PUT /api/v1/organizations/{id}/members/{userId}` (OWNER changes need OWNER) | ADMIN |
+| `GET /api/v1/organizations/{id}/audit-events` | ADMIN |
+
+Non-members get 404 for everything in an organization; errors use RFC 9457 problem details. The schema is managed by Flyway (`src/main/resources/db/migration`).
+
 ### Test
 
 ```bash
 ./mvnw verify            # unit tests + integration tests (*IT, need a running Docker engine) + CycloneDX SBOM
 ./mvnw verify -DskipITs  # unit tests only, no Docker needed
+# Without Docker, point the integration tests at an existing empty PostgreSQL database instead:
+#   ASAA_TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/asaacloud_it ASAA_TEST_DATABASE_USER=... ./mvnw verify
 ```
 
 The SBOM is written to `target/classes/META-INF/sbom/application.cdx.json`. The application runs on Spring Boot 4.2.x (open-source support until 2027-12).

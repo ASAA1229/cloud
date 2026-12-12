@@ -23,6 +23,13 @@ This roadmap describes the intended destination and the sequence for building it
 - Flyway migrations, validation, API error model, rate limits
 - Security tests and threat model review
 
+Progress (increment 1: tenancy foundation; tests listed are in `src/test`):
+- Done: API is an OIDC resource server (any standard provider; deny by default; issuer, signature, expiry and audience checked; no provider configured = all tokens rejected)
+- Done: organizations, projects, memberships with OWNER/ADMIN/MEMBER/VIEWER roles; server-side tenant scoping (outsiders get 404, insufficient role 403); isolation tests (`TenancyIsolationIT`)
+- Done: append-only audit log of changes and denied attempts, readable by ADMIN+
+- Done: Flyway migrations, request validation, RFC 9457 problem-detail error model, request ids
+- Open: choose and run the identity provider (review point RP-3), login/registration/MFA/recovery flows, session/device management, rate limits, threat model review
+
 ## Stage 2 — Resource control plane
 - Resource catalogue and typed resource metadata
 - Create/read/update/delete lifecycle state machine
