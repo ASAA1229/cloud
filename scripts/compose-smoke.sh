@@ -29,7 +29,7 @@ up() { # $1 = bind address ("" = compose default)
   if [ -n "${1:-}" ]; then
     ASAA_CLOUD_BIND_ADDRESS="$1" ASAA_CLOUD_PORT="$PORT" compose up -d "${@:2}"
   else
-    env -u ASAA_CLOUD_BIND_ADDRESS ASAA_CLOUD_PORT="$PORT" compose up -d "${@:2}"
+    env -u ASAA_CLOUD_BIND_ADDRESS ASAA_CLOUD_PORT="$PORT" docker compose -p "$PROJECT" up -d "${@:2}"
   fi
 }
 
