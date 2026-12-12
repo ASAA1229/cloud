@@ -23,7 +23,8 @@ Open http://localhost:8080. API: `/api/v1/platform/overview`. Health: `/actuator
 - Admin console: http://localhost:8081/admin (user `admin`; set `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` in your local `.env`, which Git ignores; the default password is for local development only).
 - Self-registration is on. Every new user must set up an authenticator app (TOTP) at first login; passkeys (WebAuthn) can be added. Password reset by email needs an SMTP server and is off for now.
 - The realm file is imported only when the realm does not exist yet. To re-import after changing it, remove the `keycloak-postgres` volume.
-- Phone/LAN preview: sign-in only works on the laptop itself, because tokens name `localhost` as issuer and Keycloak stays localhost-only.
+- In the console (http://localhost:8080) choose **Sign in**, register or log in on the Keycloak page (first login asks you to set up an authenticator app), and you return signed in with your organizations listed. Tokens are kept only in the page's memory; a reload resumes your Keycloak session without a password.
+- Phone/LAN preview: sign-in only works on the laptop itself, because tokens name `localhost` as issuer, Keycloak stays localhost-only, and browsers allow the PKCE crypto API only on `localhost` or HTTPS.
 
 ### API (Stage 1, in progress)
 
