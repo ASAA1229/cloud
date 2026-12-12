@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Tool versions
         run: docker version --format '{{.Server.Version}}' && docker compose version
       - name: Run Compose smoke validation
@@ -27,7 +27,7 @@ jobs:
           grep -q '^== PASS:' compose-smoke.log
       - name: Upload smoke log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: compose-smoke-log
           path: compose-smoke.log
