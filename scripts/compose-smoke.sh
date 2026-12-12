@@ -64,7 +64,9 @@ wait_healthy
 expect_status /actuator/health 200
 expect_status /api/v1/platform/overview 200
 expect_status / 200
-expect_status /actuator/env 404
+# Deny by default: without a token, non-public endpoints answer 401 (and /actuator/env is not exposed at all).
+expect_status /actuator/env 401
+expect_status /api/v1/me 401
 
 log "2. Safe default binding: published only on localhost"
 binding="$(published)"; echo "app 8080 published on $binding"

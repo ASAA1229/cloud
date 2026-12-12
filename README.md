@@ -48,6 +48,8 @@ Public: the console, `GET /api/v1/platform/overview`, `/actuator/health`, `/actu
 
 Non-members get 404 for everything in an organization; errors use RFC 9457 problem details. The schema is managed by Flyway (`src/main/resources/db/migration`).
 
+`/api/**` is rate limited: 300 requests per minute per signed-in user and 60 per minute per address for anonymous callers (`ASAA_CLOUD_RATE_LIMIT_AUTHENTICATED`, `ASAA_CLOUD_RATE_LIMIT_ANONYMOUS`). Over the limit the API answers 429 with `Retry-After`. Limits are kept in memory per instance.
+
 ### Test
 
 ```bash
@@ -56,6 +58,10 @@ Non-members get 404 for everything in an organization; errors use RFC 9457 probl
 # Without Docker, point the integration tests at an existing empty PostgreSQL database instead:
 #   ASAA_TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/asaacloud_it ASAA_TEST_DATABASE_USER=... ./mvnw verify
 ```
+
+On Windows, run `mvnw.cmd` from PowerShell or cmd: in Git Bash without `unzip`, `./mvnw` downloads the `.tar.gz` distribution, which does not match the pinned `.zip` checksum and is refused.
+
+CI also runs CodeQL and, on pull requests, dependency review (fails on high/critical vulnerabilities and on disallowed licences); Dependabot opens weekly update pull requests against `new`.
 
 The SBOM is written to `target/classes/META-INF/sbom/application.cdx.json`. The application runs on Spring Boot 4.2.x (open-source support until 2027-12).
 
@@ -92,7 +98,7 @@ See [docs/TECHNOLOGY-STACK.md](docs/TECHNOLOGY-STACK.md).
 4. Networking, application/container hosting and developer APIs.
 5. Mobile app, monitoring, metering, backup/DR and production operations.
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Progress is tracked against every requirement in [docs/REQUIREMENTS-TRACEABILITY.md](docs/REQUIREMENTS-TRACEABILITY.md) and summarised in [docs/IMPLEMENTATION-REPORT.md](docs/IMPLEMENTATION-REPORT.md); security assumptions are in [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
 
 ## Existing ASAA project protection
 
