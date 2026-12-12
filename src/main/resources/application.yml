@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: asaa-cloud-console
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/asaacloud}
+    username: ${SPRING_DATASOURCE_USERNAME:asaa}
+    password: ${SPRING_DATASOURCE_PASSWORD:local-dev-only}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+asaa:
+  cloud:
+    oidc:
+      # OIDC provider that issues access tokens (for example a Keycloak realm URL). Empty = every token is rejected.
+      issuer-uri: ${ASAA_CLOUD_OIDC_ISSUER_URI:}
+      # Optional: where to fetch signing keys if the app reaches the provider at another address (e.g. inside Compose).
+      jwk-set-uri: ${ASAA_CLOUD_OIDC_JWK_SET_URI:}
+      # Tokens must list this audience in their "aud" claim.
+      audience: ${ASAA_CLOUD_OIDC_AUDIENCE:asaa-cloud-api}
+    rate-limit:
+      # Requests per minute per client on /api/** (burst up to the same number). In memory, per app instance.
+      enabled: ${ASAA_CLOUD_RATE_LIMIT_ENABLED:true}
+      authenticated-per-minute: ${ASAA_CLOUD_RATE_LIMIT_AUTHENTICATED:300}
+      anonymous-per-minute: ${ASAA_CLOUD_RATE_LIMIT_ANONYMOUS:60}
+    console:
+      # Public OIDC client the browser console signs in with (authorization code + PKCE).
+      client-id: ${ASAA_CLOUD_CONSOLE_CLIENT_ID:asaa-cloud-console}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+server:
+  address: 0.0.0.0
+  port: 8080

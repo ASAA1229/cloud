@@ -1,0 +1,34 @@
+name: ASAA Cloud Compose smoke
+
+# Stage 0 (ROADMAP.md): validates Compose startup, health, restart, persistence and safe port binding.
+on:
+  push:
+    branches: [new, dev, main]
+  pull_request:
+    branches: [new, dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Tool versions
+        run: docker version --format '{{.Server.Version}}' && docker compose version
+      - name: Run Compose smoke validation
+        # Explicit "shell: bash" enables pipefail, so a failing script is not masked by tee.
+        shell: bash
+        run: |
+          bash scripts/compose-smoke.sh 2>&1 | tee compose-smoke.log
+          grep -q '^== PASS:' compose-smoke.log
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compose-smoke-log
+          path: compose-smoke.log
+          if-no-files-found: warn

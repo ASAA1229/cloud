@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>ASAA Cloud Console</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/">ASAA <span>cloud</span></a>
+    <p class="side-label">PLATFORM</p>
+    <a class="nav active" href="/">◫ &nbsp; Overview</a>
+    <a class="nav disabled" aria-disabled="true">▦ &nbsp; Compute <small>planned</small></a>
+    <a class="nav disabled" aria-disabled="true">▤ &nbsp; Storage <small>planned</small></a>
+    <a class="nav disabled" aria-disabled="true">⌘ &nbsp; Networking <small>planned</small></a>
+    <a class="nav disabled" aria-disabled="true">♙ &nbsp; Identity <small>planned</small></a>
+    <div class="sidebar-foot">Foundation release<br><strong>0.1.0 · Local only</strong></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><span class="eyebrow">ASAA CLOUD / CONSOLE</span><h1>Platform overview</h1></div><div class="topbar-right"><span class="env"><i></i> LOCAL DEVELOPMENT</span><div id="account" class="account" aria-live="polite"><span class="muted">Checking sign-in…</span></div></div></header>
+    <p id="auth-error" class="auth-error" role="alert" hidden></p>
+    <section class="welcome">
+      <div><p class="eyebrow">YOUR CLOUD, BUILT INCREMENTALLY</p><h2>Welcome to ASAA Cloud.</h2><p>The control foundation for a scalable, independently operated cloud platform.</p></div>
+      <div class="welcome-mark">A<span>.</span></div>
+    </section>
+    <section class="section-head"><div><h2>Platform services</h2><p>Service availability for this foundation release.</p></div><span id="updated">Loading status…</span></section>
+    <section id="services" class="service-grid" aria-live="polite">
+      <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
+      <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
+      <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
+    </section>
+    <section id="org-section" hidden>
+      <section class="section-head"><div><h2>Your organizations</h2><p>Organizations you belong to and your role in each.</p></div></section>
+      <section class="panel">
+        <ul id="org-list" class="org-list"></ul>
+        <form id="org-form" class="org-form" novalidate>
+          <label>Slug<input name="slug" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="my-team" autocomplete="off"></label>
+          <label>Name<input name="name" required maxlength="100" placeholder="My Team" autocomplete="off"></label>
+          <button type="submit">Create organization</button>
+          <p id="org-form-error" class="form-error" role="alert"></p>
+        </form>
+      </section>
+    </section>
+    <section class="section-head"><div><h2>Build roadmap</h2><p>Capabilities will be enabled in safe, testable increments.</p></div></section>
+    <section class="roadmap">
+      <div class="roadmap-item current"><b>01</b><div><strong>Console foundation</strong><p>Application shell, API, health visibility</p></div><span>In progress</span></div>
+      <div class="roadmap-item"><b>02</b><div><strong>Identity & tenant foundation</strong><p>Secure accounts, organizations, roles, audit</p></div><span>Planned</span></div>
+      <div class="roadmap-item"><b>03</b><div><strong>Compute & storage</strong><p>Resource lifecycle and provider adapters</p></div><span>Planned</span></div>
+    </section>
+    <footer>ASAA Cloud · Early foundation · Not for production workloads</footer>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

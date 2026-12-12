@@ -1,0 +1,28 @@
+# Weekly update PRs for dependencies, opened against `new` (the integration branch), never `dev` or `main`.
+# Each update still has to pass CI, CodeQL and dependency review before it can be merged.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    target-branch: new
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      maven-minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: new
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    target-branch: new
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: new
+    schedule:
+      interval: weekly
