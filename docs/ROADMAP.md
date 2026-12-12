@@ -9,8 +9,10 @@ This roadmap describes the intended destination and the sequence for building it
 - [x] Initial API test and GitHub Actions workflow definition
 - [x] Initial architecture and local lab documentation
 - [ ] Run Maven verification and resolve any failures
-- [ ] Validate Compose startup, health, restart and persistence
+- [x] Validate Compose startup, health, restart and persistence (`scripts/compose-smoke.sh`, run by the Compose smoke workflow on every PR and push)
 - [ ] Verify laptop LAN access safely
+  - [x] Automated: localhost-only by default, not reachable on the host's network address; reachable only with `ASAA_CLOUD_BIND_ADDRESS=0.0.0.0`; returns to localhost afterwards (Compose smoke workflow)
+  - [ ] Manual: phone on the same private Wi-Fi opens the console; firewall rule limited to the Private profile; override removed afterwards
 
 ## Stage 1 — Secure control-plane foundation
 - Identity provider / OIDC integration and secure sessions
