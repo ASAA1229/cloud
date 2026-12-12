@@ -12,6 +12,47 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Identity provider (ADR / review point RP-3: Keycloak). Separate database so identity data never mixes with
+  # control-plane data. Development mode over plain HTTP: local lab only, never exposed beyond this machine.
+  keycloak-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-local-dev-only}
+    volumes:
+      - keycloak-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-local-dev-only}
+      # Tokens always name the browser-facing address as issuer; the app reaches Keycloak internally for keys.
+      KC_HOSTNAME: http://localhost:${ASAA_KEYCLOAK_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # First-start admin account for the Keycloak admin console. Change it in a local .env file.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-local-dev-only}
+    volumes:
+      - ./identity/keycloak/realm:/opt/keycloak/data/import:ro
+    ports:
+      # Always localhost-only, even when ASAA_CLOUD_BIND_ADDRESS opens the app to the LAN.
+      - "127.0.0.1:${ASAA_KEYCLOAK_PORT:-8081}:8080"
+
   app:
     build: .
     depends_on:
@@ -21,9 +62,12 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/asaacloud
       SPRING_DATASOURCE_USERNAME: asaa
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
-      ASAA_CLOUD_OIDC_ISSUER_URI: ${ASAA_CLOUD_OIDC_ISSUER_URI:-}
+      ASAA_CLOUD_OIDC_ISSUER_URI: ${ASAA_CLOUD_OIDC_ISSUER_URI:-http://localhost:${ASAA_KEYCLOAK_PORT:-8081}/realms/asaa-cloud}
+      ASAA_CLOUD_OIDC_JWK_SET_URI: ${ASAA_CLOUD_OIDC_JWK_SET_URI:-http://keycloak:8080/realms/asaa-cloud/protocol/openid-connect/certs}
       ASAA_CLOUD_OIDC_AUDIENCE: ${ASAA_CLOUD_OIDC_AUDIENCE:-asaa-cloud-api}
     ports:
       - "${ASAA_CLOUD_BIND_ADDRESS:-127.0.0.1}:8080:8080"
+
 volumes:
   cloud-postgres:
+  keycloak-postgres:

@@ -49,10 +49,13 @@ public class SecurityConfig {
     /**
      * Without an issuer configured every token is rejected, so the API stays closed rather than open.
      * With an issuer, tokens must be signed by it, unexpired, issued by it, and carry the configured audience.
-     * The provider's metadata is fetched on first use, so the app starts even if the provider is not up yet.
+     * Signing keys come from the issuer's metadata, or from jwk-set-uri when the app reaches the provider at a
+     * different (internal) address than the one in the tokens; the issuer claim is checked either way.
+     * Keys/metadata are fetched on first use, so the app starts even if the provider is not up yet.
      */
     @Bean
     JwtDecoder jwtDecoder(@Value("${asaa.cloud.oidc.issuer-uri:}") String issuer,
+                          @Value("${asaa.cloud.oidc.jwk-set-uri:}") String jwkSetUri,
                           @Value("${asaa.cloud.oidc.audience:asaa-cloud-api}") String audience) {
         if (!StringUtils.hasText(issuer)) {
             return token -> {
@@ -63,7 +66,9 @@ public class SecurityConfig {
             JwtValidators.createDefaultWithIssuer(issuer),
             new JwtClaimValidator<List<String>>(JwtClaimNames.AUD, aud -> aud != null && aud.contains(audience)));
         return new LazyJwtDecoder(() -> {
-            NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuer).build();
+            NimbusJwtDecoder decoder = StringUtils.hasText(jwkSetUri)
+                ? NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build()
+                : NimbusJwtDecoder.withIssuerLocation(issuer).build();
             decoder.setJwtValidator(validator);
             return decoder;
         });
