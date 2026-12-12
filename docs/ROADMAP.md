@@ -1,0 +1,72 @@
+# ASAA Cloud — Full Platform Roadmap
+
+This roadmap describes the intended destination and the sequence for building it. A roadmap item is not complete merely because it is documented. Mark implementation complete only after code, tests, and operational evidence exist.
+
+## Stage 0 — Application foundation
+- [x] Repository-specific working branch and initial console shell
+- [x] Spring Boot application and versioned read-only overview endpoint
+- [x] PostgreSQL Compose service definition
+- [x] Initial API test and GitHub Actions workflow definition
+- [x] Initial architecture and local lab documentation
+- [ ] Run Maven verification and resolve any failures
+- [ ] Validate Compose startup, health, restart and persistence
+- [ ] Verify laptop LAN access safely
+
+## Stage 1 — Secure control-plane foundation
+- Identity provider / OIDC integration and secure sessions
+- User registration/invitation, login, logout, password recovery
+- MFA support, recovery flows, session/device management
+- Organizations, tenants, projects and membership
+- RBAC with deny-by-default authorization
+- Tenant-scoped data access and isolation tests
+- Audit log for privileged and security-sensitive actions
+- Flyway migrations, validation, API error model, rate limits
+- Security tests and threat model review
+
+## Stage 2 — Resource control plane
+- Resource catalogue and typed resource metadata
+- Create/read/update/delete lifecycle state machine
+- Asynchronous jobs, idempotency keys, retries and cancellation
+- Quotas, policy checks, approvals and activity history
+- Provider/driver interfaces and capability discovery
+- Operator dashboard for job and resource status
+
+## Stage 3 — First usable cloud services
+- Compute prototype using a local Linux/KVM-capable host or an approved adapter
+- Instance images, lifecycle, console access, network attachment
+- Object storage with bucket/object APIs and S3 compatibility evaluation
+- Snapshots and backup/restore for supported resources
+- Resource usage and quota reporting
+- Integration and failure-recovery tests
+
+## Stage 4 — Network and platform services
+- Virtual networks, subnets, routing and firewall policy
+- DNS and load-balancing integrations
+- Container/application deployment service
+- Developer APIs, SDK foundations, CLI and infrastructure templates
+- Secrets and configuration service
+- Central metrics, logs, traces and alerting
+
+## Stage 5 — Mobile and project integrations
+- React Native Android client and debug APK
+- Secure device login, MFA, notifications and resource status
+- Configurable development API endpoint and remote HTTPS endpoint
+- Read-only integration with ASAA project repositories and CI
+- Project dashboards without source-code copying or unapproved writes
+
+## Stage 6 — Operations and service maturity
+- Usage metering and cost allocation
+- Subscription/billing model only after service usage is measurable
+- Multi-node scheduling and capacity management
+- High availability, disaster recovery, backup verification
+- Vulnerability management, incident response, security review
+- Load, soak, chaos and restore testing
+- Production deployment and release gates
+
+## Long-term service catalogue
+
+Compute, object/block/file storage, networking, DNS, identity, container/application hosting, managed databases, backup/disaster recovery, monitoring, developer tools, CDN/edge, AI/ML/GPU services, security services, and SaaS integrations.
+
+## Promotion and release discipline
+
+Cloud changes follow the repository's staged branch flow: `new` → `dev` → `main`. Do not skip promotion stages. Run required CI and review the changes at each stage. No release is production-ready without passing security, functional, reliability, backup/restore, and operational checks.
