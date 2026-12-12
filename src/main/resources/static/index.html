@@ -19,7 +19,8 @@
     <div class="sidebar-foot">Foundation release<br><strong>0.1.0 · Local only</strong></div>
   </aside>
   <main class="main">
-    <header class="topbar"><div><span class="eyebrow">ASAA CLOUD / CONSOLE</span><h1>Platform overview</h1></div><span class="env"><i></i> LOCAL DEVELOPMENT</span></header>
+    <header class="topbar"><div><span class="eyebrow">ASAA CLOUD / CONSOLE</span><h1>Platform overview</h1></div><div class="topbar-right"><span class="env"><i></i> LOCAL DEVELOPMENT</span><div id="account" class="account" aria-live="polite"><span class="muted">Checking sign-in…</span></div></div></header>
+    <p id="auth-error" class="auth-error" role="alert" hidden></p>
     <section class="welcome">
       <div><p class="eyebrow">YOUR CLOUD, BUILT INCREMENTALLY</p><h2>Welcome to ASAA Cloud.</h2><p>The control foundation for a scalable, independently operated cloud platform.</p></div>
       <div class="welcome-mark">A<span>.</span></div>
@@ -29,6 +30,18 @@
       <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
       <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
       <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
+    </section>
+    <section id="org-section" hidden>
+      <section class="section-head"><div><h2>Your organizations</h2><p>Organizations you belong to and your role in each.</p></div></section>
+      <section class="panel">
+        <ul id="org-list" class="org-list"></ul>
+        <form id="org-form" class="org-form" novalidate>
+          <label>Slug<input name="slug" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="my-team" autocomplete="off"></label>
+          <label>Name<input name="name" required maxlength="100" placeholder="My Team" autocomplete="off"></label>
+          <button type="submit">Create organization</button>
+          <p id="org-form-error" class="form-error" role="alert"></p>
+        </form>
+      </section>
     </section>
     <section class="section-head"><div><h2>Build roadmap</h2><p>Capabilities will be enabled in safe, testable increments.</p></div></section>
     <section class="roadmap">
