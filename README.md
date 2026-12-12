@@ -16,6 +16,15 @@ docker compose up --build
 
 Open http://localhost:8080. API: `/api/v1/platform/overview`. Health: `/actuator/health`.
 
+### Sign-in (Keycloak, local lab)
+
+`docker compose up --build` also starts Keycloak 26.8.2 at http://localhost:8081 (always localhost-only) with the `asaa-cloud` realm from `identity/keycloak/realm/`. The API trusts only tokens from that realm with the `asaa-cloud-api` audience.
+
+- Admin console: http://localhost:8081/admin (user `admin`; set `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` in your local `.env`, which Git ignores; the default password is for local development only).
+- Self-registration is on. Every new user must set up an authenticator app (TOTP) at first login; passkeys (WebAuthn) can be added. Password reset by email needs an SMTP server and is off for now.
+- The realm file is imported only when the realm does not exist yet. To re-import after changing it, remove the `keycloak-postgres` volume.
+- Phone/LAN preview: sign-in only works on the laptop itself, because tokens name `localhost` as issuer and Keycloak stays localhost-only.
+
 ### API (Stage 1, in progress)
 
 Public: the console, `GET /api/v1/platform/overview`, `/actuator/health`, `/actuator/info`. Everything else needs a bearer token from the OIDC provider set in `ASAA_CLOUD_OIDC_ISSUER_URI` (audience `ASAA_CLOUD_OIDC_AUDIENCE`, default `asaa-cloud-api`). With no provider configured, every token is rejected.
