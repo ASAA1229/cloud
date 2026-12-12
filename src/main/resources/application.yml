@@ -9,6 +9,15 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  flyway:
+    enabled: true
+asaa:
+  cloud:
+    oidc:
+      # OIDC provider that issues access tokens (for example a Keycloak realm URL). Empty = every token is rejected.
+      issuer-uri: ${ASAA_CLOUD_OIDC_ISSUER_URI:}
+      # Tokens must list this audience in their "aud" claim.
+      audience: ${ASAA_CLOUD_OIDC_AUDIENCE:asaa-cloud-api}
 management:
   endpoints:
     web:

@@ -10,22 +10,20 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Boots the full application against a disposable PostgreSQL (same major as docker-compose.yml)
- * and checks the endpoints the console depends on. Requires a reachable Docker engine.
+ * Boots the full application (Flyway migrations, security, JPA validation) against PostgreSQL
+ * and checks what is public and what is closed. See {@link PostgresSupport} for the database.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Testcontainers
 class CloudApplicationIT {
 
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        PostgresSupport.register(registry);
+    }
 
     @LocalServerPort
     int port;
@@ -45,7 +43,7 @@ class CloudApplicationIT {
     }
 
     @Test
-    void overviewApiIsServed() throws Exception {
+    void overviewApiIsPublic() throws Exception {
         HttpResponse<String> response = get("/api/v1/platform/overview");
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(v -> assertThat(v).startsWith("application/json"));
@@ -53,15 +51,30 @@ class CloudApplicationIT {
     }
 
     @Test
-    void consoleIsServed() throws Exception {
+    void consoleIsPublic() throws Exception {
         HttpResponse<String> response = get("/");
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("/app.js");
     }
 
     @Test
-    void onlyHealthAndInfoActuatorEndpointsAreExposed() throws Exception {
-        assertThat(get("/actuator/env").statusCode()).isEqualTo(404);
-        assertThat(get("/actuator/beans").statusCode()).isEqualTo(404);
+    void sensitiveActuatorEndpointsAreNotExposed() throws Exception {
+        assertThat(get("/actuator/env").statusCode()).isIn(401, 404);
+        assertThat(get("/actuator/beans").statusCode()).isIn(401, 404);
+    }
+
+    @Test
+    void tenancyApiRequiresBearerToken() throws Exception {
+        HttpResponse<String> response = get("/api/v1/me");
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.headers().firstValue("WWW-Authenticate")).hasValueSatisfying(v -> assertThat(v).startsWith("Bearer"));
+        assertThat(response.headers().firstValue("X-Request-Id")).isPresent();
+    }
+
+    @Test
+    void anyTokenIsRejectedWhenNoIdentityProviderIsConfigured() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))
+            .header("Authorization", "Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.").GET().build();
+        assertThat(http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
     }
 }
