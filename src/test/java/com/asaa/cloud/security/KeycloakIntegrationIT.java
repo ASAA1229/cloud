@@ -3,27 +3,22 @@ package com.asaa.cloud.security;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.MountableFile;
 
+import com.asaa.cloud.KeycloakTestServer;
 import com.asaa.cloud.PostgresSupport;
 import com.jayway.jsonpath.JsonPath;
 
@@ -37,92 +32,52 @@ import com.jayway.jsonpath.JsonPath;
     disabledReason = "Needs Docker for Keycloak; no-Docker mode is active")
 class KeycloakIntegrationIT {
 
-    static final String IMAGE = "quay.io/keycloak/keycloak:26.8.2";
-    static final String REALM = "asaa-cloud";
-    static final String ADMIN_PASSWORD = "it-admin-password";
-    static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-
-    static GenericContainer<?> keycloak;
-    static String baseUrl;
+    static final String REALM = KeycloakTestServer.REALM;
+    static final HttpClient HTTP = KeycloakTestServer.HTTP;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
         PostgresSupport.register(registry);
-        startKeycloak();
-        registry.add("asaa.cloud.oidc.issuer-uri", () -> baseUrl + "/realms/" + REALM);
+        registry.add("asaa.cloud.oidc.issuer-uri", KeycloakTestServer::issuer);
         registry.add("asaa.cloud.oidc.audience", () -> "asaa-cloud-api");
     }
 
     @LocalServerPort
     int port;
 
-    static synchronized void startKeycloak() throws Exception {
-        if (keycloak != null) {
-            return;
+    private static boolean clientsCreated;
+
+    @BeforeEach
+    void createTestClients() throws Exception {
+        synchronized (KeycloakIntegrationIT.class) {
+            if (!clientsCreated) {
+                createServiceClient("it-with-audience", "it-secret-1", true);
+                createServiceClient("it-without-audience", "it-secret-2", false);
+                clientsCreated = true;
+            }
         }
-        keycloak = new GenericContainer<>(IMAGE)
-            .withCommand("start-dev", "--import-realm")
-            .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
-            .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD)
-            .withEnv("KC_HEALTH_ENABLED", "true")
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(Path.of("identity/keycloak/realm/asaa-cloud-realm.json")),
-                "/opt/keycloak/data/import/asaa-cloud-realm.json")
-            .withExposedPorts(8080, 9000)
-            .waitingFor(Wait.forHttp("/health/ready").forPort(9000).withStartupTimeout(Duration.ofMinutes(4)));
-        keycloak.start();
-        baseUrl = "http://" + keycloak.getHost() + ":" + keycloak.getMappedPort(8080);
-
-        String admin = adminToken();
-        createServiceClient(admin, "it-with-audience", "it-secret-1", true);
-        createServiceClient(admin, "it-without-audience", "it-secret-2", false);
-    }
-
-    static String adminToken() throws Exception {
-        String json = postForm(baseUrl + "/realms/master/protocol/openid-connect/token", Map.of(
-            "grant_type", "password", "client_id", "admin-cli", "username", "admin", "password", ADMIN_PASSWORD));
-        return JsonPath.read(json, "$.access_token");
     }
 
     /** Test-only confidential client using client credentials; the shipped realm has no such client. */
-    static void createServiceClient(String adminToken, String clientId, String secret, boolean withAudience) throws Exception {
+    static void createServiceClient(String clientId, String secret, boolean withAudience) throws Exception {
         String mappers = withAudience ? """
             ,"protocolMappers":[{"name":"aud","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper",
               "config":{"included.custom.audience":"asaa-cloud-api","access.token.claim":"true"}}]""" : "";
         String body = """
             {"clientId":"%s","enabled":true,"publicClient":false,"secret":"%s","serviceAccountsEnabled":true,
              "standardFlowEnabled":false,"directAccessGrantsEnabled":false%s}""".formatted(clientId, secret, mappers);
-        HttpResponse<String> response = HTTP.send(HttpRequest.newBuilder(URI.create(baseUrl + "/admin/realms/" + REALM + "/clients"))
-                .header("Authorization", "Bearer " + adminToken).header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
-            HttpResponse.BodyHandlers.ofString());
-        assertThat(response.statusCode()).as("create client %s: %s", clientId, response.body()).isEqualTo(201);
+        HttpResponse<String> response = KeycloakTestServer.admin("POST", "/clients", body);
+        assertThat(response.statusCode()).as("create client %s: %s", clientId, response.body()).isIn(201, 409);
     }
 
     static String clientToken(String clientId, String secret) throws Exception {
-        String json = postForm(baseUrl + "/realms/" + REALM + "/protocol/openid-connect/token", Map.of(
+        String json = KeycloakTestServer.postForm(KeycloakTestServer.issuer() + "/protocol/openid-connect/token", Map.of(
             "grant_type", "client_credentials", "client_id", clientId, "client_secret", secret));
         return JsonPath.read(json, "$.access_token");
     }
 
-    static String postForm(String url, Map<String, String> form) throws Exception {
-        String body = form.entrySet().stream()
-            .map(e -> e.getKey() + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
-            .collect(Collectors.joining("&"));
-        HttpResponse<String> response = HTTP.send(HttpRequest.newBuilder(URI.create(url))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
-            HttpResponse.BodyHandlers.ofString());
-        assertThat(response.statusCode()).as("POST %s: %s", url, response.body()).isEqualTo(200);
-        return response.body();
-    }
-
     static String adminGet(String path) throws Exception {
-        HttpResponse<String> response = HTTP.send(HttpRequest.newBuilder(URI.create(baseUrl + "/admin/realms/" + REALM + path))
-                .header("Authorization", "Bearer " + adminToken()).GET().build(),
-            HttpResponse.BodyHandlers.ofString());
-        assertThat(response.statusCode()).as("GET %s", path).isEqualTo(200);
-        return response.body();
+        return KeycloakTestServer.adminGet(path);
     }
 
     HttpResponse<String> api(String method, String path, String token, String json) throws Exception {
