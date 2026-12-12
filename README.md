@@ -8,13 +8,22 @@ The first increment is a responsive browser console and a Java 21 / Spring Boot 
 
 ### Run on the laptop
 
-Requirements: JDK 21+, Docker Engine with Compose, and Maven 3.9+ (or an IDE with Maven support).
+Requirements: JDK 21+ and Docker Engine with Compose. Maven is not needed: use the Maven Wrapper (`./mvnw`, or `mvnw.cmd` on Windows), pinned to Maven 3.9.16 with a verified checksum.
 
 ```bash
 docker compose up --build
 ```
 
 Open http://localhost:8080. API: `/api/v1/platform/overview`. Health: `/actuator/health`.
+
+### Test
+
+```bash
+./mvnw verify            # unit tests + integration tests (*IT, need a running Docker engine) + CycloneDX SBOM
+./mvnw verify -DskipITs  # unit tests only, no Docker needed
+```
+
+The SBOM is written to `target/classes/META-INF/sbom/application.cdx.json`. The application runs on Spring Boot 4.2.x (open-source support until 2027-12).
 
 ### Optional same-Wi-Fi phone preview
 

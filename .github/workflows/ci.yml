@@ -4,7 +4,7 @@ on:
   push:
     branches: [new, dev, main]
   pull_request:
-    branches: [dev, main]
+    branches: [new, dev, main]
 
 permissions:
   contents: read
@@ -21,5 +21,16 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # Unit tests, Testcontainers integration tests (*IT; Docker is available on ubuntu-latest), package and SBOM.
       - name: Run tests and package
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+      - name: Upload test reports and SBOM
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-and-sbom
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+            target/classes/META-INF/sbom/application.cdx.json
+          if-no-files-found: warn
