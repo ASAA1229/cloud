@@ -20,6 +20,9 @@ asaa:
       jwk-set-uri: ${ASAA_CLOUD_OIDC_JWK_SET_URI:}
       # Tokens must list this audience in their "aud" claim.
       audience: ${ASAA_CLOUD_OIDC_AUDIENCE:asaa-cloud-api}
+    console:
+      # Public OIDC client the browser console signs in with (authorization code + PKCE).
+      client-id: ${ASAA_CLOUD_CONSOLE_CLIENT_ID:asaa-cloud-console}
 management:
   endpoints:
     web:

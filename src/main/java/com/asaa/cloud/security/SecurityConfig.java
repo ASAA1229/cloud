@@ -1,5 +1,6 @@
 package com.asaa.cloud.security;
 
+import java.net.URI;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +21,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.util.StringUtils;
 
 /**
@@ -32,18 +34,49 @@ import org.springframework.util.StringUtils;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            @Value("${asaa.cloud.oidc.issuer-uri:}") String issuer) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/styles.css", "/favicon.ico").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/platform/overview").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/platform/overview", "/api/v1/platform/console-config").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .csrf(csrf -> csrf.disable());
+            .csrf(csrf -> csrf.disable())
+            .headers(headers -> headers
+                .contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy(issuer)))
+                .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
         return http.build();
+    }
+
+    /**
+     * Scripts only from this app (no inline script), network calls only to this app and the identity provider,
+     * no framing. The console's web fonts are the only third-party content allowed.
+     */
+    static String contentSecurityPolicy(String issuer) {
+        String idp = originOf(issuer);
+        return String.join("; ",
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' https://fonts.googleapis.com",
+            "font-src 'self' https://fonts.gstatic.com",
+            "img-src 'self' data:",
+            "connect-src 'self'" + (idp.isEmpty() ? "" : " " + idp),
+            "form-action 'self'" + (idp.isEmpty() ? "" : " " + idp),
+            "frame-ancestors 'none'",
+            "base-uri 'none'",
+            "object-src 'none'");
+    }
+
+    private static String originOf(String url) {
+        if (!StringUtils.hasText(url)) {
+            return "";
+        }
+        URI uri = URI.create(url);
+        return uri.getScheme() + "://" + uri.getAuthority();
     }
 
     /**

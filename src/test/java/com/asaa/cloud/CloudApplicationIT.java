@@ -51,10 +51,20 @@ class CloudApplicationIT {
     }
 
     @Test
-    void consoleIsPublic() throws Exception {
+    void consoleIsPublicAndServedWithSecurityHeaders() throws Exception {
         HttpResponse<String> response = get("/");
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("/app.js");
+        assertThat(response.headers().firstValue("Content-Security-Policy"))
+            .hasValueSatisfying(csp -> assertThat(csp).contains("script-src 'self'").contains("frame-ancestors 'none'"));
+        assertThat(response.headers().firstValue("Referrer-Policy")).hasValue("no-referrer");
+    }
+
+    @Test
+    void consoleConfigIsPublicAndReportsSignInDisabledWithoutProvider() throws Exception {
+        HttpResponse<String> response = get("/api/v1/platform/console-config");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("\"authEnabled\":false");
     }
 
     @Test
