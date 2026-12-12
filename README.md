@@ -1,43 +1,65 @@
 # ASAA Cloud
 
-ASAA Cloud is the foundation of an independently developed cloud platform. This repository is the single source of truth for its application, platform architecture, tests, and operations.
+ASAA Cloud is an independently developed cloud platform intended to grow from a local control-plane foundation into a multi-service cloud. This repository is its single source of truth.
 
-## First milestone — Cloud Console foundation
+## Current application
 
-The first increment is a local-development-only console built as a modular Spring Boot application. It provides a platform overview and a versioned read-only API. The architecture is intentionally a modular monolith first; service boundaries can be extracted only when scale and operational evidence justify it.
+The first increment is a responsive browser console and a Java 21 / Spring Boot API. The API currently exposes a read-only platform overview. PostgreSQL and Docker Compose provide the local development foundation.
 
-### Technology baseline
-- Java 21
-- Spring Boot 3.4.x
-- Spring Boot Actuator for health/readiness visibility
-- PostgreSQL as the persistent data-store foundation
-- Static HTML/CSS/JavaScript console served by the application
-- Docker Compose for local development
+### Run on the laptop
 
-### Run locally
 Requirements: JDK 21+, Docker Engine with Compose, and Maven 3.9+ (or an IDE with Maven support).
 
 ```bash
 docker compose up --build
 ```
 
-Open http://localhost:8080. The console API is available at `/api/v1/platform/overview`; health is available at `/actuator/health`.
+Open http://localhost:8080. API: `/api/v1/platform/overview`. Health: `/actuator/health`.
 
-The application is intentionally bound to localhost in the Compose configuration. The current milestone has no customer authentication, tenant isolation, provisioning engine, billing, or production security controls. Do not expose it to the public internet or use it for real customer data.
+### Optional same-Wi-Fi phone preview
 
-## Planned evolution
-1. Secure identity, organizations/tenants, roles, MFA, and audit trail.
-2. Project/workspace lifecycle and quotas.
-3. Compute resource abstraction and provider adapters.
-4. Object storage abstraction with an S3-compatible API.
-5. Networking, images, orchestration, observability, usage metering, and billing.
-6. High availability, backup/restore, disaster recovery, and production operations.
+The default port binding is localhost-only. For trusted-LAN testing, create a local `.env` file (it is ignored by Git) containing:
 
-## Engineering constraints
-- No paid infrastructure, purchases, or subscriptions without explicit approval.
-- Local-first development; use existing hardware and open-source components.
-- Tenant isolation and least-privilege authorization must precede customer-facing resource provisioning.
-- Keep API contracts versioned and modules independently testable.
-- Do not claim production readiness until security, reliability, load, recovery, and operational tests pass.
+```dotenv
+ASAA_CLOUD_BIND_ADDRESS=0.0.0.0
+```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the initial architecture.
+Then run `docker compose up --build -d`, find the laptop's Wi-Fi IPv4 address with `ipconfig`, and open `http://LAPTOP_IPV4:8080` on a phone connected to the same non-guest Wi-Fi. Allow TCP 8080 only on the Windows Private network profile if prompted. Do not configure router port forwarding or expose this unauthenticated foundation to the internet. Remove the override after testing to restore localhost-only binding.
+
+There is no native Android APK in this first increment. The responsive web console can be previewed in the phone browser. The planned mobile client and APK build are described in [docs/LOCAL-LAB-AND-MOBILE.md](docs/LOCAL-LAB-AND-MOBILE.md).
+
+## Technology direction
+
+- React + TypeScript for the web console.
+- React Native + TypeScript for the planned Android/iOS mobile client.
+- Java 21 + Spring Boot for the primary control plane.
+- PostgreSQL + Flyway for durable metadata and schema migrations.
+- Python for automation, data and AI workloads.
+- Go for separately deployed host agents when justified.
+- C/C++ only for low-level integrations or proven performance requirements.
+- Docker Compose for the local lab; add orchestration only when multi-node needs justify it.
+
+See [docs/TECHNOLOGY-STACK.md](docs/TECHNOLOGY-STACK.md).
+
+## Build strategy
+
+1. Secure identity, MFA, organizations, tenants, roles and audit.
+2. Resource control plane, quotas, asynchronous jobs and provider adapters.
+3. Compute and S3-compatible object storage.
+4. Networking, application/container hosting and developer APIs.
+5. Mobile app, monitoring, metering, backup/DR and production operations.
+
+See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Existing ASAA project protection
+
+Existing ASAA repositories remain separate and untouched by cloud development. Integrations begin read-only and use APIs, webhooks or CI metadata; cloud development must not copy, rewrite, or change existing project source or workflows. See [docs/PROJECT-INTEGRATION-BOUNDARIES.md](docs/PROJECT-INTEGRATION-BOUNDARIES.md).
+
+## Non-negotiable constraints
+
+- Local-first and open-source-first; no paid infrastructure, purchases or subscriptions without explicit approval.
+- No customer-facing resource provisioning before authentication, authorization and tenant isolation are implemented and tested.
+- Do not expose the current unauthenticated foundation to the public internet.
+- Keep APIs versioned, modules testable and provider adapters replaceable.
+- Do not claim build, test, runtime or production success without actual verification.
+- Follow the promotion path `new` → `dev` → `main`; never skip stages.
