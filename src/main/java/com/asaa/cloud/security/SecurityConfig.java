@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.util.StringUtils;
@@ -28,6 +29,7 @@ import org.springframework.util.StringUtils;
  * Deny by default. Only the console's static files, the public platform overview and health/info are open;
  * every other request needs a valid bearer token (JWT) from the configured OIDC provider.
  * The API is stateless: no sessions, no cookies, so CSRF protection is not applicable.
+ * API calls are rate limited per signed-in identity or, for anonymous callers, per address ({@link RateLimiter}).
  */
 @Configuration
 @EnableWebSecurity
@@ -35,7 +37,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                            @Value("${asaa.cloud.oidc.issuer-uri:}") String issuer) throws Exception {
+                                            @Value("${asaa.cloud.oidc.issuer-uri:}") String issuer,
+                                            RateLimiter rateLimiter) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/styles.css", "/favicon.ico").permitAll()
@@ -44,12 +47,21 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
             .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
+            .addFilterAfter(new RateLimitFilter(rateLimiter), BearerTokenAuthenticationFilter.class)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .csrf(csrf -> csrf.disable())
             .headers(headers -> headers
                 .contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy(issuer)))
                 .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
         return http.build();
+    }
+
+    @Bean
+    RateLimiter rateLimiter(@Value("${asaa.cloud.rate-limit.enabled:true}") boolean enabled,
+                            @Value("${asaa.cloud.rate-limit.authenticated-per-minute:300}") long authenticatedPerMinute,
+                            @Value("${asaa.cloud.rate-limit.anonymous-per-minute:60}") long anonymousPerMinute,
+                            @Value("${asaa.cloud.rate-limit.max-tracked-clients:100000}") int maxClients) {
+        return new RateLimiter(enabled, authenticatedPerMinute, anonymousPerMinute, maxClients);
     }
 
     /**

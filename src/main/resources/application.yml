@@ -20,6 +20,11 @@ asaa:
       jwk-set-uri: ${ASAA_CLOUD_OIDC_JWK_SET_URI:}
       # Tokens must list this audience in their "aud" claim.
       audience: ${ASAA_CLOUD_OIDC_AUDIENCE:asaa-cloud-api}
+    rate-limit:
+      # Requests per minute per client on /api/** (burst up to the same number). In memory, per app instance.
+      enabled: ${ASAA_CLOUD_RATE_LIMIT_ENABLED:true}
+      authenticated-per-minute: ${ASAA_CLOUD_RATE_LIMIT_AUTHENTICATED:300}
+      anonymous-per-minute: ${ASAA_CLOUD_RATE_LIMIT_ANONYMOUS:60}
     console:
       # Public OIDC client the browser console signs in with (authorization code + PKCE).
       client-id: ${ASAA_CLOUD_CONSOLE_CLIENT_ID:asaa-cloud-console}
