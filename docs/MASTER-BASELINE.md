@@ -2,11 +2,24 @@
 
 | Field | Value |
 |---|---|
-| Document status | **Draft v0.1 — planning only** |
+| Document status | **Draft v0.2 — planning only** (v0.2 aligns with the repository's stack and roadmap documents) |
 | Date | 2026-12-12 |
-| Implementation status | **Foundation only.** The `new` branch has a local-only Cloud Console foundation: Spring Boot read-only overview API + static console + Docker Compose. See §22.1. No cloud services (identity, compute, storage, network, billing) exist. No infrastructure, purchases or paid services. |
-| Repository | `ASAA1229/cloud`, the single source of truth for ASAA Cloud. Companion to [ARCHITECTURE.md](ARCHITECTURE.md), which describes the current increment. This baseline describes the long-term plan. |
-| Approval needed to leave planning | Explicit owner authorization (see §19 Phase Gates) |
+| Implementation status | **Stage 0 foundation only.** The `new` branch has a local-only Cloud Console: Spring Boot read-only overview API, static console, Docker Compose, one API test and a GitHub Actions workflow. See §22.1. No cloud services (identity, compute, storage, network, billing) exist. No infrastructure, purchases or paid services. |
+| Repository | `ASAA1229/cloud`, the single source of truth for ASAA Cloud |
+| Approval needed to leave planning | Explicit owner authorization (see §19) |
+
+## How this baseline relates to the other documents
+
+| Document | Authoritative for | This baseline |
+|---|---|---|
+| [TECHNOLOGY-STACK.md](TECHNOLOGY-STACK.md) | Languages, frameworks and application-layer components | Follows it. §8 only adds an evaluation of the infrastructure components that document lists as "to evaluate before adopting". |
+| [ROADMAP.md](ROADMAP.md) | Engineering build stages 0–6 and their checklists | Follows it. §19 maps the business release gates (beta, paid beta, GA) onto those stages. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The current increment and its security gates | Follows it. §6 describes the long-term target. |
+| [PROJECT-INTEGRATION-BOUNDARIES.md](PROJECT-INTEGRATION-BOUNDARIES.md) | Rules for touching other ASAA projects | Follows it (§22.2). |
+| [LOCAL-LAB-AND-MOBILE.md](LOCAL-LAB-AND-MOBILE.md) | The laptop lab and same-Wi-Fi phone access | Follows it (§7.3). |
+| **This baseline** | Vision, requirements (FR/NFR), service catalogue, customer segments, plan model, security architecture, financial feasibility, risks, release gates, competitive strategy | — |
+
+Where this baseline suggests something different from those documents, it does **not** override them. Each such point is listed as an **open review point** in §25.1 for the owner and the stack document's author to decide.
 
 > **Reading rule.** Except for §22.1 (current repository state), everything in this document is a **plan, proposal or requirement**. If a statement says "ASAA Cloud provides X", read it as "ASAA Cloud is planned to provide X".
 
@@ -35,7 +48,7 @@
 19. Development Roadmap and Phase Gates
 20. Risk Register
 21. Future Expansion Roadmap and Competitive Strategy
-22. Relationship With Existing ASAA Projects
+22. Repository State and Relationship With Existing ASAA Projects
 23. Project Status and Readiness Tracking
 24. Architecture Decision Log
 25. Open Questions for the Owner
@@ -48,7 +61,7 @@ ASAA Cloud is a planned cloud platform inside the ASAA ecosystem. It will offer 
 
 **Long-term vision (10+ years, aspirational):** an independent, enterprise-grade cloud provider that can compete with AWS, Azure and GCP in chosen segments.
 
-**Initial achievable scope (first 12–24 months after authorization):** a small single-site private cloud built on existing or minimal hardware and open-source software. It would first host ASAA's own workloads (ASAA portal, JARVIS, Templates, Configuration, Portfolio, organization tooling), then a few invited external users.
+**Initial achievable scope (first 12–24 months after authorization):** a control plane developed in the laptop lab (see [LOCAL-LAB-AND-MOBILE.md](LOCAL-LAB-AND-MOBILE.md)). It then grows into a small single-site private cloud on existing or minimal hardware and open-source software. It starts with internal ASAA use: first a read-only operational view of ASAA projects, then optional hosting for any project whose owner opts in. A few invited external users come after that.
 
 These two scopes are deliberately kept apart throughout this document. A team of ASAA's current size cannot build a hyperscaler. Credible paths start narrow (see §21).
 
@@ -83,7 +96,7 @@ Give individuals, developers and organizations a transparent, secure and afforda
 ## 3. Product Requirements Document (PRD)
 
 ### 3.1 Problem statement
-Small teams, students and SMBs find the big clouds hard to use: billing is confusing, costs are hard to predict, the platforms are complex, and data residency is often unclear. Enterprises want hybrid and sovereignty options that don't lock them into one vendor. ASAA's own projects also need a consistent hosting target. Today they deploy across mixed tools (Docker Compose, Netlify, Vercel, Render, Cloudflare Wrangler, Jenkins), as found in the existing repositories.
+Small teams, students and SMBs find the big clouds hard to use: billing is confusing, costs are hard to predict, the platforms are complex, and data residency is often unclear. Enterprises want hybrid and sovereignty options that don't lock them into one vendor. ASAA's own projects deploy across mixed tools today (Docker Compose, Netlify, Vercel, Render, Cloudflare Wrangler, Jenkins) and have no shared operational view. A cloud could later offer them an optional, consistent hosting target. They must keep working independently of it ([PROJECT-INTEGRATION-BOUNDARIES.md](PROJECT-INTEGRATION-BOUNDARIES.md)).
 
 ### 3.2 Target users (personas)
 
@@ -112,15 +125,17 @@ Small teams, students and SMBs find the big clouds hard to use: billing is confu
 
 ### 3.5 Release scope by phase (summary; detail in §19)
 
-| Release | Scope |
-|---|---|
-| R0 (Planning) | This baseline + ADRs + cost model. **Current.** |
-| R1 Lab | Single-site lab: virtualization, storage, network, IAM, observability. Internal only. |
-| R2 Internal Platform | ASAA projects hosted; control plane API v1; metering (no money). |
-| R3 Private Beta | Invited users, free tier only, quotas, self-service portal. |
-| R4 Paid Beta | Billing live, first paid plans, support process, legal terms. |
-| R5 General Availability (single region) | SLA, status page, DR proven, security assessment passed. |
-| R6+ | Hybrid broker GA, second site, enterprise features, certifications. |
+Releases R0–R6 are **business release gates**: who may use the platform and on what terms. The engineering work itself follows the stages in [ROADMAP.md](ROADMAP.md). The right-hand column shows which roadmap stages must be complete for each release.
+
+| Release | Scope | ROADMAP.md stages required |
+|---|---|---|
+| R0 Planning & foundation | This baseline, cost model, Stage 0 console foundation. **Current.** | Stage 0 |
+| R1 Lab | Laptop/lab control plane with secure identity and tenancy; infrastructure components evaluated. Internal only. | Stage 1 |
+| R2 Internal Platform | Resource control plane, first compute/storage prototypes, metering (no money); read-only views of ASAA projects. | Stages 2–3 |
+| R3 Private Beta | Invited users, free tier only, quotas, self-service console, networking and app hosting. | Stage 4 (+ Stage 5 mobile client as available) |
+| R4 Paid Beta | Billing live, first paid plans, support process, legal terms. | Stage 6: metering, billing |
+| R5 General Availability (single region) | SLA, status page, DR proven, security assessment passed. | Stage 6: HA, DR, security review, release gates |
+| R6+ | Hybrid broker GA, second site, enterprise features, certifications. | Beyond ROADMAP.md (long-term catalogue) |
 
 ---
 
@@ -189,10 +204,11 @@ IDs use `FR-<area>-<n>`. Priority uses MoSCoW: M = Must, S = Should, C = Could, 
 ### 4.6 SaaS / ASAA ecosystem
 | ID | Requirement | Pri | Phase |
 |---|---|---|---|
-| FR-SAS-1 | ASAA projects (portal, JARVIS backends, Templates apps, Configuration platform) deployable as first tenants | M | R2 |
+| FR-SAS-1 | Read-only operational view of ASAA projects (repository metadata, CI status, release metadata, published health endpoints), per PROJECT-INTEGRATION-BOUNDARIES.md | M | R2 |
+| FR-SAS-1b | Optional hosting of an ASAA project when its owner opts in; the project must still build and run without the cloud | C | R3 |
 | FR-SAS-2 | File management and sharing app on object storage | C | R5 |
 | FR-SAS-3 | Collaboration / productivity apps (integrate open source, e.g. Nextcloud-class, licence-checked) | C | R6 |
-| FR-SAS-4 | Marketplace of one-click templates (reusing the Templates catalogue) | S | R4 |
+| FR-SAS-4 | Marketplace of one-click templates (integrating with the Templates project through its published catalogue or API, never by copying source) | S | R4 |
 
 ### 4.7 Control plane, portal, API
 | ID | Requirement | Pri | Phase |
@@ -263,7 +279,7 @@ IDs use `FR-<area>-<n>`. Priority uses MoSCoW: M = Must, S = Should, C = Could, 
 | NFR-4 | Scalability | Control plane horizontally scalable and stateless except for its DB; tested to 10× the current fleet size before each expansion. |
 | NFR-5 | Security | §13 controls are mandatory; launch blocked by any open critical/high finding. |
 | NFR-6 | Tenant isolation | Hypervisor-level isolation for VMs; containers for untrusted tenants run in VMs or a sandboxed runtime (Kata/gVisor), never in shared-kernel namespaces alone. |
-| NFR-7 | Data locality | Customer data stays in the region they chose; this builds on the existing `Configuration/policy/data-locality-policy.json` concept. |
+| NFR-7 | Data locality | Customer data stays in the region they chose, enforced by placement policy and verified by audit. |
 | NFR-8 | Maintainability | Everything as code (infra, config, policy); no manual snowflake hosts; reproducible rebuild of any node. |
 | NFR-9 | Observability | 100% of services emit metrics, structured logs and traces in a single schema; every alert has a runbook. |
 | NFR-10 | Recoverability | Control-plane RPO ≤ 15 min, RTO ≤ 4 h at R5; tightened later. |
@@ -326,20 +342,23 @@ IDs use `FR-<area>-<n>`. Priority uses MoSCoW: M = Must, S = Should, C = Could, 
 | Component | Responsibility | Built or integrated |
 |---|---|---|
 | Resource API | Public REST API, validation, versioning, idempotency | Build. Begins as modules inside the existing Spring Boot modular monolith (ADR-012); extract services only on measured need |
-| Workflow engine | Durable orchestration of multi-step operations | Integrate (Temporal, MIT) — or a Postgres-backed queue in R1–R2 |
+| Workflow engine | Durable orchestration of multi-step operations | Build on PostgreSQL job tables first (ROADMAP Stage 2: async jobs, idempotency, retries); add RabbitMQ when workflows need it, per [TECHNOLOGY-STACK.md](TECHNOLOGY-STACK.md) |
 | Tenancy & policy | Org/project model, RBAC/ABAC evaluation | Build the model; integrate a policy engine (OPA or Cedar) |
-| Identity | Users, MFA, federation, tokens | Integrate Keycloak (Apache-2.0) |
+| Identity | Users, MFA, federation, tokens | Integrate. Keycloak or Spring Security/OIDC, to be evaluated per TECHNOLOGY-STACK.md; no custom identity primitives |
 | Plan & quota engine | Plans, limits, feature entitlements | Build |
-| Metering pipeline | Collect usage from engines, normalize, store immutable events | Build (thin) on a message bus |
+| Metering pipeline | Collect usage from engines, normalize, store immutable events | Build (thin) in the Spring Boot control plane; RabbitMQ for delivery when volume requires it |
 | Rating & invoicing | Prices × usage → invoices; payments | Evaluate Lago (AGPL) / Kill Bill (Apache-2.0) vs build; payment gateway is external |
 | Placement broker | Choose capacity pool per policy | Build |
 | Admin console | Ops/abuse/capacity tooling | Build |
-| Portal | Customer UI | Build. Starts from the existing Cloud Console in this repo (§22.1); reuse ASAA portal and Templates UI patterns where useful |
+| Console (web) | Customer and operator UI | Build. React + TypeScript + Vite per TECHNOLOGY-STACK.md; today a static console served by the app (§22.1) |
+| Mobile client | Resource status, notifications, secure login | Build. React Native + TypeScript (ROADMAP Stage 5) |
 | Audit service | Tamper-evident append-only log | Build on object storage with object lock + hash chaining |
 
 ### 6.4 Data stores
-- **PostgreSQL** (HA via Patroni or CloudNativePG): control-plane state and billing ledger.
-- **Message bus** (NATS JetStream, Apache-2.0, or Kafka/Redpanda; see §8): events and metering.
+
+- **PostgreSQL** with **Flyway** migrations (HA via Patroni or CloudNativePG later): control-plane state and billing ledger.
+- **Message broker** (RabbitMQ, introduced only when workflows need it, per TECHNOLOGY-STACK.md): jobs, events and metering delivery. Kafka is a later option only if measured metering volume outgrows RabbitMQ.
+- **Cache** (Redis, only when needed, never a source of truth): rate-limit counters and short-lived coordination.
 - **Object storage** (Ceph RGW): audit archive, backups, logs, images.
 - **Time-series DB** (Prometheus + long-term store such as VictoriaMetrics or Thanos): metrics.
 
@@ -365,9 +384,11 @@ IDs use `FR-<area>-<n>`. Priority uses MoSCoW: M = Must, S = Should, C = Could, 
 - **Power:** dual PSUs on dual power feeds, UPS, generator (colocation provides these).
 - **Location:** colocation in a Tier III facility is strongly preferred over an own building until scale justifies otherwise. Building a data center is capital-heavy and outside any near-term scope.
 
-### 7.3 Lab topology (R1; zero new spend)
-- Run on whatever existing hardware is available. Nested virtualization on one or more workstations/servers is acceptable for learning, but not for performance or durability claims.
-- Purpose: validate the technology choices in §8, the automation, and the operational runbooks. **Not** for hosting anything important.
+### 7.3 Lab topology (R0–R2; zero new spend)
+
+- The laptop lab in [LOCAL-LAB-AND-MOBILE.md](LOCAL-LAB-AND-MOBILE.md) is the development environment: Windows host, Docker Compose stack, and optional same-Wi-Fi phone access with localhost binding by default.
+- KVM-based compute experiments need a Linux host, or WSL2/a Linux VM with hardware virtualization. Any extra existing hardware can join later. Nested virtualization is fine for learning, but not for performance or durability claims.
+- Purpose: build the control plane, validate the infrastructure choices in §8, the automation and the runbooks. **Not** for hosting anything important or any customer data.
 
 ### 7.4 Logical layout
 ```
@@ -385,9 +406,27 @@ Control plane: deployed in each region; global services (IAM, billing) replicate
 
 ## 8. Technology Evaluation
 
-Criteria, scored per option: **Maturity, Licence fitness for a hosted-service business, Security track record, Operational complexity, Scalability, Total cost (incl. staff time).** Popularity alone is not a criterion.
+### 8.0 Decided stack (from TECHNOLOGY-STACK.md)
 
-> Recommendations are *proposals to validate in the R1 lab*, not final selections. Each becomes a recorded ADR before R2.
+These choices are already decided in [TECHNOLOGY-STACK.md](TECHNOLOGY-STACK.md). They are listed only for reference; that document is authoritative.
+
+| Area | Selection |
+|---|---|
+| Control plane | Java 21 + Spring Boot (modular monolith) |
+| Web console / mobile | React + TypeScript + Vite / React Native + TypeScript |
+| Metadata and migrations | PostgreSQL + Flyway |
+| Messaging / cache | RabbitMQ and Redis, each only when needed |
+| Automation, data, AI | Python workers |
+| Host agents / low-level | Go when a separate agent is justified; C/C++ only where proven necessary |
+| Local lab / CI | Docker Engine + Compose / GitHub Actions |
+| Observability | OpenTelemetry + Prometheus + Grafana + Loki |
+| API contracts | OpenAPI |
+
+### 8.0.1 How the remaining components are evaluated
+
+TECHNOLOGY-STACK.md lists compute, object storage, identity, secrets and Kubernetes as **"to evaluate before adopting"**. Sections 8.1–8.11 are input to those evaluations, not decisions. Criteria: **maturity, licence fitness for a hosted-service business, security track record, operational complexity, scalability, total cost (including staff time).** Popularity alone is not a criterion.
+
+> Every option below is a *proposal to validate in the lab*. Each becomes a recorded decision only after a prototype and measured evidence, as TECHNOLOGY-STACK.md requires.
 
 ### 8.1 Cloud stack / virtualization management
 
@@ -399,7 +438,13 @@ Criteria, scored per option: **Maturity, Licence fitness for a hosted-service bu
 | **Proxmox VE** | AGPL-3.0 | Very easy to run, good UI, integrated Ceph | Not a multi-tenant public cloud: no tenant self-service, billing or quota model | Good for **internal lab/infra**, not as the customer-facing engine |
 | **KubeVirt + Kubernetes** (e.g. Harvester) | Apache-2.0 | One substrate for VMs + containers; cloud-native ops | Multi-tenant VM networking and isolation still need careful design; younger than OpenStack | Promising; evaluate in lab |
 
-**Proposal:** run an R1 lab bake-off between **Apache CloudStack** and **OpenStack (Kolla-Ansible)**, with KubeVirt as a watch item. Prefer CloudStack unless the bake-off shows feature gaps that would block R3–R5. The deciding factor is operational load per engineer, since ASAA's team is small. Underneath either option: **KVM/QEMU** hypervisor (GPL-2.0, industry standard; no reason to consider anything else).
+**Starting point (TECHNOLOGY-STACK.md):** KVM/libvirt on supported Linux hosts, driven by the Spring Boot control plane through a provider adapter (ROADMAP Stage 3). **KVM/QEMU** is the hypervisor in every option above (GPL-2.0, industry standard).
+
+**Open review point (§25.1, RP-1):** whether the compute adapter should drive libvirt directly or drive a full cloud stack (Apache CloudStack or OpenStack) that already provides multi-tenant networking, volumes, quotas and usage records.
+- *Direct libvirt:* simplest for the first prototype; ASAA builds scheduling, networking and storage attachment itself.
+- *Full stack underneath:* more to operate on day one, but avoids rebuilding mature IaaS features later.
+
+Suggested approach: keep the provider-adapter interface independent of either option, prototype on libvirt in Stage 3, and run a CloudStack trial before Stage 4 networking work starts.
 
 ### 8.2 Container orchestration
 | Option | Notes | Fit |
@@ -408,13 +453,13 @@ Criteria, scored per option: **Maturity, Licence fitness for a hosted-service bu
 | **k3s / RKE2** | Lightweight, CNCF-conformant; RKE2 hardened (CIS) | Recommended for internal platform clusters |
 | Nomad | BSL licence since 2023 — restricts competing offerings | **Reject** for customer-facing use |
 
-Container app hosting (FR-PAS-2): run on Kubernetes using **Knative** or a thin ASAA build/run layer. Untrusted tenant code must run in **Kata Containers** or **gVisor**.
+Per TECHNOLOGY-STACK.md, Kubernetes is **not a prerequisite** for the first local release: adopt it only when multi-node orchestration and operational capacity justify it. Early container workloads use containerd/Docker. Later container app hosting (FR-PAS-2) can run on Kubernetes with **Knative** or a thin ASAA build/run layer. Untrusted tenant code must always run in **Kata Containers** or **gVisor**.
 
 ### 8.3 Storage
 | Option | Licence | Notes | Fit |
 |---|---|---|---|
 | **Ceph** (RBD block, RGW S3, CephFS) | LGPL-2.1/3 | One system for block, object and file; proven at large scale; self-healing | **Recommended**; needs ≥ 3 nodes and real expertise |
-| MinIO | AGPL-3.0 | Simple S3 | In 2025 the community edition was cut back (admin console removed, binary distribution changed). Licence and roadmap risk for a provider business. **Not recommended** |
+| MinIO | AGPL-3.0 | Simple S3; named in TECHNOLOGY-STACK.md as a candidate, subject to licence and maintenance review | **Review note (RP-2):** in 2025 the community edition was cut back (admin console removed, binary distribution changed), and AGPL obligations apply to a modified, network-exposed service. That review should compare it with Ceph RGW and Garage/SeaweedFS before adoption |
 | Garage / SeaweedFS | AGPL / Apache-2.0 | Lightweight S3 alternatives | Watch list; useful for small edge sites |
 | Local LVM / ZFS | Various | Simple, fast | Lab only; no HA |
 
@@ -431,8 +476,9 @@ Container app hosting (FR-PAS-2): run on Kubernetes using **Knative** or a thin 
 ### 8.5 Identity and access
 | Option | Licence | Fit |
 |---|---|---|
-| **Keycloak** | Apache-2.0 | **Recommended.** The `Configuration/identity` folder already contains a realm and Docker Compose setup; reuse that expertise. Verify which IdP it uses before reuse. |
-| Zitadel / Authentik | Apache-2.0 / MIT-style + EE | Alternatives |
+| **Keycloak** | Apache-2.0 | Candidate in TECHNOLOGY-STACK.md. Full IdP (MFA, federation, admin UI). The separate Configuration project has a realm setup; per PROJECT-INTEGRATION-BOUNDARIES.md that is experience to learn from, not code to copy. |
+| **Spring Security + OIDC** | Apache-2.0 | Candidate in TECHNOLOGY-STACK.md. Native to the control plane, but needs an external OIDC provider for MFA and federation |
+| Zitadel / Authentik | Apache-2.0 / MIT-style + EE | Fallback alternatives |
 | Policy engine: **OPA** (Apache-2.0) or **Cedar** (Apache-2.0) | — | Cedar is purpose-built for RBAC+ABAC authorization and analyzable; OPA is broader. Evaluate both in R1. |
 
 ### 8.6 Secrets and keys
@@ -447,8 +493,8 @@ Container app hosting (FR-PAS-2): run on Kubernetes using **Knative** or a thin 
 |---|---|---|
 | **OpenTofu** | MPL-2.0 | **Recommended**; also the target for ASAA's own customer-facing provider |
 | Terraform | BSL 1.1 | Reject for internal use as a provider business; still publish a provider compatible with it for customers |
-| **Ansible** | GPL-3.0 | Recommended for host config (Kolla-Ansible / CloudStack automation) |
-| **Argo CD / Flux** | Apache-2.0 | GitOps for Kubernetes workloads |
+| **Ansible** | GPL-3.0 | Recommended for host config; Python-based, consistent with the Python automation choice in TECHNOLOGY-STACK.md |
+| **Argo CD / Flux** | Apache-2.0 | GitOps for Kubernetes workloads, only once Kubernetes is adopted |
 
 ### 8.8 Observability
 | Concern | Recommendation | Licence note |
@@ -457,13 +503,17 @@ Container app hosting (FR-PAS-2): run on Kubernetes using **Knative** or a thin 
 | Logs | Loki or OpenSearch | Loki is AGPL-3.0 (fine for internal use; review before exposing as a customer service); OpenSearch Apache-2.0 |
 | Traces | OpenTelemetry + Tempo or Jaeger | Apache-2.0 / AGPL |
 | Dashboards | Grafana | AGPL-3.0; fine internally, review before customer exposure |
-| Alerting | Alertmanager | Apache-2.0. ASAA already has alert rules (`ASAA/monitoring/asaa-alerts.yml`) and runbook files to reuse as a pattern. |
+| Alerting | Alertmanager | Apache-2.0. The ASAA project's alert rules and runbook pairing is a useful pattern to follow (no files copied). |
+
+The core of this stack (OpenTelemetry, Prometheus, Grafana, Loki) is already selected in TECHNOLOGY-STACK.md, to be introduced incrementally. The licence notes above matter only if any of them is later offered to customers as a service.
 
 ### 8.9 Messaging / event bus
+
 | Option | Fit |
 |---|---|
-| **NATS JetStream** (Apache-2.0) | **Recommended** for early phases: light, simple ops |
-| Apache Kafka (Apache-2.0) / Redpanda (BSL) | Kafka when metering volume demands it; avoid Redpanda (BSL) |
+| **RabbitMQ** (MPL-2.0) | **Selected** in TECHNOLOGY-STACK.md, introduced only when workflows need it. Before then, PostgreSQL job tables. |
+| Apache Kafka (Apache-2.0) | Later option only if measured metering/event volume outgrows RabbitMQ (RabbitMQ Streams is the intermediate step) |
+| Redpanda (BSL) | Avoid: BSL licence (§8.12) |
 
 ### 8.10 Billing
 | Option | Licence | Notes |
@@ -473,7 +523,7 @@ Container app hosting (FR-PAS-2): run on Kubernetes using **Knative** or a thin 
 | Lago | AGPL-3.0 | Modern usage-based billing; AGPL review required |
 | Payment gateway | External (e.g. Razorpay, Stripe) | Transaction fees only; no subscription. Needs legal entity, KYC, tax registration. **Paid service: needs approval.** |
 
-**Proposal:** ASAA builds metering and rating. Integrate Kill Bill for invoices and payments, or build that part too if it stays small. Decide in R3.
+**Proposal:** ASAA builds metering and rating in the Spring Boot control plane. Kill Bill (also Java) is the natural candidate for invoices and payments, or that part is built too if it stays small. ROADMAP.md places billing in Stage 6, only after service usage is measurable; decide then.
 
 ### 8.11 Backup
 Velero (K8s), Kopia/Restic (files), Ceph RBD snapshots + rbd-mirror (block), pgBackRest or CloudNativePG Barman (Postgres). All Apache/MIT/GPL. No paid components.
@@ -482,7 +532,7 @@ Velero (K8s), Kopia/Restic (files), Ceph RBD snapshots + rbd-mirror (block), pgB
 1. **Allowed by default:** Apache-2.0, MIT, BSD, MPL-2.0, LGPL, GPL-2.0/3.0 for components that are not modified and distributed.
 2. **Review required:** AGPL-3.0. If ASAA modifies an AGPL component and exposes it over a network, ASAA must publish those modifications. That is acceptable for internal tools; decide case by case for customer-facing services.
 3. **Rejected for core:** BSL, SSPL, Elastic License, Commons Clause, and any "source-available" licence that restricts competing hosted offerings. These licences are aimed squarely at cloud providers.
-4. Record every component in the existing `Configuration/policy/approved-dependencies.json` style of approval ledger (reuse the pattern, with a separate ledger for Cloud when implementation is authorized).
+4. Record every adopted component and its licence in an approval ledger kept in this repository, with the CycloneDX SBOM from each build as evidence.
 
 ---
 
@@ -491,7 +541,7 @@ Velero (K8s), Kopia/Restic (files), Ceph RBD snapshots + rbd-mirror (block), pgB
 | Area | Decision | Reasoning |
 |---|---|---|
 | Hypervisor, SDN, distributed storage, K8s | **Integrate** | Decades of engineering; building these adds no customer value and adds large security risk |
-| Identity provider core (login, MFA, federation) | **Integrate** (Keycloak) | Security-critical, standards-heavy, mature OSS exists |
+| Identity provider core (login, MFA, federation) | **Integrate** (Keycloak or Spring Security/OIDC, per TECHNOLOGY-STACK.md evaluation) | Security-critical, standards-heavy, mature OSS exists |
 | Tenancy model, IAM policy model, roles | **Build** on top | Defines the product's UX and ABAC semantics |
 | Public API, CLI, OpenTofu provider, SDKs | **Build** | This is the product surface and brand |
 | Portal | **Build** | Differentiation through simplicity and cost transparency |
@@ -666,7 +716,7 @@ Required utilization        = break-even units / total sellable capacity
 **Feasibility rule:** proceed to R3 hardware investment only if the plan reaches break-even utilization at ≤ 60%, using realistic demand evidence (internal ASAA workloads + a signed beta waitlist).
 
 ### 14.5 Sustainability strategy
-1. **Dogfooding first.** ASAA's own projects become the first steady load, replacing the external hosting they use today. The savings count as the first revenue.
+1. **Internal use first.** The read-only project view serves ASAA immediately. Projects whose owners opt in can move to ASAA Cloud hosting, replacing external hosting; those savings count as the first revenue. No project is forced to depend on the cloud.
 2. **Asset-light growth.** Rent dedicated servers or colocate before buying a facility. Use external capacity for burst traffic and GPUs.
 3. **Niche before breadth.** Win a segment (e.g. Indian SMBs and developers wanting local data, simple pricing and local support) before expanding.
 4. **Services revenue.** Managed hosting and migration services for ASAA ecosystem customers can fund the platform early.
@@ -678,11 +728,11 @@ Required utilization        = break-even units / total sellable capacity
 
 | Level | What | Tooling (OSS) | Gate |
 |---|---|---|---|
-| Unit | Control-plane logic, plan engine, rating | JUnit 5 + Spring Boot Test (already declared in `pom.xml`; no tests written yet); JaCoCo for coverage | ≥ 80% line coverage on billing/IAM modules |
-| Persistence | Schema migrations, repository queries | Flyway or Liquibase + Testcontainers (PostgreSQL) | Every PR touching persistence |
+| Unit / slice | Control-plane logic, plan engine, rating, controllers | JUnit 5 + Spring Boot Test (`@WebMvcTest` API test exists); JaCoCo for coverage | ≥ 80% line coverage on billing/IAM modules |
+| Persistence | Schema migrations, repository queries | Flyway (selected) + Testcontainers PostgreSQL | Every PR touching persistence |
 | Contract | Public API vs OpenAPI; adapter interface | Schemathesis / Pact | Every PR |
 | Integration | Control plane ↔ engines in ephemeral lab env | CI-provisioned lab (nested virt) | Every merge to main |
-| End-to-end | Portal + CLI user journeys | Playwright (already used in ASAA/Portfolio) | Nightly + pre-release |
+| End-to-end | Web console, mobile client and CLI journeys | Playwright (web); Detox or Maestro (React Native) | Nightly + pre-release |
 | Billing correctness | Synthetic usage → expected invoice; replay tests | Golden datasets | Every release; 0 variance |
 | Security | SAST, dependency/SBOM scan, container scan, DAST, IaC scan | Semgrep, Trivy, OWASP ZAP, Checkov | Block on critical/high |
 | Tenant isolation | Automated cross-tenant access attempts (network, storage, API) | Custom suite | Every release, mandatory |
@@ -697,9 +747,10 @@ Required utilization        = break-even units / total sellable capacity
 ## 16. DevOps and Deployment Strategy
 
 - **Repository:** `ASAA1229/cloud` holds the control plane, console and, later, infrastructure code. Follow existing ASAA conventions: working branch (`fix-<topic>`) → PR into `new`, no direct merges by automation.
-- **CI:** the repo has **no CI yet**. Jenkins is the current ASAA standard (Jenkinsfiles in ASAA, JARVIS, Templates, Portfolio); add a Jenkinsfile first, with `mvn verify`, dependency scanning and container image scanning. Pipelines: lint → unit → contract → security scans → build signed artifacts → integration lab → publish.
+- **CI:** GitHub Actions, per TECHNOLOGY-STACK.md (`.github/workflows/ci.yml` runs `verify` on Java 21). Planned additions, in order: dependency vulnerability scanning, container image scanning, OpenAPI contract checks, signed artifacts. Pipeline shape: lint → unit → integration → contract → security scans → build signed artifacts → publish. GitHub Actions minutes are free within the account's quota; any paid runner or minutes need approval.
+- **Promotion:** `new` → `dev` → `main`, never skipping a stage, with CI and review at each stage (ROADMAP.md).
 - **CD:** GitOps (Argo CD/Flux) for everything on Kubernetes; Ansible / Kolla-Ansible / CloudStack automation for hosts, driven from Git with pull-request approvals.
-- **Environments:** `dev` (nested lab) → `staging` (small real cluster, same topology as prod) → `prod`. Reuse the environment layering pattern from `Configuration/environments` (base/ci/local/local-prod).
+- **Environments:** local laptop lab (Compose) → `staging` (small real cluster, same topology as prod) → `prod`. Configuration is layered per environment via Spring profiles and environment variables; secrets never in Git.
 - **Release strategy:** control-plane services ship with canary + automatic rollback on SLO burn. Infrastructure engines get rolling, host-by-host upgrades with live migration. Never upgrade two availability-critical layers in the same window.
 - **Change management:** every production change goes through a PR with a reviewer; emergency changes are logged and reviewed afterwards. Change freezes around major launches.
 - **Artifacts:** an internal OCI registry (Harbor, Apache-2.0) with image signing and vulnerability scanning.
@@ -709,7 +760,7 @@ Required utilization        = break-even units / total sellable capacity
 ## 17. Monitoring and Operations Strategy
 
 - **SLOs first:** define SLIs (API availability, provision latency, storage durability, network packet loss) and alert on error-budget burn, not raw thresholds.
-- **Telemetry:** OpenTelemetry everywhere. Reuse the structured log schema approach (`ASAA/monitoring/log-schema.json`) and the alerts + runbooks pairing (`asaa-alerts.yml`, `runbooks.yml`).
+- **Telemetry:** OpenTelemetry everywhere, with one structured log schema, and every alert paired with a runbook (the same pattern the ASAA project uses).
 - **Layers monitored:** hardware (IPMI/Redfish, SMART), hypervisor, Ceph health/PG states, OVN, Kubernetes, control plane, billing pipeline lag, security events, customer-facing synthetic checks.
 - **On-call:** none needed in R1–R2 (internal). From R4 onward, a rota with paging is required. 24×7 coverage from R5 GA (staffing is a gating risk).
 - **Incident management:** severity levels SEV1–SEV4, incident commander role, status page updates (self-hosted, e.g. Upptime/Cachet-class OSS), blameless postmortems within 5 business days.
@@ -752,18 +803,20 @@ Required utilization        = break-even units / total sellable capacity
 
 ## 19. Development Roadmap and Phase Gates
 
-> Durations are rough ranges that assume a small team. They start **only after explicit owner authorization**, which is not expected before existing ASAA projects reach V1 stability.
+The engineering work and its checklists are in [ROADMAP.md](ROADMAP.md) (Stages 0–6); that document is authoritative for what gets built and in what order. This section adds the **business release gates**: the evidence needed before the platform may be opened to more users or start charging.
 
-| Phase | Goal | Indicative duration | Exit gate (all must be met, with evidence) |
-|---|---|---|---|
-| **R0 Planning** (current) | Baseline, ADRs, cost model inputs, owner review | Ongoing | Owner approves this baseline; ADRs for §8 recorded; existing projects at V1 |
-| **R1 Lab** | Bake-off of the cloud stack (CloudStack vs OpenStack), Ceph, OVN, Keycloak, observability on existing hardware | 2–4 months | Technology ADRs finalized; full lab rebuild from code in < 1 day; isolation tests pass |
-| **R2 Internal Platform** | Control plane v1, metering (no money), host ≥ 2 ASAA projects | 4–6 months | ASAA workloads stable 60 days; DR restore drill passed; security review of control plane |
-| **R3 Private Beta** | Portal, free tier, quotas, managed Postgres, container apps; invited users | 4–6 months | Legal (ToS/privacy/DPA) ready; anti-abuse live; DPDP assessment done; **hardware/colo investment approved** |
-| **R4 Paid Beta** | Billing, payments, plans, support, managed K8s | 3–6 months | 0 billing variance for 2 cycles; support SLAs met; on-call rota working |
-| **R5 GA (single region)** | SLA, status page, pentest, 24×7 ops | 3–6 months | External pentest with no open high findings; 3 months of measured SLO data; quarterly DR drill passed |
-| **R6 Hybrid & Enterprise** | Hybrid broker GA, SSO/SCIM, second site, VPN | 6–12 months | Second site live; cross-site DR drill passed; ISO 27001 readiness assessment |
-| **R7+ Expansion** | GPU/AI, certifications, more regions, marketplace | Ongoing | Per-initiative business case |
+> Durations are rough ranges that assume a small team. Work beyond Stage 0 needs explicit owner authorization.
+
+| Release | Goal | ROADMAP.md stages | Indicative duration | Exit gate (all must be met, with evidence) |
+|---|---|---|---|---|
+| **R0 Planning & foundation** (current) | Baseline, cost model inputs, owner review; Stage 0 console foundation | Stage 0 | Ongoing | Owner approves this baseline; Stage 0 checklist complete (Maven verification, Compose startup/health/persistence, safe LAN access) |
+| **R1 Lab** | Secure control-plane foundation; infrastructure components evaluated in the lab (§8 review points) | Stage 1 | 2–4 months | Identity/MFA/tenancy/RBAC with isolation tests passing; threat model reviewed; RP-1…RP-3 decided |
+| **R2 Internal Platform** | Resource control plane; first compute and storage prototypes; metering (no money); read-only ASAA project view | Stages 2–3 | 4–6 months | Failure-recovery tests pass; DR restore drill passed; security review of control plane |
+| **R3 Private Beta** | Self-service console, free tier, quotas, networking, app hosting; invited users | Stage 4 (+ Stage 5 as available) | 4–6 months | Legal (ToS/privacy/DPA) ready; anti-abuse live; DPDP assessment done; **hardware/colo investment approved** |
+| **R4 Paid Beta** | Billing, payments, plans, support | Stage 6 (metering, billing) | 3–6 months | 0 billing variance for 2 cycles; support SLAs met; on-call rota working |
+| **R5 GA (single region)** | SLA, status page, pentest, 24×7 ops | Stage 6 (HA, DR, security, release gates) | 3–6 months | External pentest with no open high findings; 3 months of measured SLO data; quarterly DR drill passed |
+| **R6 Hybrid & Enterprise** | Hybrid broker GA, SSO/SCIM, second site, VPN | Beyond ROADMAP.md | 6–12 months | Second site live; cross-site DR drill passed; ISO 27001 readiness assessment |
+| **R7+ Expansion** | GPU/AI, certifications, more regions, marketplace | Long-term catalogue | Ongoing | Per-initiative business case |
 
 ---
 
@@ -788,8 +841,8 @@ Likelihood (L) / Impact (I): 1 low – 5 high. Score = L × I.
 | R-13 | Vendor lock-in to one external provider in hybrid | 3 | 3 | 9 | Adapter model; "no single provider holds two of primary/backup/DR" rule | Architecture |
 | R-14 | Key-person dependency | 4 | 4 | 16 | Everything as code; runbooks; pair operations | Owner |
 | R-15 | Overstating capabilities publicly | 2 | 4 | 8 | Evidence-based status (§23); no public launch before R5 gate | Owner |
-| R-16 | Code grows ahead of approved plan and gates (console foundation already exists without tests/CI) | 3 | 3 | 9 | Tests + CI before more features; new features only when their phase is authorized | Owner |
-| R-17 | Framework past open-source support (Spring Boot 3.4.x) | 4 | 3 | 12 | Upgrade to a supported line before feature work (§22.1) | Platform lead (TBD) |
+| R-16 | Code or plans diverge between contributors (two people documenting/building in parallel) | 3 | 3 | 9 | One authoritative document per topic (see the table at the top); fetch and rebase before every change; review points (§25.1) instead of silent overrides | Owner |
+| R-17 | Framework or dependency past open-source support | 3 | 3 | 9 | Track support windows; Spring Boot 4.2 upgrade proposed in PR #2 (§22.1); SBOM per build | Platform lead (TBD) |
 
 ---
 
@@ -818,44 +871,49 @@ Hyperscalers win on breadth, global footprint and economies of scale. ASAA canno
 
 ## 22. Repository State and Relationship With Existing ASAA Projects
 
-### 22.1 Current state of `ASAA1229/cloud` (observed 2026-12-12, branch `new`)
+### 22.1 Current state of `ASAA1229/cloud` (observed 2026-12-12)
+
+On branch `new` (head `0c6fba8`):
 
 | Item | State | Status per §23 |
 |---|---|---|
-| Spring Boot 3.4.5 / Java 21 modular monolith (`cloud-console` 0.1.0-SNAPSHOT) | Present | Implemented but unverified |
-| `GET /api/v1/platform/overview`: read-only, returns static service list (identity/compute/storage/network = `planned`, monitoring = `foundation`) | Present | Implemented but unverified |
-| Static console (HTML/CSS/JS) served by the app | Present | Implemented but unverified |
+| Java 21 / Spring Boot 3.4.5 modular monolith (`cloud-console` 0.1.0-SNAPSHOT) | Present | Implemented but unverified |
+| `GET /api/v1/platform/overview`: read-only, static service list (identity/compute/storage/network = `planned`, monitoring = `foundation`) | Present | Implemented but unverified |
+| Static responsive console (HTML/CSS/JS) served by the app | Present | Implemented but unverified |
 | Actuator health/readiness (`/actuator/health`) | Present | Implemented but unverified |
-| Dockerfile + Docker Compose (PostgreSQL 16, app bound to 127.0.0.1) | Present | Implemented but unverified |
-| PostgreSQL datasource with `ddl-auto: validate`; no entities or migrations | Present | Partially completed |
-| Automated tests | **None** (`src/test` absent) | Not started |
-| CI pipeline | **None** | Not started |
-| Authentication, tenancy, any cloud resource service | None | Not started |
+| Dockerfile + Docker Compose (PostgreSQL 16; localhost binding by default, opt-in LAN binding via `ASAA_CLOUD_BIND_ADDRESS`) | Present | Implemented but unverified |
+| PostgreSQL datasource with `ddl-auto: validate`; no entities or migrations yet | Present | Partially completed |
+| `@WebMvcTest` API contract test | Present | Implemented but unverified on `new` (see PR #2) |
+| GitHub Actions workflow (`verify` on push to `new`/`dev`/`main`) | Present | Implemented but unverified on `new` |
+| Stack, roadmap, architecture, lab/mobile and integration-boundary documents | Present | Completed (as documents) |
+| Authentication, tenancy, any cloud resource service, mobile client | None | Not started |
 
-**Findings to address before building further (no code changed by this baseline):**
+**Proposed in PR #2 (open, not merged):**
+- Spring Boot 4.2.0 (3.4 and 3.5 are past open-source support).
+- Maven Wrapper with pinned, checksum-verified Maven.
+- Extended API test, plus a full-app Testcontainers integration test.
+- CycloneDX SBOM.
+- CI also runs on PRs into `new` and keeps test reports.
+- Removes the duplicate `readme.md`, which collides with `README.md` on Windows/macOS.
 
-1. `readme.md` (from `main`) and `README.md` (from `new`) both exist. On case-insensitive file systems (Windows, macOS) they collide and show as a spurious modification after checkout. Keep `README.md` and remove `readme.md`.
-2. Spring Boot 3.4.x is past its open-source support window. Move to a supported line (newest supported 3.5.x or 4.x) before adding features, and record the choice per the version policy.
-3. Add a first test (context load + overview API contract) and a Jenkinsfile so the foundation becomes *verified*.
-4. Add a migration tool (Flyway/Liquibase) before the first persistent entity, as ARCHITECTURE.md already requires.
+Evidence: PR #2's CI run passed (3/3 unit tests, 4/4 integration tests on Spring Boot 4.2.0 + PostgreSQL 16). Once merged, the corresponding ROADMAP Stage 0 item "Run Maven verification and resolve any failures" is backed by CI evidence. Compose startup/persistence and LAN access remain to be verified.
 
 ### 22.2 Existing ASAA projects
 
 Observed from a read-only look at the workspace on 2026-12-12. **None of these repositories was modified.**
 
-| Project | What exists (observed) | Reuse / integration opportunity for ASAA Cloud |
+[PROJECT-INTEGRATION-BOUNDARIES.md](PROJECT-INTEGRATION-BOUNDARIES.md) governs all of this. Integration starts read-only (metadata, CI status, published health endpoints). No source is copied, and no project's workflows, credentials or files are changed. "Opportunity" below means an idea or a published interface, never shared code.
+
+| Project | What exists (observed) | Integration opportunity for ASAA Cloud |
 |---|---|---|
-| **ASAA** (`@asaa/portal`, v0.1.0) | Vite portal, `apps/ap-api`, Docker/nginx deploy, Jenkins, monitoring alerts, runbooks, log schema, performance budget | Portal UI patterns; monitoring/runbook conventions; first tenant workload |
-| **JARVIS** (`jarvis-core`, v0.1.0) | Core assistant, Android app, browser and VS Code extensions, knowledge base, perf/compat suites | Future "assistant for cloud operations" (natural-language provisioning and troubleshooting); first tenant workload |
-| **Templates** (`asaa-templates`, v0.1.0) | Apps (api/web), catalogue, contracts package, tools | Basis for the one-click template marketplace (FR-SAS-4) and service scaffolding |
-| **Configuration** | Identity (realm + compose), policy (approved dependencies, audit, data-locality, install/import policies), environments, platform server/web, agent | IAM groundwork (Keycloak-style realm); dependency-approval ledger pattern; data-locality policy concept; environment layering |
+| **ASAA** (`@asaa/portal`, v0.1.0) | Vite portal, `apps/ap-api`, Docker/nginx deploy, Jenkins, monitoring alerts, runbooks, log schema, performance budget | Read-only CI/health view; monitoring/runbook conventions as a pattern; optional hosting if its owner opts in |
+| **JARVIS** (`jarvis-core`, v0.1.0) | Core assistant, Android app, browser and VS Code extensions, knowledge base, perf/compat suites | Future "assistant for cloud operations" through a published API (natural-language status and troubleshooting); optional hosting if its owner opts in |
+| **Templates** (`asaa-templates`, v0.1.0) | Apps (api/web), catalogue, contracts package, tools | One-click template marketplace (FR-SAS-4) through its published catalogue/API |
+| **Configuration** | Identity (realm + compose), policy (approved dependencies, audit, data-locality, install/import policies), environments, platform server/web, agent | Ideas only: identity-realm experience, dependency-approval ledger and data-locality policy concepts |
 | **Portfolio** | TanStack Start site, Playwright e2e, Cloudflare Wrangler config | Public marketing/status presence later; e2e test patterns |
 | **organization** (`@asaa/organization-governance`) | Governance registry, validators, evidence, secret-scan allowlist, dashboard | Governance gates, evidence-based status tracking (§23), secret-scanning policy |
 
-**Rules:**
-- No changes to any existing project to speed up cloud work.
-- Cloud work stays in planning/backlog until (a) existing projects reach V1 stability and (b) the owner explicitly authorizes implementation.
-- The documentation freeze applies to the six existing repositories. ASAA Cloud documents live only in `ASAA1229/cloud`, at the owner's direction.
+Cloud outages must never stop an existing project from building or running, and no project's schedule is delayed to speed up cloud work.
 
 ---
 
@@ -867,18 +925,18 @@ Progress percentages count **only documented evidence**, never plans.
 | Readiness category | Status | Evidence | % |
 |---|---|---|---|
 | Requirements readiness | In progress | This baseline draft §3–§5 (not yet owner-reviewed) | 30% |
-| Architecture readiness | In progress | §6–§7 proposals; no ADRs approved | 15% |
-| Technology evaluation | In progress | §8 desk evaluation; no lab validation | 10% |
+| Architecture readiness | In progress | ARCHITECTURE.md (current increment); §6–§7 long-term target; review points open | 20% |
+| Technology evaluation | In progress | Application stack decided (TECHNOLOGY-STACK.md); infrastructure components desk-evaluated (§8), no lab validation | 25% |
 | Infrastructure readiness | Not started | No hardware inventory done | 0% |
 | Security readiness | In progress | §13 architecture draft only | 10% |
-| Development readiness | Partially completed | Repo exists; console foundation implemented but unverified (§22.1); no team allocation | 10% |
-| Testing readiness | In progress | §15 strategy draft; zero automated tests in repo | 5% |
-| DevOps readiness | In progress | §16 strategy draft; Dockerfile + local Compose exist; no CI | 10% |
+| Development readiness | Partially completed | Stage 0 console foundation on `new` (§22.1); stack decided (TECHNOLOGY-STACK.md); no team allocation | 15% |
+| Testing readiness | In progress | §15 strategy; one API test on `new`; PR #2 adds an integration test with a passing CI run | 10% |
+| DevOps readiness | In progress | Dockerfile, Compose, GitHub Actions workflow on `new`; PR #2 CI run green | 15% |
 | Financial readiness | In progress | §14 structure; no quotes or demand evidence | 5% |
 | Operational readiness | Not started | — | 0% |
 | Release readiness | Not started | — | 0% |
 
-**Overall:** Planning (R0) is in progress. A local-only console foundation exists but is unverified. **No ASAA Cloud service capability (identity, compute, storage, network, billing) is implemented.**
+**Overall:** R0 / ROADMAP Stage 0 is in progress. A local-only console foundation exists; its build verification is pending PR #2. **No ASAA Cloud service capability (identity, compute, storage, network, billing) is implemented.**
 
 How the percentages are defined: a category reaches 100% only when its phase-gate evidence exists (approved ADR, passing test report, signed quote, drill record, and so on). Draft documents cap a category at 30%.
 
@@ -890,18 +948,21 @@ How the percentages are defined: a category reaches 100% only when its phase-gat
 |---|---|---|---|---|
 | ADR-001 | ASAA-built control plane over integrated engines | Expose OpenStack/CloudStack APIs directly | Product identity, hybrid placement, engine swap-ability, own billing | Adapter maintenance; feature lag vs engine |
 | ADR-002 | KVM as the only hypervisor | Xen, VMware ESXi | Open, standard, best-supported | None material; VMware has licence cost/lock-in |
-| ADR-003 | Cloud stack: bake-off CloudStack vs OpenStack; lean CloudStack | OpenNebula, Proxmox, KubeVirt-only | Operational load per engineer is the binding constraint | Possible migration if scale outgrows it |
-| ADR-004 | Ceph for block/object/file | MinIO + separate block, ZFS | Unified, proven, open licence | Needs ≥ 3 nodes and real expertise |
-| ADR-005 | Keycloak for identity | Zitadel, build | Mature, Apache-2.0, existing ASAA familiarity | JVM footprint; customization effort |
+| ADR-003 | **Open (RP-1).** Compute: prototype on KVM/libvirt (TECHNOLOGY-STACK.md); decide before Stage 4 whether a full cloud stack (CloudStack/OpenStack) goes underneath | OpenNebula, Proxmox, KubeVirt-only | Operational load per engineer is the binding constraint | Direct libvirt means rebuilding IaaS features; a full stack means more to operate early |
+| ADR-004 | **Open (RP-2).** Object storage: S3-compatible implementation after licence/maintenance review; Ceph proposed for multi-node block/object/file | MinIO, Garage, SeaweedFS, ZFS | Unified, proven, open licence | Ceph needs ≥ 3 nodes and real expertise; laptop lab may need a lighter option first |
+| ADR-005 | **Open (RP-3).** Identity: Keycloak or Spring Security/OIDC (TECHNOLOGY-STACK.md evaluation) | Zitadel, Authentik | Never build custom identity primitives | Keycloak: another service to run; Spring Security alone: needs an external IdP for MFA/federation |
 | ADR-006 | OpenBao over Vault; OpenTofu over Terraform | Vault, Terraform | BSL incompatible with a provider business | Smaller vendor support |
 | ADR-007 | Immutable usage events as the billing source of truth | Direct counters in billing system | Auditable, re-ratable, transparent | Storage and processing volume |
 | ADR-008 | Region/zone in data model from day one | Add later | Retrofit is very costly | Slight early complexity |
 | ADR-009 | Untrusted containers run in VMs or sandboxed runtime | Shared-kernel containers | Tenant isolation | Performance overhead, density loss |
 | ADR-010 | IPv6-first networking | IPv4-first | IPv4 scarcity/cost | Some customer tooling friction |
 | ADR-011 | Colocation / rented bare metal before own data center | Build own DC | Capital and risk | Less control, recurring colo cost |
-| ADR-012 | *(Already adopted in repo)* Control plane starts as a Java 21 / Spring Boot modular monolith with PostgreSQL | Microservices from day one; Node/TypeScript (as in other ASAA repos); Go (common in cloud tooling) | Simple to run and reason about; strong ecosystem for APIs, security and persistence | Different stack from the Node-based ASAA repos, so less code sharing; JVM footprint |
+| ADR-012 | *(Decided: TECHNOLOGY-STACK.md, ARCHITECTURE.md)* Java 21 / Spring Boot modular monolith with PostgreSQL + Flyway | Microservices from day one; Node/TypeScript; Go | Domain modelling, transactions, security integration | JVM footprint; extract services only on measured need |
+| ADR-013 | *(Decided: TECHNOLOGY-STACK.md)* React + TypeScript web console; React Native mobile client | Server-rendered UI; native Android | One language across web and mobile | Node toolchain alongside Maven |
+| ADR-014 | *(Decided: TECHNOLOGY-STACK.md)* RabbitMQ and Redis only when needed | NATS, Kafka | Mature, simple to operate, deferred until needed | Kafka-scale streaming would need a later migration |
+| ADR-015 | *(Decided: TECHNOLOGY-STACK.md)* GitHub Actions for CI | Jenkins (used by other ASAA repos) | Hosted, no agent to maintain, within free quota | Differs from other ASAA repos; quota limits on private repos |
 
-Each ADR becomes a full record (context, options, decision, consequences) once the documentation freeze is lifted and the owner authorizes R1.
+Decided entries are recorded in TECHNOLOGY-STACK.md. Open entries become full records (context, options, decision, consequences) when the related review point is decided.
 
 ---
 
@@ -912,9 +973,20 @@ Each ADR becomes a full record (context, options, decision, consequences) once t
 3. **Team:** who could be assigned to platform/infra, security and billing roles when R1 is authorized?
 4. **Target first external segment:** developers/students, SMBs, or ASAA-ecosystem customers?
 5. **Authorization trigger:** what defines "existing foundation sufficiently mature" (e.g. V1 release of ASAA + Configuration + organization gates green)?
-6. **Implementation pace:** the console foundation was committed before this baseline. Should further code wait for R1 authorization, or may tests, CI and the framework upgrade (§22.1) proceed now?
-7. **Brand/domain:** is "ASAA Cloud" the intended public name? (Any domain purchase needs approval.)
+6. **Brand/domain:** is "ASAA Cloud" the intended public name? (Any domain purchase needs approval.)
+
+### 25.1 Open review points (this baseline vs. the stack documents)
+
+These are places where this baseline suggests something the repository's other documents have not yet decided. Until decided, the other documents stand.
+
+| ID | Topic | Current position (authoritative doc) | Baseline's suggestion | Decide by |
+|---|---|---|---|---|
+| RP-1 | Compute engine | KVM/libvirt on Linux hosts (TECHNOLOGY-STACK.md) | Keep the adapter neutral; trial Apache CloudStack underneath before Stage 4, to avoid rebuilding networking, volumes and usage records | Before ROADMAP Stage 4 |
+| RP-2 | Object storage | MinIO or another S3-compatible implementation, after licence/maintenance review (TECHNOLOGY-STACK.md) | Include Ceph RGW and Garage/SeaweedFS in that review. MinIO's 2025 community-edition changes and AGPL obligations are a risk for a provider business | Before ROADMAP Stage 3 storage work |
+| RP-3 | Identity | Keycloak or Spring Security/OIDC (TECHNOLOGY-STACK.md) | Prefer Keycloak if MFA, federation and an admin UI are needed in Stage 1 without building them | Start of ROADMAP Stage 1 |
+| RP-4 | Secrets | Dedicated secrets manager to be evaluated (TECHNOLOGY-STACK.md) | OpenBao (MPL-2.0); avoid HashiCorp Vault (BSL) for a provider business | Before shared environments |
+| RP-5 | Licence policy | Not yet stated in TECHNOLOGY-STACK.md | Adopt §8.12: reject BSL/SSPL/source-available licences for core components; review AGPL case by case | Before the next dependency is added |
 
 ---
 
-*End of baseline v0.1. Next step: owner review → answers to §25 → revision v0.2 → ADR records → R1 authorization decision.*
+*End of baseline v0.2. Next step: owner review → answers to §25 → decisions on §25.1 → R1 authorization decision.*
