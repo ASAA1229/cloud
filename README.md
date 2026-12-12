@@ -16,6 +16,14 @@ docker compose up --build
 
 Open http://localhost:8080. API: `/api/v1/platform/overview`. Health: `/actuator/health`.
 
+### Validate the Compose stack
+
+```bash
+bash scripts/compose-smoke.sh
+```
+
+Checks startup, health, restart, persistence and port binding (localhost by default, LAN only on opt-in). It uses its own Compose project and port 18080, never touches your normal stack or its data, and cleans up after itself. CI runs it on every PR.
+
 ### Test
 
 ```bash
