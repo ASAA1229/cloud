@@ -21,6 +21,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/asaacloud
       SPRING_DATASOURCE_USERNAME: asaa
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+      ASAA_CLOUD_OIDC_ISSUER_URI: ${ASAA_CLOUD_OIDC_ISSUER_URI:-}
+      ASAA_CLOUD_OIDC_AUDIENCE: ${ASAA_CLOUD_OIDC_AUDIENCE:-asaa-cloud-api}
     ports:
       - "${ASAA_CLOUD_BIND_ADDRESS:-127.0.0.1}:8080:8080"
 volumes:
