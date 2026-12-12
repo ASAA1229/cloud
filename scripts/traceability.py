@@ -1,0 +1,260 @@
+"""Generates docs/REQUIREMENTS-TRACEABILITY.md from one table, so module and overall percentages are computed, not typed.
+
+Status ladder (directive section 12): Planned < In development < Implemented < Tested < Security validated
+< Release ready < Production ready. Credit counts verified work only:
+  Planned 0, In development 0.25 (code exists for part of it), Implemented 0.5 (code exists, no automated test
+  proves it), Tested 1.0 (an automated test in CI proves the stated scope).
+Security validated / Release ready / Production ready need an independent review, a release candidate on `dev`,
+and a production environment respectively; nothing qualifies yet, so no row is above Tested.
+"""
+import sys
+
+CREDIT = {"Planned": 0.0, "In development": 0.25, "Implemented": 0.5, "Tested": 1.0}
+
+# module key -> title
+MODULES = [
+    ("IAM", "Identity and access management"),
+    ("ORG", "Customer and organization management"),
+    ("TEN", "Tenant, hierarchy and project management"),
+    ("RBAC", "Authorization (RBAC)"),
+    ("RES", "Resource catalogue and provisioning"),
+    ("PRV", "Infrastructure provider adapters"),
+    ("CMP", "Compute"),
+    ("STO", "Storage"),
+    ("NET", "Networking"),
+    ("DB", "Database services"),
+    ("APP", "Application deployment"),
+    ("AI", "AI infrastructure"),
+    ("DEV", "Developer platform and clients"),
+    ("MKT", "Marketplace"),
+    ("BIL", "Billing, metering and quotas"),
+    ("OBS", "Monitoring, observability and operations"),
+    ("SEC", "Security and audit"),
+    ("PLT", "Platform engineering, delivery and resilience"),
+]
+
+GROUPS = [
+    ("Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT)",
+     {"IAM", "ORG", "TEN", "RBAC", "SEC", "OBS", "DEV", "PLT"}),
+    ("Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL)",
+     {"RES", "PRV", "CMP", "STO", "NET", "DB", "APP", "AI", "MKT", "BIL"}),
+]
+
+T = "src/test/java/com/asaa/cloud/"
+# (id, module, requirement, status, evidence, gap / next step)
+ROWS = [
+    ("IAM-01", "IAM", "Console sign-in via OIDC authorization code + PKCE; state and nonce checked", "Tested",
+     f"`{T}console/ConsoleSignInE2EIT.java` (real browser, real Keycloak)", "React console migration keeps the same flow"),
+    ("IAM-02", "IAM", "Password login with password policy and brute-force lockout (Keycloak)", "Tested",
+     f"`{T}security/KeycloakIntegrationIT.java` `realmImportsWithMandatoryMfaAndHardenedSettings`", "Breached-password check"),
+    ("IAM-03", "IAM", "MFA: TOTP mandatory for every new user", "Tested",
+     "Realm `CONFIGURE_TOTP` default action, asserted in `KeycloakIntegrationIT`", "Recovery codes; MFA reset flow"),
+    ("IAM-04", "IAM", "Passkeys / WebAuthn", "In development",
+     "WebAuthn registration actions enabled in `identity/keycloak/realm/asaa-cloud-realm.json`",
+     "Passkey login not wired into the browser flow; no test"),
+    ("IAM-05", "IAM", "Biometric authentication", "Planned", "-", "Comes with passkeys (platform authenticators) and the mobile app"),
+    ("IAM-06", "IAM", "Enterprise SSO (customer SAML / OIDC identity providers)", "Planned", "-",
+     "Keycloak identity brokering per organization"),
+    ("IAM-07", "IAM", "Password recovery", "Planned", "-", "Needs an SMTP server (approval: no paid service yet)"),
+    ("IAM-08", "IAM", "Session and device management", "Planned", "-", "List/revoke sessions via Keycloak admin API"),
+    ("IAM-09", "IAM", "Secure session handling: tokens only in memory, 5-minute access tokens, refresh, end-session logout", "Tested",
+     "`ConsoleSignInE2EIT` checks no token in browser storage, reload resume, sign-out", "-"),
+    ("IAM-10", "IAM", "Service accounts / API credentials for CLI, SDK and automation", "Planned", "-", "Needed before CLI/SDK"),
+    ("IAM-11", "IAM", "User invitation", "In development",
+     "`PUT /api/v1/organizations/{id}/members/{userId}` adds an existing user (`TenancyIsolationIT`)", "Invite by email; accept/decline"),
+
+    ("ORG-01", "ORG", "Organizations: create, list, view", "Tested", f"`{T}tenancy/TenancyIsolationIT.java`", "Rename, delete/close, transfer"),
+    ("ORG-02", "ORG", "Customer account categories: personal, developer, startup, SME, enterprise, government, education", "Planned", "-",
+     "Account type on organization, verification and limits per type"),
+    ("ORG-03", "ORG", "Membership management with last-owner protection", "Tested", "`TenancyIsolationIT` `rolesLimitWhatMembersCanDo`", "Remove member"),
+    ("ORG-04", "ORG", "Customer profile, contacts, verification", "Planned", "-", "-"),
+
+    ("TEN-01", "TEN", "Hierarchy Organization > Department > Team > Project > Resource", "In development",
+     "Organization > Project exists (`V1__identity_tenancy_audit.sql`)", "Departments, teams, resources: next increment"),
+    ("TEN-02", "TEN", "Projects: create, list, view within an organization", "Tested", "`TenancyIsolationIT`", "Update, delete"),
+    ("TEN-03", "TEN", "Tenant isolation at the API and database-query layer", "Tested",
+     "`TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenant...`, `projectIdFromAnotherOrganizationNeverResolves` (mutation-checked)",
+     "PostgreSQL row-level security as a second barrier"),
+    ("TEN-04", "TEN", "Tenant isolation at the resource and infrastructure layer", "Planned", "-", "Comes with the provider adapters"),
+
+    ("RBAC-01", "RBAC", "Predefined roles OWNER/ADMIN/MEMBER/VIEWER, deny by default (non-member 404, low role 403)", "Tested",
+     "`TenancyIsolationIT`, `CloudApplicationIT` `tenancyApiRequiresBearerToken`", "-"),
+    ("RBAC-02", "RBAC", "Custom roles with fine-grained permissions", "Planned", "-", "Permission catalogue; roles become permission sets"),
+    ("RBAC-03", "RBAC", "Role scope per department/team/project; conditional policies", "Planned", "-", "Depends on TEN-01"),
+
+    ("RES-01", "RES", "Resource catalogue with typed metadata", "Planned", "Static service list in `/api/v1/platform/overview` (labels only)", "Stage 2"),
+    ("RES-02", "RES", "Uniform resource lifecycle state machine", "Planned", "-", "Stage 2"),
+    ("RES-03", "RES", "Asynchronous operations with retries, timeouts and cancellation", "Planned", "-", "Stage 2"),
+    ("RES-04", "RES", "Idempotency keys on every mutating provisioning call", "Planned", "-", "Stage 2"),
+    ("RES-05", "RES", "Validation, authorization and audit on every provisioning operation", "Planned", "-", "Stage 2"),
+    ("RES-06", "RES", "Quotas, policy checks and approvals", "Planned", "-", "Stage 2"),
+
+    ("PRV-01", "PRV", "Provider adapter interface with capability discovery", "Planned", "-", "Stage 2"),
+    ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Planned", "-", "Stage 2"),
+    ("PRV-03", "PRV", "ASAA-owned infrastructure adapter (Linux + KVM/libvirt)", "Planned", "-", "Stage 3; needs a host"),
+    ("PRV-04", "PRV", "Third-party infrastructure adapters (hybrid/private cloud)", "Planned", "-", "After PRV-03"),
+
+    ("CMP-01", "CMP", "Virtual machines", "Planned", "-", "Stage 3"),
+    ("CMP-02", "CMP", "Dedicated servers", "Planned", "-", "-"),
+    ("CMP-03", "CMP", "Containers", "Planned", "-", "Stage 4"),
+    ("CMP-04", "CMP", "Serverless functions", "Planned", "-", "-"),
+    ("CMP-05", "CMP", "GPU compute", "Planned", "-", "Needs hardware approval"),
+
+    ("STO-01", "STO", "Object storage", "Planned", "-", "Stage 3; licence review RP-2"),
+    ("STO-02", "STO", "Block storage", "Planned", "-", "-"),
+    ("STO-03", "STO", "File storage", "Planned", "-", "-"),
+    ("STO-04", "STO", "Backup and archival storage", "Planned", "-", "-"),
+
+    ("NET-01", "NET", "Virtual networks, subnets, routing", "Planned", "-", "Stage 4"),
+    ("NET-02", "NET", "Firewall / security groups", "Planned", "-", "Stage 4"),
+    ("NET-03", "NET", "DNS and load balancing", "Planned", "-", "Stage 4"),
+    ("NET-04", "NET", "Edge locations / CDN", "Planned", "-", "-"),
+
+    ("DB-01", "DB", "Managed relational databases", "Planned", "-", "-"),
+    ("DB-02", "DB", "NoSQL and distributed databases", "Planned", "-", "-"),
+    ("DB-03", "DB", "Caching service", "Planned", "-", "-"),
+
+    ("APP-01", "APP", "Managed application deployment", "Planned", "-", "Stage 4"),
+    ("AI-01", "AI", "Model hosting and inference", "Planned", "-", "-"),
+    ("AI-02", "AI", "Training and fine-tuning", "Planned", "-", "-"),
+    ("AI-03", "AI", "AI agents", "Planned", "-", "-"),
+
+    ("DEV-01", "DEV", "Versioned REST API with one error model (RFC 9457) and request ids", "Tested",
+     "`TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`, `CloudApplicationIT`", "Grows with each service"),
+    ("DEV-02", "DEV", "OpenAPI contract and contract tests", "Planned", "-", "Next increment candidate"),
+    ("DEV-03", "DEV", "Web console", "In development",
+     "Vanilla-JS console: sign-in, organizations (`src/main/resources/static`)", "Move to React + TypeScript + Vite"),
+    ("DEV-04", "DEV", "Mobile app (React Native)", "Planned", "-", "Stage 5"),
+    ("DEV-05", "DEV", "CLI", "Planned", "-", "Needs IAM-10"),
+    ("DEV-06", "DEV", "SDKs", "Planned", "-", "Generated from DEV-02"),
+    ("DEV-07", "DEV", "Infrastructure as code provider and templates", "Planned", "-", "-"),
+    ("DEV-08", "DEV", "Browser IDE, Git integrations, CI/CD service, artifact registry", "Planned", "-", "-"),
+
+    ("MKT-01", "MKT", "Marketplace (official, third-party, community, paid, free, private)", "Planned", "-", "-"),
+
+    ("BIL-01", "BIL", "Usage metering", "Planned", "-", "Stage 6"),
+    ("BIL-02", "BIL", "Quotas", "Planned", "-", "Stage 2 (RES-06)"),
+    ("BIL-03", "BIL", "Billing and subscriptions", "Planned", "-", "Only after usage is measurable"),
+
+    ("OBS-01", "OBS", "Health and readiness probes", "Tested", "`CloudApplicationIT` `healthIsUp`; Compose smoke workflow", "-"),
+    ("OBS-02", "OBS", "Request correlation ids in responses and logs", "Implemented",
+     "`src/main/java/com/asaa/cloud/web/RequestIdFilter.java`", "Add a test; propagate to traces"),
+    ("OBS-03", "OBS", "Metrics (Prometheus) and dashboards (Grafana)", "Planned", "-", "-"),
+    ("OBS-04", "OBS", "Distributed tracing (OpenTelemetry)", "Planned", "-", "-"),
+    ("OBS-05", "OBS", "Centralized logging and alerting", "Planned", "-", "-"),
+    ("OBS-06", "OBS", "Support and administration (operator console)", "Planned", "-", "-"),
+    ("OBS-07", "OBS", "Service-specific SLOs", "Planned", "-", "Need a running service to measure"),
+
+    ("SEC-01", "SEC", "Append-only audit trail of changes and denied attempts", "Tested",
+     "`TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenantAndAttemptsAreAudited`", "Audit for sign-in events (from Keycloak)"),
+    ("SEC-02", "SEC", "Rate limiting per identity / per address on the API", "Tested",
+     f"`{T}security/RateLimitIT.java` (mutation-checked), `RateLimiterTest`", "Shared store when the API scales out"),
+    ("SEC-03", "SEC", "Input validation", "Tested", "`TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`", "Per new endpoint"),
+    ("SEC-04", "SEC", "Security headers (CSP, Referrer-Policy, frame denial, nosniff)", "Tested",
+     "`CloudApplicationIT` `consoleIsPublicAndServedWithSecurityHeaders`, `ContentSecurityPolicyTest`", "HSTS once TLS exists"),
+    ("SEC-05", "SEC", "Token validation: signature, issuer, audience, expiry; closed when unconfigured", "Tested",
+     "`KeycloakIntegrationIT` (wrong audience, tampered token), `CloudApplicationIT` `anyTokenIsRejected...`", "-"),
+    ("SEC-06", "SEC", "Static analysis (CodeQL) and dependency review in CI", "Implemented",
+     "`.github/workflows/codeql.yml`, `.github/workflows/dependency-review.yml`, `.github/dependabot.yml`",
+     "Becomes Tested once the first runs are green; then make them required checks"),
+    ("SEC-07", "SEC", "Software bill of materials", "Tested", "CycloneDX SBOM built and uploaded by `ci.yml`", "-"),
+    ("SEC-08", "SEC", "Container image vulnerability scanning", "Planned", "-", "Scan the built image in CI"),
+    ("SEC-09", "SEC", "Encryption in transit (TLS)", "Planned", "Local lab is HTTP on localhost only", "TLS for any non-local exposure"),
+    ("SEC-10", "SEC", "Encryption at rest", "Planned", "-", "Disk/volume encryption, backup encryption"),
+    ("SEC-11", "SEC", "Secrets management", "In development",
+     "No secrets in code; local-only defaults via environment", "Secrets store (OpenBao, RP-4)"),
+    ("SEC-12", "SEC", "Threat model", "Implemented", "`docs/THREAT-MODEL.md` (draft)", "Needs a human review to count as validated"),
+    ("SEC-13", "SEC", "Security testing (DAST, penetration test)", "Planned", "-", "-"),
+    ("SEC-14", "SEC", "Zero-trust service-to-service authentication (mTLS)", "Planned", "-", "When there is more than one service"),
+
+    ("PLT-01", "PLT", "CI: build, unit and integration tests on every PR and push", "Tested", "`.github/workflows/ci.yml`", "-"),
+    ("PLT-02", "PLT", "Local lab: app + PostgreSQL + Keycloak in Docker Compose; health, restart, persistence, safe binding", "Tested",
+     "`scripts/compose-smoke.sh` via `.github/workflows/compose-smoke.yml`", "Phone LAN test (manual)"),
+    ("PLT-03", "PLT", "Database migrations (Flyway) applied and validated", "Tested",
+     "Every `*IT` applies migrations to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test once V2 exists"),
+    ("PLT-04", "PLT", "Promotion flow new > dev > main", "Planned", "`dev` branch does not exist yet", "Create `dev` from `main`"),
+    ("PLT-05", "PLT", "Performance and load testing", "Planned", "-", "-"),
+    ("PLT-06", "PLT", "Failure and recovery testing", "In development",
+     "Compose smoke: container restart and data persistence", "Fault injection in provisioning"),
+    ("PLT-07", "PLT", "Deployment to a non-local environment", "Planned", "-", "Needs an approved host"),
+    ("PLT-08", "PLT", "Regions, availability zones, disaster recovery", "Planned", "-", "-"),
+    ("PLT-09", "PLT", "Backups with tested restore", "Planned", "-", "-"),
+    ("PLT-10", "PLT", "Read-only integration with other ASAA projects", "Planned", "-", "Stage 5; no source copying"),
+]
+
+def pct(x):
+    return f"{round(x * 100)}%"
+
+def main(out):
+    ids = [r[0] for r in ROWS]
+    assert len(ids) == len(set(ids)), "duplicate ids"
+    for r in ROWS:
+        assert r[3] in CREDIT, r
+    by_mod = {k: [r for r in ROWS if r[1] == k] for k, _ in MODULES}
+    lines = []
+    w = lines.append
+    w("# ASAA Cloud — Requirements Traceability Matrix")
+    w("")
+    w("Every requirement from the master requirements directive, traced to code and tests on `new`. "
+      "Generated by `scripts/traceability.py` from one table, so the percentages are computed, not typed: "
+      "edit the table there and run `python scripts/traceability.py docs/REQUIREMENTS-TRACEABILITY.md`.")
+    w("")
+    w("## How status and progress are counted")
+    w("")
+    w("| Status | Meaning | Credit |")
+    w("|---|---|---|")
+    w("| Planned | Documented only | 0 |")
+    w("| In development | Code exists for part of the requirement | 0.25 |")
+    w("| Implemented | Code exists, but no automated test proves it | 0.5 |")
+    w("| Tested | An automated test in CI proves the stated scope | 1 |")
+    w("| Security validated | Tested, plus an independent security review | not reached by any row |")
+    w("| Release ready | Validated on `dev` as part of a release candidate | not reached (`dev` does not exist) |")
+    w("| Production ready | Running in production with operations in place | not reached |")
+    w("")
+    w("A module's percentage is the average credit of its rows; the overall figure is the average over all rows. "
+      "Each row counts equally, so a large service (for example virtual machines) weighs the same as a small one: "
+      "the overall figure is a coverage indicator, not an effort estimate.")
+    w("")
+    total = sum(CREDIT[r[3]] for r in ROWS) / len(ROWS)
+    counts = {s: sum(1 for r in ROWS if r[3] == s) for s in CREDIT}
+    w("## Summary")
+    w("")
+    w(f"**Overall: {pct(total)}** of {len(ROWS)} requirements "
+      + "(" + ", ".join(f"{n} {s.lower()}" for s, n in counts.items()) + ").")
+    w("")
+    for name, keys in GROUPS:
+        rows = [r for r in ROWS if r[1] in keys]
+        w(f"- {name}: **{pct(sum(CREDIT[r[3]] for r in rows) / len(rows))}** ({len(rows)} requirements)")
+    w("")
+    w("The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, "
+      "networking, databases, AI) exists yet, which is what the second figure shows.")
+    w("")
+    w("| Module | Requirements | Tested | Progress |")
+    w("|---|---|---|---|")
+    for k, title in MODULES:
+        rows = by_mod[k]
+        tested = sum(1 for r in rows if r[3] == "Tested")
+        w(f"| {title} ({k}) | {len(rows)} | {tested} | {pct(sum(CREDIT[r[3]] for r in rows) / len(rows))} |")
+    w("")
+    w("## Matrix")
+    for k, title in MODULES:
+        w("")
+        w(f"### {title} ({k})")
+        w("")
+        w("| ID | Requirement | Status | Evidence | Gap / next step |")
+        w("|---|---|---|---|---|")
+        for r in by_mod[k]:
+            w(f"| {r[0]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} |")
+    w("")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines))
+    print(f"overall {pct(total)}", counts)
+    for name, keys in GROUPS:
+        rows = [r for r in ROWS if r[1] in keys]
+        print(name[:30], pct(sum(CREDIT[r[3]] for r in rows) / len(rows)))
+    for k, title in MODULES:
+        rows = by_mod[k]
+        print(k, pct(sum(CREDIT[r[3]] for r in rows) / len(rows)))
+
+if __name__ == "__main__":
+    main(sys.argv[1])

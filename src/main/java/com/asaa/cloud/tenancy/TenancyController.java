@@ -1,0 +1,141 @@
+package com.asaa.cloud.tenancy;
+
+import java.net.URI;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.asaa.cloud.audit.AuditEvent;
+import com.asaa.cloud.audit.AuditEventRepository;
+import com.asaa.cloud.identity.AppUser;
+import com.asaa.cloud.identity.CurrentUserService;
+
+/** Versioned tenancy API. Every endpoint needs a bearer token; access is decided by {@link TenantAccess}. */
+@RestController
+@RequestMapping("/api/v1")
+@Validated
+public class TenancyController {
+
+    static final String SLUG = "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$";
+
+    private final CurrentUserService currentUser;
+    private final TenancyService tenancy;
+    private final TenantAccess access;
+    private final AuditEventRepository auditEvents;
+
+    TenancyController(CurrentUserService currentUser, TenancyService tenancy, TenantAccess access,
+                      AuditEventRepository auditEvents) {
+        this.currentUser = currentUser;
+        this.tenancy = tenancy;
+        this.access = access;
+        this.auditEvents = auditEvents;
+    }
+
+    public record Me(UUID id, String email, String displayName, List<TenancyService.OrganizationView> organizations) {
+    }
+
+    public record CreateRequest(
+        @NotBlank @Pattern(regexp = SLUG, message = "3-40 characters: lowercase letters, digits and hyphens; no leading or trailing hyphen") String slug,
+        @NotBlank @Size(max = 100) String name) {
+    }
+
+    public record RoleRequest(@NotNull Role role) {
+    }
+
+    public record ProjectView(UUID id, UUID organizationId, String slug, String name, Instant createdAt) {
+        static ProjectView of(Project p) {
+            return new ProjectView(p.getId(), p.getOrganizationId(), p.getSlug(), p.getName(), p.getCreatedAt());
+        }
+    }
+
+    public record AuditView(long id, Instant occurredAt, UUID actorUserId, String action, String targetType,
+                            String targetId, String outcome, String requestId, String detail) {
+        static AuditView of(AuditEvent e) {
+            return new AuditView(e.getId(), e.getOccurredAt(), e.getActorUserId(), e.getAction(), e.getTargetType(),
+                e.getTargetId(), e.getOutcome(), e.getRequestId(), e.getDetail());
+        }
+    }
+
+    @GetMapping("/me")
+    Me me(@AuthenticationPrincipal Jwt jwt) {
+        AppUser user = currentUser.resolve(jwt);
+        return new Me(user.getId(), user.getEmail(), user.getDisplayName(), tenancy.myOrganizations(user));
+    }
+
+    @PostMapping("/organizations")
+    ResponseEntity<TenancyService.OrganizationView> createOrganization(@AuthenticationPrincipal Jwt jwt,
+                                                                       @Valid @RequestBody CreateRequest request) {
+        var created = tenancy.createOrganization(currentUser.resolve(jwt), request.slug(), request.name());
+        return ResponseEntity.created(URI.create("/api/v1/organizations/" + created.id())).body(created);
+    }
+
+    @GetMapping("/organizations")
+    List<TenancyService.OrganizationView> organizations(@AuthenticationPrincipal Jwt jwt) {
+        return tenancy.myOrganizations(currentUser.resolve(jwt));
+    }
+
+    @GetMapping("/organizations/{organizationId}")
+    TenancyService.OrganizationView organization(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
+        return tenancy.getOrganization(currentUser.resolve(jwt), organizationId);
+    }
+
+    @GetMapping("/organizations/{organizationId}/members")
+    List<TenancyService.MemberView> members(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
+        return tenancy.members(currentUser.resolve(jwt), organizationId);
+    }
+
+    @PutMapping("/organizations/{organizationId}/members/{userId}")
+    TenancyService.MemberView setRole(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
+                                      @PathVariable UUID userId, @Valid @RequestBody RoleRequest request) {
+        return tenancy.setRole(currentUser.resolve(jwt), organizationId, userId, request.role());
+    }
+
+    @GetMapping("/organizations/{organizationId}/projects")
+    List<ProjectView> projects(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
+        return tenancy.projects(currentUser.resolve(jwt), organizationId).stream().map(ProjectView::of).toList();
+    }
+
+    @PostMapping("/organizations/{organizationId}/projects")
+    ResponseEntity<ProjectView> createProject(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
+                                              @Valid @RequestBody CreateRequest request) {
+        Project project = tenancy.createProject(currentUser.resolve(jwt), organizationId, request.slug(), request.name());
+        return ResponseEntity.created(URI.create("/api/v1/organizations/" + organizationId + "/projects/" + project.getId()))
+            .body(ProjectView.of(project));
+    }
+
+    @GetMapping("/organizations/{organizationId}/projects/{projectId}")
+    ProjectView project(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId, @PathVariable UUID projectId) {
+        return ProjectView.of(tenancy.project(currentUser.resolve(jwt), organizationId, projectId));
+    }
+
+    /** ADMIN or higher; newest first. */
+    @GetMapping("/organizations/{organizationId}/audit-events")
+    List<AuditView> auditEvents(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
+                                @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
+        access.require(currentUser.resolve(jwt), organizationId, Role.ADMIN, "audit.list");
+        return auditEvents.findByOrganizationIdOrderByIdDesc(organizationId, PageRequest.of(0, limit)).stream()
+            .map(AuditView::of).toList();
+    }
+}

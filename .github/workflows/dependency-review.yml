@@ -1,0 +1,24 @@
+name: ASAA Cloud dependency review
+
+# Blocks a pull request that adds a dependency with a known high or critical vulnerability,
+# or under a licence the project does not accept (see docs/TECHNOLOGY-STACK.md, licence policy).
+on:
+  pull_request:
+    branches: [new, dev, main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          deny-licenses: BUSL-1.1, SSPL-1.0, Elastic-2.0
+          comment-summary-in-pr: on-failure

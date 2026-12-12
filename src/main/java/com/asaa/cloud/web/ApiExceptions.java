@@ -1,0 +1,29 @@
+package com.asaa.cloud.web;
+
+/** Exceptions the API maps to RFC 9457 problem responses (see ApiExceptionHandler). */
+public final class ApiExceptions {
+
+    private ApiExceptions() {
+    }
+
+    /** 404. Also used when the caller may not know whether the resource exists (no tenant existence leaks). */
+    public static class NotFound extends RuntimeException {
+        public NotFound(String message) {
+            super(message);
+        }
+    }
+
+    /** 403: the caller belongs to the organization but their role is not sufficient. */
+    public static class Forbidden extends RuntimeException {
+        public Forbidden(String message) {
+            super(message);
+        }
+    }
+
+    /** 409: the request conflicts with current state (duplicate slug, last owner, ...). */
+    public static class Conflict extends RuntimeException {
+        public Conflict(String message) {
+            super(message);
+        }
+    }
+}
