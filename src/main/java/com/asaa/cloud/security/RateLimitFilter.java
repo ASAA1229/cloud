@@ -55,9 +55,9 @@ class RateLimitFilter extends OncePerRequestFilter {
         response.setHeader("Retry-After", Long.toString(decision.retryAfterSeconds()));
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        // Same shape as the API's other problem details; the path is reduced to safe characters, so no JSON escaping is needed.
+        // Problem details without the optional "instance" member: nothing from the request is echoed into the body,
+        // so the response cannot reflect attacker-controlled input (CodeQL java/xss).
         response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Too many requests\",\"status\":429,"
-            + "\"detail\":\"Rate limit exceeded. Retry after " + decision.retryAfterSeconds() + " seconds.\","
-            + "\"instance\":\"" + request.getRequestURI().replaceAll("[^A-Za-z0-9/._-]", "") + "\"}");
+            + "\"detail\":\"Rate limit exceeded. Retry after " + decision.retryAfterSeconds() + " seconds.\"}");
     }
 }

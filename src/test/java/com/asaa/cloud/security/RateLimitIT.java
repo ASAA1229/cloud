@@ -60,7 +60,8 @@ class RateLimitIT {
             .andExpect(header().string("Retry-After", "20"))
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.status").value(429))
-            .andExpect(jsonPath("$.instance").value("/api/v1/platform/overview"));
+            .andExpect(jsonPath("$.title").value("Too many requests"))
+            .andExpect(jsonPath("$.instance").doesNotExist());
         // A different address has its own allowance; requests without a token to protected endpoints count too.
         mvc.perform(get("/api/v1/platform/overview").with(from("192.0.2.11"))).andExpect(status().isOk());
         for (int i = 0; i < 3; i++) {
