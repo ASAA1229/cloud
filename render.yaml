@@ -1,0 +1,30 @@
+# Render free-tier blueprint (API + console). Nothing is created until the owner connects the repo in Render.
+# Database: the free Neon Postgres (region sin1). Set SPRING_DATASOURCE_URL to
+#   jdbc:postgresql://<neon-host>/asaacloud?sslmode=require
+# and the user name and password separately. Flyway migrates at startup.
+# Free instances stop after 15 idle minutes; the first request after that is slow.
+services:
+  - type: web
+    name: asaa-cloud
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=75 -XX:+UseSerialGC -Xss512k"
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: ASAA_CLOUD_OIDC_ISSUER_URI
+        sync: false
+      - key: ASAA_CLOUD_OIDC_JWK_SET_URI
+        sync: false
