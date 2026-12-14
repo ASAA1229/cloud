@@ -51,6 +51,7 @@ Calculation: (66 × 0 + 6 × 0.50 + 3 × 0.75 + 20 × 1.00) / 95 = 26.6%. The tr
 
 ## Previous-day activity — 13 December
 
+- GitHub activity: 36 commits on new; 22 merged PRs (#4–#7, #9–#25 and #27).
 - PR #24 merged rate-limit hardening that stops echoing request paths in 429 problem details; merge commit 0d87d77058775bdbc01b7b66ce4f88a5dabf4418.
 - PR #25 advanced the branch through the owner-controlled promotion path; no action was taken by this monitor.
 - PR #27 merged ecosystem registry/service-manifest integration; merge commit bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3 at 14:52:46 IST.
