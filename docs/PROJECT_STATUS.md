@@ -77,7 +77,7 @@ Reporting-window Actions query returned 138 runs across two pages: 114 success a
 
 - Repository: public, unarchived; default branch main.
 - Standard branches present: fix, test, new, dev, main.
-- Current heads: main dbad9a6ccf66b8ec756dfa5ce3a5aee7bf9e6b88; dev c18f87c277f8ec4dacbeac698ae25170520a7b31; new bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3; fix and test both 96a11b0994d8080bcf32925d898f9de2ec0cd4d5.
+- Branch heads at code-evidence snapshot before this documentation-only update: main dbad9a6ccf66b8ec756dfa5ce3a5aee7bf9e6b88; dev c18f87c277f8ec4dacbeac698ae25170520a7b31; new bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3; fix and test both 96a11b0994d8080bcf32925d898f9de2ec0cd4d5.
 - All five standard branch protected flags are false. Strict branch protection, required reviews and status-check rules are NOT VERIFIED; issue #26 remains open.
 - Open issue: #26. Open PR: #28. GitHub releases: none.
 - Threat model remains draft awaiting human review.
