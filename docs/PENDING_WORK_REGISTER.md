@@ -1,24 +1,23 @@
 # Pending Work Register — cloud — ASAA Cloud Platform
 
-**Review date:** 2026-12-13  
-**Branch:** `new`
+**Review date:** 2026-12-14  
+**Reporting window:** 2026-12-13 Asia/Kolkata  
+**Evidence head:** new / bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3
 
-Items remain **to be verified** until reviewed against repository evidence.
+| ID | Priority | Area | Pending work | State | Evidence / acceptance required |
+|---|---|---|---|---|---|
+| CLOUD-PW-01 | Critical | Branch governance | Owner/admin to review strict protection for fix, test, new, dev and main; require PR review/status checks and prevent force push/deletion. | BLOCKED | Issue #26 open; all five branch protected flags false. No settings changed by monitor. |
+| CLOUD-PW-02 | Critical | Dependency review | Restore GitHub Dependency Graph/Dependency Review API access and rerun on PR #28. | BLOCKED | PR #28 run 49158088141 fails HTTP 403 Forbidden; this is an API permission failure, not a vulnerability result. |
+| CLOUD-PW-03 | High | Security | Obtain human review of the Stage 1 threat model and complete production TLS, secrets, encryption and security review. | PARTIALLY COMPLETE | CodeQL 49092291082 passes; docs/THREAT-MODEL.md remains draft awaiting human review. |
+| CLOUD-PW-04 | High | Operations | Implement/verify metrics, tracing, structured logs, alerting, SLOs, backup/restore and incident response. | PARTIALLY COMPLETE | Local health/Compose checks pass; production operations are not evidenced. |
+| CLOUD-PW-05 | High | Documentation | Reconcile ARCHITECTURE and IMPLEMENTATION-REPORT with current OIDC/tenant tests and existing dev branch. | BLOCKED | IMPLEMENTATION-REPORT says dev does not exist; current dev is c18f87c277f8ec4dacbeac698ae25170520a7b31. Architecture still labels implemented identity/tenant functions as future. |
+| CLOUD-PW-06 | High | Tenancy | Complete department/team hierarchy, resource-layer isolation and custom-role tests. | PARTIALLY COMPLETE | Existing organization/membership/tenant tests pass; remaining requirements open. |
+| CLOUD-PW-07 | Future | Resource control plane | Define and implement resource catalogue, lifecycle state machine, idempotent async jobs and provider adapters only after foundation acceptance. | NOT STARTED | Stage 2 roadmap work. |
+| CLOUD-PW-08 | Future | Cloud services | Keep compute, object storage, network, database services, AI infrastructure, marketplace and billing at NOT STARTED until owner-approved cost/security gates. | NOT STARTED | Requirements matrix currently records these modules at 0%. |
+| CLOUD-PW-09 | Medium | CI supply chain | Preserve SBOM/CodeQL/Compose evidence and resolve Dependency Review permissions. | PARTIALLY COMPLETE | Runs 49092291085, 49092291082, 49092291143 pass; PR #28 dependency review fails. |
+| CLOUD-PW-10 | Medium | Release | Define release candidate, rollback and owner approval after security/operations gates pass. | NOT STARTED | No GitHub release tag or deployment recorded. |
+| CLOUD-PW-11 | Medium | Jenkins | Verify Jenkins execution only when authoritative pipeline evidence is available. | NOT VERIFIED | No connected Jenkins evidence. |
 
-| ID | Area | Pending work | Status |
-|---|---|---|---|
-| PW-01 | Requirements | Reconcile approved scope, requirements and acceptance criteria with current repository contents. | To be verified |
-| PW-02 | Delivery | Review the current MASTER-BASELINE, REQUIREMENTS-TRACEABILITY, ROADMAP, ARCHITECTURE, THREAT-MODEL and IMPLEMENTATION-REPORT documents for consistency. | To be verified |
-| PW-03 | Delivery | Map each epic and story to delivered, partial and missing outcomes. | To be verified |
-| PW-04 | Quality | Inventory relevant automated/manual validation; record passed, failed and skipped separately. | To be verified |
-| PW-05 | DevOps / Publishing | Review CI, artifact, publishing and deployment evidence where applicable. | To be verified |
-| PW-06 | Security / Operations | Review access, secrets, monitoring, ownership, backup and recovery evidence. | To be verified |
-| PW-07 | Release / Governance | Prepare applicable readiness gates, approval record and rollback or publication-recovery guidance. | To be verified |
+## Cost and scope controls
 
-## Detailed review focus
-
-Review the current MASTER-BASELINE, REQUIREMENTS-TRACEABILITY, ROADMAP, ARCHITECTURE, THREAT-MODEL and IMPLEMENTATION-REPORT documents for consistency; validate API and identity acceptance criteria; confirm integration-test and Compose-smoke evidence; assess tenant isolation and authorization; verify backup/restore and operational monitoring; retain the zero-unnecessary-spend constraint and stage future cloud services behind a validated foundation.
-
-## Evidence policy
-
-Link the exact file, issue, pull request, test run or CI run that proves each status. Do not mark skipped tests as passed. This scope does not authorize code, script, workflow, test, configuration or dependency changes.
+No paid infrastructure, external cloud services or paid subscriptions were activated. The platform remains a local foundation project. Do not treat future infrastructure as an active blocker; do not spend without explicit owner approval.
