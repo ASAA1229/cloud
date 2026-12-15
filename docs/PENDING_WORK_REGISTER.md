@@ -21,3 +21,12 @@
 ## Cost and scope controls
 
 No paid infrastructure, external cloud services or paid subscriptions were activated. The platform remains a local foundation project. Do not treat future infrastructure as an active blocker; do not spend without explicit owner approval.
+
+
+## Monitoring addendum — 2026-12-15
+
+- **Critical — Dependency Review:** PR #28 run 49158088141, PR #29 run 49339141621 and current-day PR #30 run 49382121395 all fail with GitHub Dependency Review API HTTP 403. Treat this as missing API permission, not a clean or vulnerable dependency result; owner/admin access is required before rerunning.
+- **Critical — branch governance:** issue #26 remains open. All five standard branches (`fix`, `test`, `new`, `dev`, `main`) currently report `protected=false`; detailed rules/review enforcement remain NOT VERIFIED. Do not change settings from this monitor.
+- PR #28 mobile console change passed CI 49158087742, CodeQL 49158087566 and Compose smoke 49158087645. PR #29 Vercel config passed CI 49339141455, CodeQL 49339141493 and Compose smoke 49339141275. Both remain open.
+- Current-day PR #30 free Render blueprint passed CI 49382121380, CodeQL 49382121298 and Compose smoke 49382121412; Dependency Review remains blocked by 403. No service was provisioned and no spend authorized.
+- Human threat-model review, production TLS/secrets/observability/recovery, tenant isolation and all future compute/storage/network/database/AI services remain open or NOT STARTED.
