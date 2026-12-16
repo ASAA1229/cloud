@@ -30,3 +30,10 @@ No paid infrastructure, external cloud services or paid subscriptions were activ
 - PR #28 mobile console change passed CI 49158087742, CodeQL 49158087566 and Compose smoke 49158087645. PR #29 Vercel config passed CI 49339141455, CodeQL 49339141493 and Compose smoke 49339141275. Both remain open.
 - Current-day PR #30 free Render blueprint passed CI 49382121380, CodeQL 49382121298 and Compose smoke 49382121412; Dependency Review remains blocked by 403. No service was provisioned and no spend authorized.
 - Human threat-model review, production TLS/secrets/observability/recovery, tenant isolation and all future compute/storage/network/database/AI services remain open or NOT STARTED.
+
+## Monitoring addendum — 2026-12-16
+
+- **Critical — Dependency Review access:** PR #30 run 49382121395 failed with GitHub Dependency Review API HTTP 403 at 01:43 IST. CI 49382121380, CodeQL 49382121298 and Compose smoke 49382121412 passed. This is an API permission failure, not a dependency vulnerability verdict; owner/admin access is required before rerunning.
+- **Critical — branch governance:** issue #26 remains open. All five standard branches (`fix`, `test`, `new`, `dev`, `main`) still report `protected=false`; detailed review/status-check rules are NOT VERIFIED. Do not change settings from this monitor.
+- **PR #30 free-tier blueprint:** remains open. The blueprint is configuration only; no Render service was provisioned and no spend was authorized.
+- Documentation-head CI 49450225471, CodeQL 49450225525 and Compose smoke 49450225462 passed. Human threat-model review, production TLS/secrets/encryption, observability, backup/DR, tenant isolation and all future compute/storage/network/database/AI services remain open or NOT STARTED.
