@@ -26,3 +26,7 @@ Do not release or provision production infrastructure. Resolve owner-level branc
 ## Monitoring addendum — 2026-12-15
 
 **Decision remains NO-GO for production release or infrastructure provisioning.** PR #28 and #29 passed their CI/CodeQL/Compose checks, but Dependency Review failed HTTP 403 in runs 49158088141 and 49339141621. Current-day PR #30 also passed CI 49382121380, CodeQL 49382121298 and Compose 49382121412 while Dependency Review 49382121395 failed HTTP 403. Issue #26 remains open and all five standard branches report unprotected. Obtain owner/admin branch-rule and Dependency Review access, human threat-model approval, production security/operations and recovery evidence, and exact-candidate approval. No paid infrastructure or external service was activated.
+
+## Monitoring addendum — 2026-12-16
+
+**Decision remains NO-GO for production release or infrastructure provisioning.** PR #30's CI 49382121380, CodeQL 49382121298 and Compose smoke 49382121412 passed, but Dependency Review 49382121395 failed HTTP 403. Documentation-head CI 49450225471, CodeQL 49450225525 and Compose smoke 49450225462 passed. Issue #26 remains open and all five standard branches report `protected=false`. Obtain owner/admin branch-rule and Dependency Review access, human threat-model approval, production security/operations and recovery evidence, and exact-candidate owner approval. The Render blueprint did not provision a service; no paid infrastructure or external service was activated.
