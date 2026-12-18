@@ -20,6 +20,13 @@ public final class ApiExceptions {
         }
     }
 
+    /** 400: the request is well-formed JSON but its content is not acceptable (unknown type, invalid setting). */
+    public static class BadRequest extends RuntimeException {
+        public BadRequest(String message) {
+            super(message);
+        }
+    }
+
     /** 409: the request conflicts with current state (duplicate slug, last owner, ...). */
     public static class Conflict extends RuntimeException {
         public Conflict(String message) {

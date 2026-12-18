@@ -82,15 +82,15 @@ ROWS = [
     ("RBAC-02", "RBAC", "Custom roles with fine-grained permissions", "Planned", "-", "Permission catalogue; roles become permission sets"),
     ("RBAC-03", "RBAC", "Role scope per department/team/project; conditional policies", "Planned", "-", "Depends on TEN-01"),
 
-    ("RES-01", "RES", "Resource catalogue with typed metadata", "Planned", "Static service list in `/api/v1/platform/overview` (labels only)", "Stage 2"),
-    ("RES-02", "RES", "Uniform resource lifecycle state machine", "Planned", "-", "Stage 2"),
+    ("RES-01", "RES", "Resource catalogue with typed metadata", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ResourceCatalog.java`; `ResourceCatalogTest`; `ProvisioningIT` `discoveryListsTheSimulatedProviderAndItsTypes`", "More types arrive with real adapters"),
+    ("RES-02", "RES", "Uniform resource lifecycle state machine", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ResourceState.java`; `ResourceStateTest`; `ProvisioningIT` `lifecycleCreateReadListDeleteIsAudited`", "-"),
     ("RES-03", "RES", "Asynchronous operations with retries, timeouts and cancellation", "Planned", "-", "Stage 2"),
-    ("RES-04", "RES", "Idempotency keys on every mutating provisioning call", "Planned", "-", "Stage 2"),
-    ("RES-05", "RES", "Validation, authorization and audit on every provisioning operation", "Planned", "-", "Stage 2"),
+    ("RES-04", "RES", "Idempotency keys on every mutating provisioning call", "Tested", "`Idempotency-Key` required on create; `ProvisioningIT` `idempotencyKeyReplaysAndRefusesADifferentRequest`; delete is idempotent", "-"),
+    ("RES-05", "RES", "Validation, authorization and audit on every provisioning operation", "Tested", "`ProvisioningIT` `rolesAndTenantIsolationApplyToResources`, `invalidTypesAndSettingsGetProblemResponses`", "-"),
     ("RES-06", "RES", "Quotas, policy checks and approvals", "Planned", "-", "Stage 2"),
 
-    ("PRV-01", "PRV", "Provider adapter interface with capability discovery", "Planned", "-", "Stage 2"),
-    ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Planned", "-", "Stage 2"),
+    ("PRV-01", "PRV", "Provider adapter interface with capability discovery", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ProviderAdapter.java`; `GET /api/v1/providers`, `GET /api/v1/resource-types`", "-"),
+    ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Tested", "`src/main/java/com/asaa/cloud/provisioning/LocalSimulatedProvider.java`: creates no infrastructure; every resource shows `simulated: true`", "Disable with ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false"),
     ("PRV-03", "PRV", "ASAA-owned infrastructure adapter (Linux + KVM/libvirt)", "Planned", "-", "Stage 3; needs a host"),
     ("PRV-04", "PRV", "Third-party infrastructure adapters (hybrid/private cloud)", "Planned", "-", "After PRV-03"),
 

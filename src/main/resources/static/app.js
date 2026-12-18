@@ -231,6 +231,7 @@ function signedOutLocally(message) {
   auth.accessToken = auth.refreshToken = auth.idToken = null;
   sessionStorage.removeItem(SIGNED_IN_KEY);
   document.getElementById("org-section").hidden = true;
+  document.getElementById("workspace-section").hidden = true;
   renderAccount(null);
   showAuthError(message);
 }
@@ -301,6 +302,293 @@ function renderOrganizations(organizations) {
   }));
 }
 
+/* ---------- Projects & resources ---------- */
+
+const ROLE_RANK = { VIEWER: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
+const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null };
+
+async function problemText(response) {
+  const problem = await response.json().catch(() => ({}));
+  return problem.detail || problem.title || ("Request failed (" + response.status + ")");
+}
+
+function option(value, label) {
+  const o = document.createElement("option");
+  o.value = value;
+  o.textContent = label;
+  return o;
+}
+
+function canWrite() {
+  const org = workspace.organizations.find(o => o.id === workspace.orgId);
+  return !!org && ROLE_RANK[org.role] >= ROLE_RANK.MEMBER;
+}
+
+function projectsPath() {
+  return "/api/v1/organizations/" + workspace.orgId + "/projects";
+}
+
+function resourcesPath() {
+  return projectsPath() + "/" + workspace.projectId + "/resources";
+}
+
+async function renderWorkspace(organizations) {
+  workspace.organizations = organizations;
+  const section = document.getElementById("workspace-section");
+  section.hidden = organizations.length === 0;
+  if (organizations.length === 0) return;
+  const select = document.getElementById("ws-org");
+  if (!organizations.some(o => o.id === workspace.orgId)) workspace.orgId = organizations[0].id;
+  select.replaceChildren(...organizations.map(o => option(o.id, o.name + " (" + o.role + ")")));
+  select.value = workspace.orgId;
+  await loadProjects();
+}
+
+async function loadProjects(selectId) {
+  const projectForm = document.getElementById("project-form");
+  projectForm.hidden = !canWrite();
+  const select = document.getElementById("ws-project");
+  const response = await apiFetch(projectsPath());
+  if (!response.ok) {
+    select.replaceChildren(option("", "Projects could not be loaded"));
+    select.disabled = true;
+    return;
+  }
+  const projects = await response.json();
+  select.disabled = projects.length === 0;
+  if (projects.length === 0) {
+    select.replaceChildren(option("", canWrite() ? "No projects yet: create one below" : "No projects yet"));
+    workspace.projectId = null;
+  } else {
+    select.replaceChildren(...projects.map(p => option(p.id, p.name + " · " + p.slug)));
+    const keep = selectId || workspace.projectId;
+    workspace.projectId = projects.some(p => p.id === keep) ? keep : projects[0].id;
+    select.value = workspace.projectId;
+  }
+  await loadResources();
+}
+
+function specSummary(spec) {
+  return Object.entries(spec || {}).map(([k, v]) => k + " " + v).join(" · ");
+}
+
+function renderResources(resources) {
+  const list = document.getElementById("resource-list");
+  document.getElementById("simulated-note").hidden = !resources.some(r => r.simulated)
+    && !(workspace.providers || []).some(p => p.simulated);
+  if (resources.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "muted";
+    empty.textContent = "No resources in this project yet.";
+    list.replaceChildren(empty);
+    return;
+  }
+  list.replaceChildren(...resources.map(r => {
+    const item = document.createElement("li");
+    item.dataset.resourceId = r.id;
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = r.name;
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    const type = (workspace.types || []).find(t => t.type === r.type);
+    meta.textContent = (type ? type.displayName : r.type) + " · " + specSummary(r.spec)
+      + (r.failureReason ? " · " + r.failureReason : "");
+    name.append(title, meta);
+    const state = document.createElement("span");
+    state.className = "state state-" + r.state;
+    state.textContent = r.state;
+    item.append(name);
+    if (r.simulated) {
+      const sim = document.createElement("span");
+      sim.className = "sim";
+      sim.textContent = "Simulated";
+      sim.title = "Created by the local simulator: no real infrastructure exists";
+      item.append(sim);
+    }
+    item.append(state);
+    if (canWrite() && r.state !== "DELETED") {
+      const remove = button("Delete", () => deleteResource(r), true);
+      remove.setAttribute("aria-label", "Delete " + r.name);
+      item.append(remove);
+    }
+    return item;
+  }));
+}
+
+async function loadResources() {
+  const area = document.getElementById("resource-area");
+  area.hidden = !workspace.projectId;
+  if (!workspace.projectId) return;
+  await loadCatalogue();
+  document.getElementById("resource-form").hidden = !canWrite() || (workspace.types || []).length === 0;
+  const response = await apiFetch(resourcesPath());
+  if (!response.ok) {
+    const failed = document.createElement("li");
+    failed.className = "muted";
+    failed.textContent = await problemText(response);
+    document.getElementById("resource-list").replaceChildren(failed);
+    return;
+  }
+  renderResources(await response.json());
+}
+
+async function loadCatalogue() {
+  if (workspace.types) return;
+  const [types, providers] = await Promise.all([apiFetch("/api/v1/resource-types"), apiFetch("/api/v1/providers")]);
+  workspace.types = types.ok ? await types.json() : [];
+  workspace.providers = providers.ok ? await providers.json() : [];
+  const select = document.getElementById("resource-type");
+  select.replaceChildren(...workspace.types.map(t => option(t.type, t.displayName)));
+  renderTypeFields();
+}
+
+function renderTypeFields() {
+  const container = document.getElementById("resource-fields");
+  const type = (workspace.types || []).find(t => t.type === document.getElementById("resource-type").value);
+  if (!type) {
+    container.replaceChildren();
+    return;
+  }
+  container.replaceChildren(...type.fields.map(f => {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    const id = "spec-" + f.name;
+    const label = document.createElement("label");
+    label.htmlFor = id;
+    label.textContent = f.description;
+    let input;
+    if (f.kind === "CHOICE") {
+      input = document.createElement("select");
+      if (f.defaultValue == null) input.append(option("", "Choose…"));
+      f.choices.forEach(c => input.append(option(c, c)));
+      if (f.defaultValue != null) input.value = f.defaultValue;
+    } else if (f.kind === "BOOLEAN") {
+      wrap.className = "field check";
+      input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = !!f.defaultValue;
+    } else {
+      input = document.createElement("input");
+      input.type = "number";
+      input.min = f.min;
+      input.max = f.max;
+      input.step = 1;
+      input.inputMode = "numeric";
+      if (f.defaultValue != null) input.value = f.defaultValue;
+    }
+    input.id = id;
+    input.name = "spec." + f.name;
+    input.dataset.kind = f.kind;
+    if (f.defaultValue == null) input.required = true;
+    if (f.kind === "BOOLEAN") wrap.append(input, label); else wrap.append(label, input);
+    return wrap;
+  }));
+}
+
+function readSpec(form) {
+  const spec = {};
+  form.querySelectorAll("[name^='spec.']").forEach(input => {
+    const key = input.name.slice(5);
+    if (input.dataset.kind === "BOOLEAN") spec[key] = input.checked;
+    else if (input.value === "") return;
+    else if (input.dataset.kind === "INTEGER") spec[key] = Number(input.value);
+    else spec[key] = input.value;
+  });
+  return spec;
+}
+
+async function createResource(event) {
+  event.preventDefault();
+  const form = event.target;
+  const errorBox = document.getElementById("resource-form-error");
+  errorBox.textContent = "";
+  const body = JSON.stringify({
+    type: form.elements.namedItem("resourceType").value,
+    name: form.elements.namedItem("resourceName").value.trim(),
+    spec: readSpec(form)
+  });
+  // One key per distinct request: retrying the same request (e.g. after a network error) cannot create a duplicate.
+  if (form.dataset.body !== body) {
+    form.dataset.body = body;
+    form.dataset.key = crypto.randomUUID();
+  }
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    const response = await apiFetch(resourcesPath(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": form.dataset.key },
+      body
+    });
+    if (!response.ok) {
+      errorBox.textContent = await problemText(response);
+      return;
+    }
+    delete form.dataset.body;
+    delete form.dataset.key;
+    form.elements.namedItem("resourceName").value = "";
+    await loadResources();
+  } catch (error) {
+    errorBox.textContent = "Network error: press Create resource again to retry safely.";
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function deleteResource(resource) {
+  if (!window.confirm("Delete " + resource.name + "? This cannot be undone.")) return;
+  const response = await apiFetch(resourcesPath() + "/" + resource.id, { method: "DELETE" });
+  if (!response.ok) {
+    document.getElementById("resource-form-error").textContent = await problemText(response);
+  }
+  await loadResources();
+}
+
+async function createProject(event) {
+  event.preventDefault();
+  const form = event.target;
+  const errorBox = document.getElementById("project-form-error");
+  errorBox.textContent = "";
+  const submit = form.querySelector("button");
+  submit.disabled = true;
+  try {
+    const response = await apiFetch(projectsPath(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: form.elements.namedItem("projectSlug").value.trim(),
+        name: form.elements.namedItem("projectName").value.trim()
+      })
+    });
+    if (!response.ok) {
+      errorBox.textContent = await problemText(response);
+      return;
+    }
+    const project = await response.json();
+    form.reset();
+    await loadProjects(project.id);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+function bindWorkspace() {
+  document.getElementById("ws-org").addEventListener("change", event => {
+    workspace.orgId = event.target.value;
+    workspace.projectId = null;
+    loadProjects();
+  });
+  document.getElementById("ws-project").addEventListener("change", event => {
+    workspace.projectId = event.target.value;
+    loadResources();
+  });
+  document.getElementById("project-form").addEventListener("submit", createProject);
+  document.getElementById("resource-form").addEventListener("submit", createResource);
+  document.getElementById("resource-type").addEventListener("change", renderTypeFields);
+}
+
 async function loadSignedInView() {
   const response = await apiFetch("/api/v1/me");
   if (!response.ok) throw new Error("Could not load your account (" + response.status + ")");
@@ -308,6 +596,7 @@ async function loadSignedInView() {
   renderAccount(me);
   renderOrganizations(me.organizations);
   document.getElementById("org-section").hidden = false;
+  await renderWorkspace(me.organizations);
 }
 
 async function createOrganization(event) {
@@ -347,6 +636,7 @@ async function initAuth() {
     return;
   }
   document.getElementById("org-form").addEventListener("submit", createOrganization);
+  bindWorkspace();
   try {
     const handled = await handleCallback();
     if (auth.accessToken) {
