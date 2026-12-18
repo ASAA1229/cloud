@@ -107,14 +107,63 @@
           </div>
         </section>
 
+        <section id="workspace-section" class="block" aria-labelledby="ws-title" hidden>
+          <div class="block-head">
+            <div><h2 id="ws-title">Projects &amp; resources</h2><p>Choose an organization and a project, then create resources in it.</p></div>
+          </div>
+          <div class="card panel">
+            <div class="ws-pickers">
+              <div class="field">
+                <label for="ws-org">Organization</label>
+                <select id="ws-org"></select>
+              </div>
+              <div class="field">
+                <label for="ws-project">Project</label>
+                <select id="ws-project"></select>
+              </div>
+            </div>
+            <form id="project-form" class="org-form" novalidate hidden>
+              <p class="form-title"><svg><use href="#i-plus"/></svg>New project</p>
+              <div class="field">
+                <label for="project-slug">Slug</label>
+                <input id="project-slug" name="projectSlug" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="web-app" autocomplete="off" autocapitalize="none" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="project-name">Name</label>
+                <input id="project-name" name="projectName" required maxlength="100" placeholder="Web app" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary">Create project</button>
+              <p id="project-form-error" class="form-error" role="alert"></p>
+            </form>
+            <div id="resource-area" hidden>
+              <p id="simulated-note" class="alert sim-note" hidden>These resources run on the <strong>local simulator</strong>: nothing real is created and nothing is billed.</p>
+              <ul id="resource-list" class="org-list resource-list" aria-live="polite"></ul>
+              <form id="resource-form" class="org-form resource-form" novalidate hidden>
+                <p class="form-title"><svg><use href="#i-plus"/></svg>New resource</p>
+                <div class="field">
+                  <label for="resource-type">Type</label>
+                  <select id="resource-type" name="resourceType"></select>
+                </div>
+                <div class="field">
+                  <label for="resource-name">Name</label>
+                  <input id="resource-name" name="resourceName" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="web-1" autocomplete="off" autocapitalize="none" spellcheck="false">
+                </div>
+                <div id="resource-fields" class="resource-fields"></div>
+                <button type="submit" class="btn btn-primary">Create resource</button>
+                <p id="resource-form-error" class="form-error" role="alert"></p>
+              </form>
+            </div>
+          </div>
+        </section>
+
         <section class="block" aria-labelledby="roadmap-title">
           <div class="block-head">
             <div><h2 id="roadmap-title">Build roadmap</h2><p>Capabilities are enabled in safe, testable increments.</p></div>
           </div>
           <ol class="card roadmap">
-            <li class="step current"><span class="step-dot">01</span><div><strong>Console foundation</strong><p>Application shell, API, health visibility</p></div><span class="pill pill-accent">In progress</span></li>
-            <li class="step"><span class="step-dot">02</span><div><strong>Identity &amp; tenant foundation</strong><p>Secure accounts, organizations, roles, audit</p></div><span class="pill">Planned</span></li>
-            <li class="step"><span class="step-dot">03</span><div><strong>Compute &amp; storage</strong><p>Resource lifecycle and provider adapters</p></div><span class="pill">Planned</span></li>
+            <li class="step"><span class="step-dot">01</span><div><strong>Console foundation</strong><p>Application shell, API, health visibility</p></div><span class="pill pill-accent">Available</span></li>
+            <li class="step"><span class="step-dot">02</span><div><strong>Identity &amp; tenant foundation</strong><p>Secure accounts, organizations, roles, audit</p></div><span class="pill pill-accent">Available</span></li>
+            <li class="step current"><span class="step-dot">03</span><div><strong>Compute &amp; storage</strong><p>Resource lifecycle and provider adapters (local simulator only)</p></div><span class="pill">In progress</span></li>
           </ol>
         </section>
 

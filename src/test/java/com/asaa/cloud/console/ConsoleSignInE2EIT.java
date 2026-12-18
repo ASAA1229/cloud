@@ -123,6 +123,29 @@ class ConsoleSignInE2EIT {
             PlaywrightAssertions.assertThat(page.locator("#org-list")).containsText("E2E Org");
             PlaywrightAssertions.assertThat(page.locator("#org-list")).containsText("OWNER");
 
+            // Projects & resources: create a project, a simulated VM, then delete it.
+            String projectSlug = "prj-" + UUID.randomUUID().toString().substring(0, 8);
+            page.fill("input[name=projectSlug]", projectSlug);
+            page.fill("input[name=projectName]", "E2E Project");
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create project")).click();
+            PlaywrightAssertions.assertThat(page.locator("#ws-project option:checked")).containsText(projectSlug);
+            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("No resources");
+
+            page.selectOption("#resource-type", "compute.vm");
+            page.fill("input[name=resourceName]", "web-1");
+            page.selectOption("#spec-image", "debian-13");
+            page.fill("#spec-vcpus", "2");
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create resource")).click();
+            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("web-1");
+            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("ACTIVE");
+            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("Simulated");
+            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("vcpus 2");
+            PlaywrightAssertions.assertThat(page.locator("#simulated-note")).isVisible();
+
+            page.onceDialog(dialog -> dialog.accept());
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Delete web-1")).click();
+            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("No resources");
+
             // Reload: tokens were only in memory; the console silently resumes the Keycloak session.
             page.reload();
             page.waitForURL(console + "/");

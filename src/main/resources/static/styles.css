@@ -145,13 +145,30 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
 .form-title svg { width: 18px; height: 18px; color: var(--accent); }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
-.field input { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--bg-raised); color: var(--text); font: 15px var(--font); transition: border-color .15s, box-shadow .15s; }
+.field input, .field select { width: 100%; min-height: 44px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--bg-raised); color: var(--text); font: 15px var(--font); transition: border-color .15s, box-shadow .15s; }
 .field input::placeholder { color: #5d6f88; }
-.field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.field input:focus, .field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .field small { font-size: 12px; color: var(--muted); }
 .org-form button { margin-top: 24px; min-height: 44px; }
 .form-error { grid-column: 1 / -1; color: var(--danger); font-size: 13px; min-height: 0; }
 .form-error:empty { display: none; }
+
+/* ---------- Projects & resources ---------- */
+.ws-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 14px; }
+.field select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
+.field select:disabled { opacity: .6; }
+.field.check { flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
+.field.check input { width: 20px; min-height: 20px; height: 20px; accent-color: var(--accent); }
+.sim-note { margin-top: 16px; border-color: rgba(242, 198, 109, .35); background: rgba(242, 198, 109, .08); color: var(--text-soft); font-size: 13px; }
+.resource-list .org-name .slug { white-space: normal; }
+.resource-list .state { font-size: 11px; font-weight: 700; letter-spacing: .05em; padding: 4px 10px; border-radius: 999px; color: var(--text-soft); background: #223149; }
+.resource-list .state-ACTIVE { color: #a8e9d7; background: rgba(101, 213, 189, .14); }
+.resource-list .state-FAILED { color: var(--danger); background: var(--danger-soft); }
+.resource-list .sim { font-size: 11px; font-weight: 700; color: var(--warn); border: 1px solid rgba(242, 198, 109, .4); padding: 3px 8px; border-radius: 999px; }
+.resource-list button { min-height: 36px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: transparent; color: var(--text-soft); cursor: pointer; }
+.resource-list button:hover { border-color: var(--danger); color: var(--danger); }
+.resource-form .resource-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 14px; }
+.resource-fields:empty { display: none; }
 
 /* ---------- Roadmap ---------- */
 .roadmap { list-style: none; margin: 0; padding: 4px 18px; }
@@ -184,7 +201,8 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
   .main { gap: 24px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
   .stat { padding: 12px 10px; }
   .stat dd { font-size: 22px; }
-  .org-form { grid-template-columns: 1fr; }
+  .org-form, .ws-pickers { grid-template-columns: 1fr; }
+  .resource-list li { flex-wrap: wrap; }
   .org-form button { margin-top: 4px; width: 100%; }
   .roadmap .pill { display: none; }
   .step.current .step-dot::after { content: ''; position: absolute; left: 25px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
