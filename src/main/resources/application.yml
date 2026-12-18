@@ -20,6 +20,10 @@ asaa:
       jwk-set-uri: ${ASAA_CLOUD_OIDC_JWK_SET_URI:}
       # Tokens must list this audience in their "aud" claim.
       audience: ${ASAA_CLOUD_OIDC_AUDIENCE:asaa-cloud-api}
+      # Optional: set when the provider does not use the Keycloak layout under the issuer (e.g. Auth0).
+      authorization-endpoint: ${ASAA_CLOUD_OIDC_AUTHORIZATION_ENDPOINT:}
+      token-endpoint: ${ASAA_CLOUD_OIDC_TOKEN_ENDPOINT:}
+      end-session-endpoint: ${ASAA_CLOUD_OIDC_END_SESSION_ENDPOINT:}
     rate-limit:
       # Requests per minute per client on /api/** (burst up to the same number). In memory, per app instance.
       enabled: ${ASAA_CLOUD_RATE_LIMIT_ENABLED:true}
