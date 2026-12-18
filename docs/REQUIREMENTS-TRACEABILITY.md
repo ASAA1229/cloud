@@ -18,10 +18,10 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 33%** of 95 requirements (57 planned, 7 in development, 3 implemented, 28 tested).
+**Overall: 34%** of 95 requirements (57 planned, 6 in development, 3 implemented, 29 tested).
 
 - Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **38%** (61 requirements)
-- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **24%** (34 requirements)
+- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **26%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
 
@@ -31,7 +31,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Customer and organization management (ORG) | 4 | 2 | 50% |
 | Tenant, hierarchy and project management (TEN) | 4 | 2 | 56% |
 | Authorization (RBAC) (RBAC) | 3 | 1 | 33% |
-| Resource catalogue and provisioning (RES) | 6 | 5 | 88% |
+| Resource catalogue and provisioning (RES) | 6 | 6 | 100% |
 | Infrastructure provider adapters (PRV) | 4 | 2 | 50% |
 | Compute (CMP) | 5 | 0 | 0% |
 | Storage (STO) | 4 | 0 | 0% |
@@ -99,7 +99,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | RES-03 | Asynchronous operations with retries, timeouts and cancellation | Tested | `src/main/java/com/asaa/cloud/provisioning/OperationWorker.java` (SKIP LOCKED claims, leases, call timeout, deadline, backoff); `OperationWorkerIT`; `RetryPolicyTest` | Operations run one at a time per instance |
 | RES-04 | Idempotency keys on every mutating provisioning call | Tested | `Idempotency-Key` required on create; `ProvisioningIT` `idempotencyKeyReplaysAndRefusesADifferentRequest`; delete is idempotent | - |
 | RES-05 | Validation, authorization and audit on every provisioning operation | Tested | `ProvisioningIT` `rolesAndTenantIsolationApplyToResources`, `invalidTypesAndSettingsGetProblemResponses` | - |
-| RES-06 | Quotas, policy checks and approvals | In development | Quotas done (see BIL-02) | Policy checks and approvals not started |
+| RES-06 | Quotas, policy checks and approvals | Tested | Quotas (BIL-02); `src/main/java/com/asaa/cloud/provisioning/ProvisioningPolicy.java`, `ApprovalService.java`; `PolicyApprovalIT`, `ProvisioningPolicyTest` | Approvals need a second ADMIN (separation of duties) |
 
 ### Infrastructure provider adapters (PRV)
 

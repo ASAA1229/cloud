@@ -8,15 +8,17 @@ import java.util.Set;
  * Only the transitions listed here are legal; {@link #requireTransitionTo} refuses the rest.
  *
  * <pre>
- * REQUESTED -> PROVISIONING -> ACTIVE -> DELETING -> DELETED
- *      \______________\__________________\-> FAILED -> DELETING
+ * AWAITING_APPROVAL -> REQUESTED -> PROVISIONING -> ACTIVE -> DELETING -> DELETED
+ *        \________________\______________\__________________\-> FAILED -> DELETING
  * </pre>
+ * AWAITING_APPROVAL is only used when the organization's policy requires an approval (RES-06).
  */
 public enum ResourceState {
-    REQUESTED, PROVISIONING, ACTIVE, FAILED, DELETING, DELETED;
+    AWAITING_APPROVAL, REQUESTED, PROVISIONING, ACTIVE, FAILED, DELETING, DELETED;
 
     public Set<ResourceState> next() {
         return switch (this) {
+            case AWAITING_APPROVAL -> EnumSet.of(REQUESTED, FAILED);
             case REQUESTED -> EnumSet.of(PROVISIONING, FAILED);
             case PROVISIONING -> EnumSet.of(ACTIVE, FAILED);
             case ACTIVE -> EnumSet.of(DELETING);

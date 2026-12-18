@@ -70,3 +70,29 @@ interface ResourceOperationRepository extends JpaRepository<ResourceOperation, U
 interface QuotaOverrideRepository extends JpaRepository<QuotaOverride, QuotaOverride.Key> {
     List<QuotaOverride> findByKeyOrganizationId(UUID organizationId);
 }
+
+interface PolicyRecordRepository extends JpaRepository<PolicyRecord, UUID> {
+}
+
+interface ApprovalRequestRepository extends JpaRepository<ApprovalRequest, UUID> {
+
+    List<ApprovalRequest> findByOrganizationIdOrderByCreatedAtDesc(UUID organizationId);
+
+    List<ApprovalRequest> findByOrganizationIdAndStateOrderByCreatedAtDesc(UUID organizationId, ApprovalState state);
+
+    Optional<ApprovalRequest> findByIdAndOrganizationId(UUID id, UUID organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM ApprovalRequest a WHERE a.id = :id AND a.organizationId = :organizationId")
+    Optional<ApprovalRequest> lockByIdAndOrganizationId(@Param("id") UUID id, @Param("organizationId") UUID organizationId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM ApprovalRequest a WHERE a.resourceId = :resourceId AND a.state = com.asaa.cloud.provisioning.ApprovalState.PENDING")
+    Optional<ApprovalRequest> lockPendingByResourceId(@Param("resourceId") UUID resourceId);
+
+    Optional<ApprovalRequest> findFirstByResourceIdAndState(UUID resourceId, ApprovalState state);
+
+    List<ApprovalRequest> findByOrganizationIdAndProjectIdAndState(UUID organizationId, UUID projectId, ApprovalState state);
+
+    List<ApprovalRequest> findTop50ByStateAndExpiresAtBeforeOrderByExpiresAt(ApprovalState state, Instant before);
+}

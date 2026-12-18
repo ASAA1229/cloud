@@ -45,6 +45,9 @@ asaa:
         # Retry delay doubles from backoff-base up to backoff-max.
         backoff-base: PT2S
         backoff-max: PT2M
+      approvals:
+        # How often undecided approval requests are checked for expiry (each policy sets its own time limit).
+        expiry-sweep: PT1M
     quotas:
       # Default limits per organization; a platform operator can override one organization in organization_quota.
       resources.total: 25

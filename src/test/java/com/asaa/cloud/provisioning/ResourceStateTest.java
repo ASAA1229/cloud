@@ -38,6 +38,15 @@ class ResourceStateTest {
     }
 
     @Test
+    void approvalGatesProvisioning() {
+        assertDoesNotThrow(() -> ResourceState.AWAITING_APPROVAL.requireTransitionTo(ResourceState.REQUESTED));
+        assertDoesNotThrow(() -> ResourceState.AWAITING_APPROVAL.requireTransitionTo(ResourceState.FAILED));
+        assertThrows(IllegalStateException.class, () -> ResourceState.AWAITING_APPROVAL.requireTransitionTo(ResourceState.PROVISIONING));
+        assertThrows(IllegalStateException.class, () -> ResourceState.AWAITING_APPROVAL.requireTransitionTo(ResourceState.ACTIVE));
+        assertThrows(IllegalStateException.class, () -> ResourceState.AWAITING_APPROVAL.requireTransitionTo(ResourceState.DELETING));
+    }
+
+    @Test
     void deletedIsTerminal() {
         assertTrue(ResourceState.DELETED.isTerminal());
         assertEquals(EnumSet.noneOf(ResourceState.class), ResourceState.DELETED.next());

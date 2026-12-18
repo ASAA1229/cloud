@@ -169,6 +169,10 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
 .resource-list button:hover { border-color: var(--danger); color: var(--danger); }
 .resource-form .resource-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 14px; }
 .resource-fields:empty { display: none; }
+.approval-area { padding-top: 18px; }
+.resource-list .state-AWAITING_APPROVAL { color: #b9c8ff; background: rgba(140, 160, 255, .12); }
+.resource-list .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.resource-list button.approve:hover { border-color: var(--accent); color: var(--accent); }
 .quota-line { margin-top: 14px; font-size: 12px; color: var(--muted); }
 .quota-line .full { color: var(--warn); font-weight: 600; }
 .resource-list .state-REQUESTED, .resource-list .state-PROVISIONING, .resource-list .state-DELETING { color: var(--warn); background: rgba(242, 198, 109, .1); }
