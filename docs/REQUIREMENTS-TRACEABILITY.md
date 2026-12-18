@@ -18,10 +18,10 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 31%** of 95 requirements (60 planned, 6 in development, 3 implemented, 26 tested).
+**Overall: 33%** of 95 requirements (57 planned, 7 in development, 3 implemented, 28 tested).
 
 - Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **38%** (61 requirements)
-- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **18%** (34 requirements)
+- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **24%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
 
@@ -31,7 +31,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Customer and organization management (ORG) | 4 | 2 | 50% |
 | Tenant, hierarchy and project management (TEN) | 4 | 2 | 56% |
 | Authorization (RBAC) (RBAC) | 3 | 1 | 33% |
-| Resource catalogue and provisioning (RES) | 6 | 4 | 67% |
+| Resource catalogue and provisioning (RES) | 6 | 5 | 88% |
 | Infrastructure provider adapters (PRV) | 4 | 2 | 50% |
 | Compute (CMP) | 5 | 0 | 0% |
 | Storage (STO) | 4 | 0 | 0% |
@@ -41,7 +41,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | AI infrastructure (AI) | 3 | 0 | 0% |
 | Developer platform and clients (DEV) | 8 | 1 | 16% |
 | Marketplace (MKT) | 1 | 0 | 0% |
-| Billing, metering and quotas (BIL) | 3 | 0 | 0% |
+| Billing, metering and quotas (BIL) | 3 | 1 | 33% |
 | Monitoring, observability and operations (OBS) | 7 | 1 | 21% |
 | Security and audit (SEC) | 14 | 6 | 52% |
 | Platform engineering, delivery and resilience (PLT) | 10 | 3 | 32% |
@@ -96,10 +96,10 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 |---|---|---|---|---|
 | RES-01 | Resource catalogue with typed metadata | Tested | `src/main/java/com/asaa/cloud/provisioning/ResourceCatalog.java`; `ResourceCatalogTest`; `ProvisioningIT` `discoveryListsTheSimulatedProviderAndItsTypes` | More types arrive with real adapters |
 | RES-02 | Uniform resource lifecycle state machine | Tested | `src/main/java/com/asaa/cloud/provisioning/ResourceState.java`; `ResourceStateTest`; `ProvisioningIT` `lifecycleCreateReadListDeleteIsAudited` | - |
-| RES-03 | Asynchronous operations with retries, timeouts and cancellation | Planned | - | Stage 2 |
+| RES-03 | Asynchronous operations with retries, timeouts and cancellation | Tested | `src/main/java/com/asaa/cloud/provisioning/OperationWorker.java` (SKIP LOCKED claims, leases, call timeout, deadline, backoff); `OperationWorkerIT`; `RetryPolicyTest` | Operations run one at a time per instance |
 | RES-04 | Idempotency keys on every mutating provisioning call | Tested | `Idempotency-Key` required on create; `ProvisioningIT` `idempotencyKeyReplaysAndRefusesADifferentRequest`; delete is idempotent | - |
 | RES-05 | Validation, authorization and audit on every provisioning operation | Tested | `ProvisioningIT` `rolesAndTenantIsolationApplyToResources`, `invalidTypesAndSettingsGetProblemResponses` | - |
-| RES-06 | Quotas, policy checks and approvals | Planned | - | Stage 2 |
+| RES-06 | Quotas, policy checks and approvals | In development | Quotas done (see BIL-02) | Policy checks and approvals not started |
 
 ### Infrastructure provider adapters (PRV)
 
@@ -184,7 +184,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
 | BIL-01 | Usage metering | Planned | - | Stage 6 |
-| BIL-02 | Quotas | Planned | - | Stage 2 (RES-06) |
+| BIL-02 | Quotas | Tested | `src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota` | Overrides are set in the database; no operator UI yet |
 | BIL-03 | Billing and subscriptions | Planned | - | Only after usage is measurable |
 
 ### Monitoring, observability and operations (OBS)

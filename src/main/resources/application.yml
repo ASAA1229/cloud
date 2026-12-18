@@ -33,6 +33,25 @@ asaa:
       local-simulator:
         # Local development provider: creates NO real infrastructure; resources it owns show simulated=true.
         enabled: ${ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED:true}
+      operations:
+        # Background worker that runs queued create/delete operations. Every instance may run one; SKIP LOCKED
+        # keeps them from running the same operation twice.
+        worker-enabled: ${ASAA_CLOUD_OPERATIONS_WORKER_ENABLED:true}
+        poll-interval: PT1S
+        # Attempts per operation, each provider call's time limit, and the overall deadline of an operation.
+        max-attempts: 5
+        call-timeout: PT30S
+        deadline: PT15M
+        # Retry delay doubles from backoff-base up to backoff-max.
+        backoff-base: PT2S
+        backoff-max: PT2M
+    quotas:
+      # Default limits per organization; a platform operator can override one organization in organization_quota.
+      resources.total: 25
+      compute.vm.count: 5
+      compute.vcpus: 16
+      compute.memory-gb: 32
+      storage.bucket.count: 10
     console:
       # Public OIDC client the browser console signs in with (authorization code + PKCE).
       client-id: ${ASAA_CLOUD_CONSOLE_CLIENT_ID:asaa-cloud-console}

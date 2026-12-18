@@ -22,7 +22,11 @@ public interface ProviderAdapter {
     /** Resource types (catalogue keys) this adapter can provision: its discovered capabilities. */
     Set<String> supportedTypes();
 
-    /** Create the resource. Must not throw for an expected provider-side failure: return {@link Outcome#failed}. */
+    /**
+     * Create the resource. Called by the operation worker, outside any transaction, possibly more than once for the
+     * same resource (after a timeout or a crash), so it must be idempotent per {@code resourceId}.
+     * An exception counts as a temporary failure.
+     */
     Outcome provision(Request request);
 
     /** Remove the resource identified by the id {@link #provision} returned. */
@@ -31,13 +35,23 @@ public interface ProviderAdapter {
     record Request(UUID resourceId, UUID organizationId, UUID projectId, String type, String name, Map<String, Object> spec) {
     }
 
-    record Outcome(boolean succeeded, String providerResourceId, String failureReason) {
+    /**
+     * Result of one provider call. A failure is either {@code retryable} (temporary: the worker tries again with
+     * backoff) or permanent (the operation fails at once).
+     */
+    record Outcome(boolean succeeded, String providerResourceId, String failureReason, boolean retryable) {
         public static Outcome ok(String providerResourceId) {
-            return new Outcome(true, providerResourceId, null);
+            return new Outcome(true, providerResourceId, null, false);
         }
 
+        /** Permanent failure: retrying cannot help (invalid request, unsupported, refused). */
         public static Outcome failed(String reason) {
-            return new Outcome(false, null, reason);
+            return new Outcome(false, null, reason, false);
+        }
+
+        /** Temporary failure: capacity, network, provider busy. */
+        public static Outcome retryLater(String reason) {
+            return new Outcome(false, null, reason, true);
         }
     }
 }

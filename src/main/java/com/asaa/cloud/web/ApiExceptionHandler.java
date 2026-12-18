@@ -50,6 +50,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, "Bad request", e.getMessage());
     }
 
+    @ExceptionHandler(ApiExceptions.QuotaExceeded.class)
+    ProblemDetail quotaExceeded(ApiExceptions.QuotaExceeded e) {
+        return problem(HttpStatus.valueOf(422), "Quota exceeded", e.getMessage());
+    }
+
     @ExceptionHandler(ApiExceptions.Conflict.class)
     ProblemDetail conflict(ApiExceptions.Conflict e) {
         return problem(HttpStatus.CONFLICT, "Conflict", e.getMessage());
