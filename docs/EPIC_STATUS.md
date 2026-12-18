@@ -1,24 +1,27 @@
 # Epic Status — cloud — ASAA Cloud Platform
 
-**Review date:** 2026-12-13  
-**Branch:** `new`
+**Review date:** 2026-12-14  
+**Reporting window:** 2026-12-13 Asia/Kolkata  
+**Evidence head:** new / bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3
 
-Epic states are planning/revalidation states, not claims of completed delivery.
+| Epic | State | Evidence / next acceptance |
+|---|---|---|
+| CLOUD-EPIC-01 — Local platform foundation | VERIFIED COMPLETE | CI 49092291085, CodeQL 49092291082 and Compose smoke 49092291143 pass on new. |
+| CLOUD-EPIC-02 — Identity and access management | PARTIALLY COMPLETE | OIDC/PKCE/TOTP/JWT test evidence exists; passkey, SSO, recovery and session management remain. |
+| CLOUD-EPIC-03 — Organization and tenancy control plane | PARTIALLY COMPLETE | Organization/membership/tenant isolation tests exist; hierarchy and resource-layer isolation remain. |
+| CLOUD-EPIC-04 — Audit, security and platform operations | PARTIALLY COMPLETE | Rate-limit hardening and CodeQL pass; threat model is draft, Dependency Review 403 and production operations open. |
+| CLOUD-EPIC-05 — Cloud service expansion | NOT STARTED | Compute, storage, networking, managed databases, AI services, marketplace and billing remain at 0%. |
+| CLOUD-EPIC-06 — Delivery, supply chain and release | PARTIALLY COMPLETE | CI/CodeQL/Compose pass; current PR #28 Dependency Review run 49158088141 fails HTTP 403; no release. |
 
-| Epic | Name | Status | Exit evidence |
-|---|---|---|---|
-| CLOUD-EPIC-01 | Local platform foundation | In progress — repository documentation describes an initial working foundation; revalidate tests and behavior | Approved scope, acceptance criteria, traceability and quality evidence |
-| CLOUD-EPIC-02 | Identity and access management | In progress — implementation references exist; security validation required | Approved scope, acceptance criteria, traceability and quality evidence |
-| CLOUD-EPIC-03 | Organization and tenancy control plane | In progress — API surface documented; verify acceptance and test coverage | Approved scope, acceptance criteria, traceability and quality evidence |
-| CLOUD-EPIC-04 | Audit, security and platform operations | In progress / revalidation required | Approved scope, acceptance criteria, traceability and quality evidence |
-| CLOUD-EPIC-05 | Cloud service expansion | Planned — future roadmap | Approved scope, acceptance criteria, traceability and quality evidence |
-| CLOUD-EPIC-06 | Delivery, supply chain and release | In progress / revalidation required | Approved scope, acceptance criteria, traceability and quality evidence |
+## Normalized requirement progress
 
-## Status rules
+The overall 26.6% is computed from 95 requirement rows: 66 NOT STARTED, 6 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED and 20 VERIFIED COMPLETE. The old traceability figure 24% uses a different legacy credit mapping and remains preserved in that source file.
 
-- **Planned:** accepted scope exists; delivery is not verified.
-- **In progress:** work is known, but acceptance evidence is incomplete or unverified.
-- **Blocked:** a documented dependency prevents progress; record dependency and owner.
-- **Complete:** every approved acceptance criterion is verified and evidence is linked.
 
-No epic is marked complete by this documentation pass.
+## Monitoring addendum — 2026-12-15
+
+**Overall remains 26.6%** across 95 requirements: 66 NOT STARTED, 6 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED and 20 VERIFIED COMPLETE. PR #28's console UI change passed CI/CodeQL/Compose (49158087742, 49158087566, 49158087645) but Dependency Review 49158088141 returned HTTP 403. PR #29's Vercel config passed CI/CodeQL/Compose (49339141455, 49339141493, 49339141275), while Dependency Review 49339141621 returned HTTP 403. Current-day PR #30 repeats the same API-permission failure in 49382121395 while CI/CodeQL/Compose pass. No cloud-service epic changes state; branch governance, dependency review and human security/operations acceptance remain open.
+
+## Monitoring addendum — 2026-12-16
+
+No 2026-12-15 evidence crossed a cloud-epic acceptance threshold. Overall remains **26.6%** across 95 requirements: 66 NOT STARTED, 6 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED and 20 VERIFIED COMPLETE. PR #30 passed CI 49382121380, CodeQL 49382121298 and Compose smoke 49382121412, but Dependency Review 49382121395 failed HTTP 403. Documentation-head CI 49450225471, CodeQL 49450225525 and Compose smoke 49450225462 passed. Dependency Review access, branch governance, human threat-model review and production operations remain open; no cloud-service epic is upgraded.

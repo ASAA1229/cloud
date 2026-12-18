@@ -26,7 +26,8 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 import org.springframework.util.StringUtils;
 
 /**
- * Deny by default. Only the console's static files, the public platform overview and health/info are open;
+ * Deny by default. Only the console's static files, the public platform overview, the ecosystem service manifest
+ * and health/info are open;
  * every other request needs a valid bearer token (JWT) from the configured OIDC provider.
  * The API is stateless: no sessions, no cookies, so CSRF protection is not applicable.
  * API calls are rate limited per signed-in identity or, for anonymous callers, per address ({@link RateLimiter}).
@@ -43,6 +44,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/styles.css", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/platform/overview", "/api/v1/platform/console-config").permitAll()
+                // ASAA ecosystem service manifest (contracts/asaa-ecosystem/v1): public, secret-free, read-only
+                .requestMatchers(HttpMethod.GET, "/.well-known/asaa-service").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
