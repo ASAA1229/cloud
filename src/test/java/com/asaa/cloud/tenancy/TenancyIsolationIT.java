@@ -188,6 +188,17 @@ class TenancyIsolationIT {
     }
 
     @Test
+    void outOfRangeQueryParameterIsABadRequestNotAServerError() throws Exception {
+        RequestPostProcessor alice = user(unique("alice"));
+        String orgId = createOrg(alice);
+        for (String limit : new String[] {"0", "201"}) {
+            mvc.perform(get("/api/v1/organizations/" + orgId + "/audit-events?limit=" + limit).with(alice))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+    }
+
+    @Test
     void invalidAndDuplicateInputGetsProblemResponses() throws Exception {
         RequestPostProcessor alice = user(unique("alice"));
         mvc.perform(post("/api/v1/organizations").with(alice)

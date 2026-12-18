@@ -18,10 +18,10 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 24%** of 95 requirements (66 planned, 6 in development, 3 implemented, 20 tested).
+**Overall: 31%** of 95 requirements (60 planned, 6 in development, 3 implemented, 26 tested).
 
 - Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **38%** (61 requirements)
-- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **0%** (34 requirements)
+- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **18%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
 
@@ -31,8 +31,8 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Customer and organization management (ORG) | 4 | 2 | 50% |
 | Tenant, hierarchy and project management (TEN) | 4 | 2 | 56% |
 | Authorization (RBAC) (RBAC) | 3 | 1 | 33% |
-| Resource catalogue and provisioning (RES) | 6 | 0 | 0% |
-| Infrastructure provider adapters (PRV) | 4 | 0 | 0% |
+| Resource catalogue and provisioning (RES) | 6 | 4 | 67% |
+| Infrastructure provider adapters (PRV) | 4 | 2 | 50% |
 | Compute (CMP) | 5 | 0 | 0% |
 | Storage (STO) | 4 | 0 | 0% |
 | Networking (NET) | 4 | 0 | 0% |
@@ -94,19 +94,19 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| RES-01 | Resource catalogue with typed metadata | Planned | Static service list in `/api/v1/platform/overview` (labels only) | Stage 2 |
-| RES-02 | Uniform resource lifecycle state machine | Planned | - | Stage 2 |
+| RES-01 | Resource catalogue with typed metadata | Tested | `src/main/java/com/asaa/cloud/provisioning/ResourceCatalog.java`; `ResourceCatalogTest`; `ProvisioningIT` `discoveryListsTheSimulatedProviderAndItsTypes` | More types arrive with real adapters |
+| RES-02 | Uniform resource lifecycle state machine | Tested | `src/main/java/com/asaa/cloud/provisioning/ResourceState.java`; `ResourceStateTest`; `ProvisioningIT` `lifecycleCreateReadListDeleteIsAudited` | - |
 | RES-03 | Asynchronous operations with retries, timeouts and cancellation | Planned | - | Stage 2 |
-| RES-04 | Idempotency keys on every mutating provisioning call | Planned | - | Stage 2 |
-| RES-05 | Validation, authorization and audit on every provisioning operation | Planned | - | Stage 2 |
+| RES-04 | Idempotency keys on every mutating provisioning call | Tested | `Idempotency-Key` required on create; `ProvisioningIT` `idempotencyKeyReplaysAndRefusesADifferentRequest`; delete is idempotent | - |
+| RES-05 | Validation, authorization and audit on every provisioning operation | Tested | `ProvisioningIT` `rolesAndTenantIsolationApplyToResources`, `invalidTypesAndSettingsGetProblemResponses` | - |
 | RES-06 | Quotas, policy checks and approvals | Planned | - | Stage 2 |
 
 ### Infrastructure provider adapters (PRV)
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| PRV-01 | Provider adapter interface with capability discovery | Planned | - | Stage 2 |
-| PRV-02 | Local development adapter, clearly labelled as simulated | Planned | - | Stage 2 |
+| PRV-01 | Provider adapter interface with capability discovery | Tested | `src/main/java/com/asaa/cloud/provisioning/ProviderAdapter.java`; `GET /api/v1/providers`, `GET /api/v1/resource-types` | - |
+| PRV-02 | Local development adapter, clearly labelled as simulated | Tested | `src/main/java/com/asaa/cloud/provisioning/LocalSimulatedProvider.java`: creates no infrastructure; every resource shows `simulated: true` | Disable with ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false |
 | PRV-03 | ASAA-owned infrastructure adapter (Linux + KVM/libvirt) | Planned | - | Stage 3; needs a host |
 | PRV-04 | Third-party infrastructure adapters (hybrid/private cloud) | Planned | - | After PRV-03 |
 

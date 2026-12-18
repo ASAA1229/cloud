@@ -29,6 +29,10 @@ asaa:
       enabled: ${ASAA_CLOUD_RATE_LIMIT_ENABLED:true}
       authenticated-per-minute: ${ASAA_CLOUD_RATE_LIMIT_AUTHENTICATED:300}
       anonymous-per-minute: ${ASAA_CLOUD_RATE_LIMIT_ANONYMOUS:60}
+    provisioning:
+      local-simulator:
+        # Local development provider: creates NO real infrastructure; resources it owns show simulated=true.
+        enabled: ${ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED:true}
     console:
       # Public OIDC client the browser console signs in with (authorization code + PKCE).
       client-id: ${ASAA_CLOUD_CONSOLE_CLIENT_ID:asaa-cloud-console}
