@@ -143,6 +143,7 @@ async function startSignIn(silent) {
     code_challenge: await pkceChallenge(verifier),
     code_challenge_method: "S256"
   });
+  if (auth.config.audience) params.set("audience", auth.config.audience);
   if (silent) params.set("prompt", "none");
   window.location.assign(auth.config.authorizationEndpoint + "?" + params.toString());
 }
