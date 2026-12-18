@@ -27,6 +27,13 @@ public final class ApiExceptions {
         }
     }
 
+    /** 422: the request is valid but would take the organization over one of its quotas. */
+    public static class QuotaExceeded extends RuntimeException {
+        public QuotaExceeded(String message) {
+            super(message);
+        }
+    }
+
     /** 409: the request conflicts with current state (duplicate slug, last owner, ...). */
     public static class Conflict extends RuntimeException {
         public Conflict(String message) {

@@ -141,6 +141,8 @@ class ConsoleSignInE2EIT {
             PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("Simulated");
             PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("vcpus 2");
             PlaywrightAssertions.assertThat(page.locator("#simulated-note")).isVisible();
+            PlaywrightAssertions.assertThat(page.locator("#quota-line")).containsText("VMs 1/5");
+            PlaywrightAssertions.assertThat(page.locator("#quota-line")).containsText("vCPUs 2/16");
 
             page.onceDialog(dialog -> dialog.accept());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Delete web-1")).click();

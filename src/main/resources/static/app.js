@@ -232,6 +232,7 @@ function signedOutLocally(message) {
   sessionStorage.removeItem(SIGNED_IN_KEY);
   document.getElementById("org-section").hidden = true;
   document.getElementById("workspace-section").hidden = true;
+  clearTimeout(workspace.pollTimer);
   renderAccount(null);
   showAuthError(message);
 }
@@ -305,7 +306,12 @@ function renderOrganizations(organizations) {
 /* ---------- Projects & resources ---------- */
 
 const ROLE_RANK = { VIEWER: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
-const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null };
+const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null, pollTimer: null };
+const IN_FLIGHT = ["REQUESTED", "PROVISIONING", "DELETING"];
+const QUOTA_LABELS = {
+  "compute.vm.count": ["VMs", ""], "compute.vcpus": ["vCPUs", ""], "compute.memory-gb": ["Memory", " GiB"],
+  "storage.bucket.count": ["Buckets", ""], "resources.total": ["Total", ""]
+};
 
 async function problemText(response) {
   const problem = await response.json().catch(() => ({}));
@@ -393,7 +399,15 @@ function renderResources(resources) {
     const meta = document.createElement("span");
     meta.className = "slug";
     const type = (workspace.types || []).find(t => t.type === r.type);
-    meta.textContent = (type ? type.displayName : r.type) + " · " + specSummary(r.spec)
+    const op = r.activeOperation;
+    let progress = "";
+    if (op) {
+      progress = " · " + op.kind.toLowerCase() + " " + op.state.toLowerCase()
+        + (op.attempts > 0 ? " (attempt " + op.attempts + " of " + op.maxAttempts + ")" : "")
+        + (op.cancelRequested ? ", cancel requested" : "")
+        + (op.lastError ? ": " + op.lastError : "");
+    }
+    meta.textContent = (type ? type.displayName : r.type) + " · " + specSummary(r.spec) + progress
       + (r.failureReason ? " · " + r.failureReason : "");
     name.append(title, meta);
     const state = document.createElement("span");
@@ -408,7 +422,11 @@ function renderResources(resources) {
       item.append(sim);
     }
     item.append(state);
-    if (canWrite() && r.state !== "DELETED") {
+    if (canWrite() && op && op.kind === "CREATE" && !op.cancelRequested) {
+      const cancel = button("Cancel", () => cancelOperation(op), true);
+      cancel.setAttribute("aria-label", "Cancel creating " + r.name);
+      item.append(cancel);
+    } else if (canWrite() && !op && (r.state === "ACTIVE" || r.state === "FAILED")) {
       const remove = button("Delete", () => deleteResource(r), true);
       remove.setAttribute("aria-label", "Delete " + r.name);
       item.append(remove);
@@ -417,10 +435,27 @@ function renderResources(resources) {
   }));
 }
 
+function renderQuotas(usage) {
+  const line = document.getElementById("quota-line");
+  line.hidden = usage.length === 0;
+  line.replaceChildren(document.createTextNode("Organization quota: "));
+  usage.forEach((u, i) => {
+    const [label, unit] = QUOTA_LABELS[u.metric] || [u.metric, ""];
+    const part = document.createElement("span");
+    part.textContent = label + " " + u.used + "/" + u.limit + unit;
+    if (u.remaining === 0) part.className = "full";
+    part.title = u.description;
+    if (i > 0) line.append(document.createTextNode(" · "));
+    line.append(part);
+  });
+}
+
 async function loadResources() {
+  clearTimeout(workspace.pollTimer);
   const area = document.getElementById("resource-area");
   area.hidden = !workspace.projectId;
   if (!workspace.projectId) return;
+  const projectAtStart = workspace.projectId;
   await loadCatalogue();
   document.getElementById("resource-form").hidden = !canWrite() || (workspace.types || []).length === 0;
   const response = await apiFetch(resourcesPath());
@@ -431,7 +466,23 @@ async function loadResources() {
     document.getElementById("resource-list").replaceChildren(failed);
     return;
   }
-  renderResources(await response.json());
+  const resources = await response.json();
+  if (workspace.projectId !== projectAtStart) return; // the user switched project meanwhile
+  renderResources(resources);
+  const quotas = await apiFetch("/api/v1/organizations/" + workspace.orgId + "/quotas");
+  if (quotas.ok) renderQuotas(await quotas.json());
+  // Create and delete run in the background: refresh until nothing is in flight.
+  if (resources.some(r => IN_FLIGHT.includes(r.state) || r.activeOperation)) {
+    workspace.pollTimer = setTimeout(loadResources, 1500);
+  }
+}
+
+async function cancelOperation(op) {
+  const response = await apiFetch("/api/v1/organizations/" + workspace.orgId + "/operations/" + op.id + "/cancel", { method: "POST" });
+  if (!response.ok) {
+    document.getElementById("resource-form-error").textContent = await problemText(response);
+  }
+  await loadResources();
 }
 
 async function loadCatalogue() {

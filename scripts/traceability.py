@@ -84,10 +84,10 @@ ROWS = [
 
     ("RES-01", "RES", "Resource catalogue with typed metadata", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ResourceCatalog.java`; `ResourceCatalogTest`; `ProvisioningIT` `discoveryListsTheSimulatedProviderAndItsTypes`", "More types arrive with real adapters"),
     ("RES-02", "RES", "Uniform resource lifecycle state machine", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ResourceState.java`; `ResourceStateTest`; `ProvisioningIT` `lifecycleCreateReadListDeleteIsAudited`", "-"),
-    ("RES-03", "RES", "Asynchronous operations with retries, timeouts and cancellation", "Planned", "-", "Stage 2"),
+    ("RES-03", "RES", "Asynchronous operations with retries, timeouts and cancellation", "Tested", "`src/main/java/com/asaa/cloud/provisioning/OperationWorker.java` (SKIP LOCKED claims, leases, call timeout, deadline, backoff); `OperationWorkerIT`; `RetryPolicyTest`", "Operations run one at a time per instance"),
     ("RES-04", "RES", "Idempotency keys on every mutating provisioning call", "Tested", "`Idempotency-Key` required on create; `ProvisioningIT` `idempotencyKeyReplaysAndRefusesADifferentRequest`; delete is idempotent", "-"),
     ("RES-05", "RES", "Validation, authorization and audit on every provisioning operation", "Tested", "`ProvisioningIT` `rolesAndTenantIsolationApplyToResources`, `invalidTypesAndSettingsGetProblemResponses`", "-"),
-    ("RES-06", "RES", "Quotas, policy checks and approvals", "Planned", "-", "Stage 2"),
+    ("RES-06", "RES", "Quotas, policy checks and approvals", "In development", "Quotas done (see BIL-02)", "Policy checks and approvals not started"),
 
     ("PRV-01", "PRV", "Provider adapter interface with capability discovery", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ProviderAdapter.java`; `GET /api/v1/providers`, `GET /api/v1/resource-types`", "-"),
     ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Tested", "`src/main/java/com/asaa/cloud/provisioning/LocalSimulatedProvider.java`: creates no infrastructure; every resource shows `simulated: true`", "Disable with ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false"),
@@ -133,7 +133,7 @@ ROWS = [
     ("MKT-01", "MKT", "Marketplace (official, third-party, community, paid, free, private)", "Planned", "-", "-"),
 
     ("BIL-01", "BIL", "Usage metering", "Planned", "-", "Stage 6"),
-    ("BIL-02", "BIL", "Quotas", "Planned", "-", "Stage 2 (RES-06)"),
+    ("BIL-02", "BIL", "Quotas", "Tested", "`src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota`", "Overrides are set in the database; no operator UI yet"),
     ("BIL-03", "BIL", "Billing and subscriptions", "Planned", "-", "Only after usage is measurable"),
 
     ("OBS-01", "OBS", "Health and readiness probes", "Tested", "`CloudApplicationIT` `healthIsUp`; Compose smoke workflow", "-"),
