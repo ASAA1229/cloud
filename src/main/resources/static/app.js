@@ -1,3 +1,44 @@
+const SVG_NS = "http://www.w3.org/2000/svg";
+const SERVICE_ICONS = { identity: "i-identity", compute: "i-compute", storage: "i-storage", network: "i-network", observability: "i-observability" };
+
+function icon(id) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", "#" + id);
+  svg.append(use);
+  return svg;
+}
+
+function setText(id, value) {
+  const element = document.getElementById(id);
+  if (element) element.textContent = value;
+}
+
+function serviceCard(service) {
+  const live = service.status !== "planned";
+  const card = document.createElement("article");
+  card.className = "card service-card" + (live ? " is-live" : "");
+  const top = document.createElement("div");
+  top.className = "service-top";
+  const badge = document.createElement("span");
+  badge.className = "service-icon";
+  badge.append(icon(SERVICE_ICONS[service.id] || "i-overview"));
+  const title = document.createElement("h3");
+  title.textContent = service.name;
+  const status = document.createElement("span");
+  status.className = "pill status" + (live ? " pill-accent" : "");
+  status.textContent = service.status;
+  top.append(badge, status);
+  const body = document.createElement("div");
+  body.className = "service-body";
+  const detail = document.createElement("p");
+  detail.textContent = live ? "Foundation endpoint available" : "Not enabled in this release";
+  body.append(title, detail);
+  card.append(top, body);
+  return card;
+}
+
 async function loadOverview() {
   const target = document.getElementById("services");
   const updated = document.getElementById("updated");
@@ -5,29 +46,44 @@ async function loadOverview() {
     const response = await fetch("/api/v1/platform/overview", { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error("Platform API returned " + response.status);
     const data = await response.json();
-    target.replaceChildren(...data.services.map(service => {
-      const card = document.createElement("article");
-      card.className = "service-card";
-      const top = document.createElement("div");
-      top.className = "service-top";
-      const title = document.createElement("h3");
-      title.textContent = service.name;
-      const status = document.createElement("span");
-      status.className = "status " + (service.status === "foundation" ? "foundation" : "");
-      status.textContent = service.status;
-      top.append(title, status);
-      const detail = document.createElement("p");
-      detail.textContent = service.status === "planned" ? "Not enabled in this release" : "Foundation endpoint available";
-      card.append(top, detail);
-      return card;
-    }));
-    updated.textContent = "Updated " + new Date(data.generatedAt).toLocaleTimeString();
+    const services = Array.isArray(data.services) ? data.services : [];
+    if (services.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "No platform services are registered yet.";
+      target.replaceChildren(empty);
+    } else {
+      target.replaceChildren(...services.map(serviceCard));
+    }
+    const available = services.filter(service => service.status !== "planned").length;
+    setText("stat-total", String(services.length));
+    setText("stat-available", String(available));
+    setText("stat-planned", String(services.length - available));
+    if (data.release) setText("release", data.release);
+    if (data.environment) setText("environment", data.environment.replace(/-/g, " "));
+    updated.textContent = "Updated " + new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   } catch (error) {
-    target.textContent = "Unable to load platform status. Check that the API is running.";
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Unable to load platform status. Check that the API is running.";
+    target.replaceChildren(empty);
     updated.textContent = "API unavailable";
     console.error(error);
   }
 }
+
+// Phone and tablet navigation drawer.
+function setNavigation(open) {
+  document.body.classList.toggle("nav-open", open);
+  document.getElementById("scrim").hidden = !open;
+  document.getElementById("nav-open").setAttribute("aria-expanded", String(open));
+  if (open) document.getElementById("nav-close").focus();
+}
+document.getElementById("nav-open").addEventListener("click", () => setNavigation(true));
+document.getElementById("nav-close").addEventListener("click", () => setNavigation(false));
+document.getElementById("scrim").addEventListener("click", () => setNavigation(false));
+document.addEventListener("keydown", event => { if (event.key === "Escape" && document.body.classList.contains("nav-open")) setNavigation(false); });
+
 loadOverview();
 
 // ---------------------------------------------------------------------------------------------
@@ -200,11 +256,17 @@ function renderAccount(me) {
     account.replaceChildren(button("Sign in", () => startSignIn(false)));
     return;
   }
+  const label = me.email || me.displayName || "Signed in";
+  const avatar = document.createElement("span");
+  avatar.className = "avatar";
+  avatar.setAttribute("aria-hidden", "true");
+  avatar.title = label;
+  avatar.textContent = (me.displayName || me.email || "?").trim().charAt(0);
   const who = document.createElement("span");
   who.className = "who";
   who.id = "signed-in-user";
-  who.textContent = me.email || me.displayName || "Signed in";
-  account.replaceChildren(who, button("Sign out", signOut, true));
+  who.textContent = label;
+  account.replaceChildren(avatar, who, button("Sign out", signOut, true));
 }
 
 function renderOrganizations(organizations) {
@@ -212,22 +274,28 @@ function renderOrganizations(organizations) {
   if (organizations.length === 0) {
     const empty = document.createElement("li");
     empty.className = "muted";
-    empty.textContent = "You are not a member of any organization yet. Create one below.";
+    empty.textContent = "You are not a member of any organization yet. Create your first one below.";
     list.replaceChildren(empty);
     return;
   }
   list.replaceChildren(...organizations.map(org => {
     const item = document.createElement("li");
+    const avatar = document.createElement("span");
+    avatar.className = "avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    avatar.textContent = (org.name || org.slug || "?").trim().charAt(0);
     const name = document.createElement("span");
-    name.textContent = org.name;
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = org.name;
     const slug = document.createElement("span");
     slug.className = "slug";
     slug.textContent = org.slug;
-    name.append(slug);
+    name.append(title, slug);
     const role = document.createElement("span");
     role.className = "role";
     role.textContent = org.role;
-    item.append(name, role);
+    item.append(avatar, name, role);
     return item;
   }));
 }
