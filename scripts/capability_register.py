@@ -174,7 +174,7 @@ CAPABILITIES = [
      "Status, Support", "Missing", ["OBS-06", "OBS-07"], "-"),
 
     ("CLD-BDR-01", "Control-plane database backups with tested restore", "AWS Backup, RDS snapshots", "Azure Backup",
-     "Database backups", "Missing", ["PLT-09"], "Hosted preview relies on the free database provider; no restore drill"),
+     "Database backups", "Prototype", ["PLT-09"], "Backup/restore tooling and a CI restore drill exist; no scheduled backups run anywhere yet"),
     ("CLD-BDR-02", "Customer backup service", "AWS Backup", "Azure Backup", "Block/Object backups", "Missing", ["STO-04"], "-"),
     ("CLD-BDR-03", "Regions, zones and disaster recovery", "Regions, AZs", "Regions, availability zones",
      "Regions, availability/fault domains", "Missing", ["PLT-08"], "-"),

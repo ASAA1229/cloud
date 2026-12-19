@@ -16,7 +16,7 @@ A capability is **verified** only when its label is Real or Control-plane and ev
 
 ## Summary
 
-**Verified: 19 of 73 capabilities (26%)**. 0 Real, 23 Control-plane, 2 Simulated, 2 Prototype, 46 Missing.
+**Verified: 19 of 73 capabilities (26%)**. 0 Real, 23 Control-plane, 2 Simulated, 3 Prototype, 45 Missing.
 
 No capability is Real: ASAA Cloud does not yet provision any infrastructure for customers. Everything verified is control-plane foundation (identity, tenancy, policy, audit, provisioning engine, API/CLI/SDK).
 
@@ -35,7 +35,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | Marketplace and service catalogue (MKT) | 2 | 0 | 1 | 0 | 0 | 1 | 1 (50%) |
 | Metering, billing and cost (BIL) | 3 | 0 | 1 | 0 | 0 | 2 | 1 (33%) |
 | Monitoring and operations (OBS) | 7 | 0 | 3 | 0 | 0 | 4 | 2 (29%) |
-| Backup and disaster recovery (BDR) | 3 | 0 | 0 | 0 | 0 | 3 | 0 (0%) |
+| Backup and disaster recovery (BDR) | 3 | 0 | 0 | 0 | 1 | 2 | 0 (0%) |
 | Security services (SEC) | 6 | 0 | 2 | 0 | 0 | 4 | 1 (17%) |
 
 ## Register
@@ -173,7 +173,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-BDR-01 | Control-plane database backups with tested restore | AWS Backup, RDS snapshots | Azure Backup | Database backups | Missing | PLT-09 (Planned) | no | Hosted preview relies on the free database provider; no restore drill |
+| CLD-BDR-01 | Control-plane database backups with tested restore | AWS Backup, RDS snapshots | Azure Backup | Database backups | Prototype | PLT-09 (Tested) | no | Backup/restore tooling and a CI restore drill exist; no scheduled backups run anywhere yet |
 | CLD-BDR-02 | Customer backup service | AWS Backup | Azure Backup | Block/Object backups | Missing | STO-04 (Planned) | no | - |
 | CLD-BDR-03 | Regions, zones and disaster recovery | Regions, AZs | Regions, availability zones | Regions, availability/fault domains | Missing | PLT-08 (Planned) | no | - |
 
