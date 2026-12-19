@@ -34,6 +34,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.asaa.cloud.PostgresSupport;
 import com.jayway.jsonpath.JsonPath;
+import org.springframework.context.annotation.Import;
+import com.asaa.cloud.contract.ContractValidation;
 
 /**
  * The background worker against a real PostgreSQL, with a scripted test provider instead of the simulator.
@@ -48,6 +50,7 @@ import com.jayway.jsonpath.JsonPath;
     "asaa.cloud.provisioning.operations.backoff-max=PT4S",
     "asaa.cloud.provisioning.operations.deadline=PT2M"})
 @AutoConfigureMockMvc
+@Import(ContractValidation.class)
 class OperationWorkerIT {
 
     @DynamicPropertySource

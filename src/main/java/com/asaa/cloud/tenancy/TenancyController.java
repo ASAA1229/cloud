@@ -32,7 +32,13 @@ import com.asaa.cloud.audit.AuditEventRepository;
 import com.asaa.cloud.identity.AppUser;
 import com.asaa.cloud.identity.CurrentUserService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /** Versioned tenancy API. Every endpoint needs a bearer token; access is decided by {@link TenantAccess}. */
+@Tag(name = "Tenancy")
 @RestController
 @RequestMapping("/api/v1")
 @Validated
@@ -78,12 +84,17 @@ public class TenancyController {
         }
     }
 
+    @Operation(operationId = "getMe", summary = "The signed-in user and their organizations")
     @GetMapping("/me")
     Me me(@AuthenticationPrincipal Jwt jwt) {
         AppUser user = currentUser.resolve(jwt);
         return new Me(user.getId(), user.getEmail(), user.getDisplayName(), tenancy.myOrganizations(user));
     }
 
+    @Operation(operationId = "createOrganization", summary = "Create an organization; the caller becomes its OWNER")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Created; Location points at the new item")
+    })
     @PostMapping("/organizations")
     ResponseEntity<TenancyService.OrganizationView> createOrganization(@AuthenticationPrincipal Jwt jwt,
                                                                        @Valid @RequestBody CreateRequest request) {
@@ -91,32 +102,41 @@ public class TenancyController {
         return ResponseEntity.created(URI.create("/api/v1/organizations/" + created.id())).body(created);
     }
 
+    @Operation(operationId = "listOrganizations", summary = "Organizations the caller belongs to")
     @GetMapping("/organizations")
     List<TenancyService.OrganizationView> organizations(@AuthenticationPrincipal Jwt jwt) {
         return tenancy.myOrganizations(currentUser.resolve(jwt));
     }
 
+    @Operation(operationId = "getOrganization", summary = "One organization (VIEWER+)")
     @GetMapping("/organizations/{organizationId}")
     TenancyService.OrganizationView organization(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
         return tenancy.getOrganization(currentUser.resolve(jwt), organizationId);
     }
 
+    @Operation(operationId = "listMembers", summary = "Members of an organization and their roles (VIEWER+)")
     @GetMapping("/organizations/{organizationId}/members")
     List<TenancyService.MemberView> members(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
         return tenancy.members(currentUser.resolve(jwt), organizationId);
     }
 
+    @Operation(operationId = "setMemberRole", summary = "Add a member or change a role (ADMIN+; only an OWNER grants or removes OWNER)")
     @PutMapping("/organizations/{organizationId}/members/{userId}")
     TenancyService.MemberView setRole(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                       @PathVariable UUID userId, @Valid @RequestBody RoleRequest request) {
         return tenancy.setRole(currentUser.resolve(jwt), organizationId, userId, request.role());
     }
 
+    @Operation(operationId = "listProjects", summary = "Projects of an organization (VIEWER+)")
     @GetMapping("/organizations/{organizationId}/projects")
     List<ProjectView> projects(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
         return tenancy.projects(currentUser.resolve(jwt), organizationId).stream().map(ProjectView::of).toList();
     }
 
+    @Operation(operationId = "createProject", summary = "Create a project (MEMBER+)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Created; Location points at the new item")
+    })
     @PostMapping("/organizations/{organizationId}/projects")
     ResponseEntity<ProjectView> createProject(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                               @Valid @RequestBody CreateRequest request) {
@@ -125,12 +145,14 @@ public class TenancyController {
             .body(ProjectView.of(project));
     }
 
+    @Operation(operationId = "getProject", summary = "One project (VIEWER+)")
     @GetMapping("/organizations/{organizationId}/projects/{projectId}")
     ProjectView project(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId, @PathVariable UUID projectId) {
         return ProjectView.of(tenancy.project(currentUser.resolve(jwt), organizationId, projectId));
     }
 
     /** ADMIN or higher; newest first. */
+    @Operation(operationId = "listAuditEvents", summary = "Audit trail of an organization, newest first (ADMIN+)")
     @GetMapping("/organizations/{organizationId}/audit-events")
     List<AuditView> auditEvents(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                 @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {

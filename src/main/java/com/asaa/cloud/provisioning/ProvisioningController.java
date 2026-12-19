@@ -27,12 +27,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.asaa.cloud.identity.CurrentUserService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * Provisioning API: the provider/catalogue discovery endpoints and project-scoped resources.
  * Creating a resource requires an {@code Idempotency-Key} header; a retry with the same key and body returns the
  * original resource with {@code Idempotent-Replayed: true}. Create and delete are asynchronous: they return
  * 202 Accepted and an operation to follow ({@code GET .../operations/{id}}), which can be cancelled while it runs.
  */
+@Tag(name = "Provisioning")
 @RestController
 @RequestMapping("/api/v1")
 @Validated
@@ -86,6 +94,7 @@ public class ProvisioningController {
         }
     }
 
+    @Operation(operationId = "listProviders", summary = "Enabled infrastructure providers and the resource types they support")
     @GetMapping("/providers")
     List<ProviderView> providers() {
         return catalog.providers().stream()
@@ -93,6 +102,7 @@ public class ProvisioningController {
             .toList();
     }
 
+    @Operation(operationId = "listResourceTypes", summary = "Resource types that can be created now, with their settings")
     @GetMapping("/resource-types")
     List<ResourceTypeSpec> resourceTypes() {
         return catalog.availableTypes();
@@ -106,6 +116,7 @@ public class ProvisioningController {
         return "/api/v1/organizations/" + organizationId + "/operations/" + operationId;
     }
 
+    @Operation(operationId = "listResources", summary = "Resources of a project (VIEWER+); DELETED ones only with includeDeleted=true")
     @GetMapping("/organizations/{organizationId}/projects/{projectId}/resources")
     List<ResourceView> list(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId, @PathVariable UUID projectId,
                             @RequestParam(defaultValue = "false") boolean includeDeleted) {
@@ -118,6 +129,12 @@ public class ProvisioningController {
      * policy requires an approval, the resource is AWAITING_APPROVAL (Location: the approval request).
      * A replay of an earlier request returns 200 with Idempotent-Replayed: true.
      */
+    @Operation(operationId = "createResource", summary = "Create a resource (MEMBER+); requires an Idempotency-Key header")
+    @ApiResponses({
+        @ApiResponse(responseCode = "202", description = "Accepted: a CREATE operation was queued, or the request awaits approval; Location points at the operation or approval request"),
+        @ApiResponse(responseCode = "200", description = "Replay of an earlier request with the same Idempotency-Key (Idempotent-Replayed: true)"),
+        @ApiResponse(responseCode = "422", description = "Quota exceeded", content = @Content(mediaType = "application/problem+json", schema = @Schema(ref = "#/components/schemas/Problem")))
+    })
     @PostMapping("/organizations/{organizationId}/projects/{projectId}/resources")
     ResponseEntity<ResourceView> create(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                         @PathVariable UUID projectId,
@@ -140,6 +157,7 @@ public class ProvisioningController {
             .body(view);
     }
 
+    @Operation(operationId = "getResource", summary = "One resource with its active operation and pending approval (VIEWER+)")
     @GetMapping("/organizations/{organizationId}/projects/{projectId}/resources/{resourceId}")
     ResourceView get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId, @PathVariable UUID projectId,
                      @PathVariable UUID resourceId) {
@@ -147,6 +165,11 @@ public class ProvisioningController {
     }
 
     /** 202 with the queued DELETE operation, or 200 when the resource is already (or immediately) deleted. */
+    @Operation(operationId = "deleteResource", summary = "Delete a resource (MEMBER+); idempotent")
+    @ApiResponses({
+        @ApiResponse(responseCode = "202", description = "Accepted: a DELETE operation was queued; Location points at it"),
+        @ApiResponse(responseCode = "200", description = "Already deleted, or deleted at once because it never reached the provider")
+    })
     @DeleteMapping("/organizations/{organizationId}/projects/{projectId}/resources/{resourceId}")
     ResponseEntity<ResourceView> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                         @PathVariable UUID projectId, @PathVariable UUID resourceId) {
@@ -159,6 +182,7 @@ public class ProvisioningController {
             .body(ResourceView.of(deleted));
     }
 
+    @Operation(operationId = "listResourceOperations", summary = "Operation history of a resource (VIEWER+)")
     @GetMapping("/organizations/{organizationId}/projects/{projectId}/resources/{resourceId}/operations")
     List<OperationView> history(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                 @PathVariable UUID projectId, @PathVariable UUID resourceId) {
@@ -166,16 +190,19 @@ public class ProvisioningController {
             .map(OperationView::of).toList();
     }
 
+    @Operation(operationId = "getOperation", summary = "One operation (VIEWER+)")
     @GetMapping("/organizations/{organizationId}/operations/{operationId}")
     OperationView operation(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId, @PathVariable UUID operationId) {
         return OperationView.of(provisioning.operation(currentUser.resolve(jwt), organizationId, operationId));
     }
 
+    @Operation(operationId = "cancelOperation", summary = "Cancel a CREATE operation (MEMBER+)")
     @PostMapping("/organizations/{organizationId}/operations/{operationId}/cancel")
     OperationView cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId, @PathVariable UUID operationId) {
         return OperationView.of(provisioning.cancel(currentUser.resolve(jwt), organizationId, operationId));
     }
 
+    @Operation(operationId = "listQuotas", summary = "Quota limits and usage of an organization (VIEWER+)")
     @GetMapping("/organizations/{organizationId}/quotas")
     List<QuotaService.Usage> quotas(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
         return provisioning.quotas(currentUser.resolve(jwt), organizationId);

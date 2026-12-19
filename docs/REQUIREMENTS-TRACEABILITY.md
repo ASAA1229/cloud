@@ -18,9 +18,9 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 34%** of 95 requirements (57 planned, 6 in development, 3 implemented, 29 tested).
+**Overall: 35%** of 95 requirements (56 planned, 6 in development, 3 implemented, 30 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **38%** (61 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **39%** (61 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **26%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
@@ -39,7 +39,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Database services (DB) | 3 | 0 | 0% |
 | Application deployment (APP) | 1 | 0 | 0% |
 | AI infrastructure (AI) | 3 | 0 | 0% |
-| Developer platform and clients (DEV) | 8 | 1 | 16% |
+| Developer platform and clients (DEV) | 8 | 2 | 28% |
 | Marketplace (MKT) | 1 | 0 | 0% |
 | Billing, metering and quotas (BIL) | 3 | 1 | 33% |
 | Monitoring, observability and operations (OBS) | 7 | 1 | 21% |
@@ -165,7 +165,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
 | DEV-01 | Versioned REST API with one error model (RFC 9457) and request ids | Tested | `TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`, `CloudApplicationIT` | Grows with each service |
-| DEV-02 | OpenAPI contract and contract tests | Planned | - | Next increment candidate |
+| DEV-02 | OpenAPI contract and contract tests | Tested | OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` (drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest` | Request-body validation; SDK generation (DEV-06) |
 | DEV-03 | Web console | In development | Vanilla-JS console: sign-in, organizations (`src/main/resources/static`) | Move to React + TypeScript + Vite |
 | DEV-04 | Mobile app (React Native) | Planned | - | Stage 5 |
 | DEV-05 | CLI | Planned | - | Needs IAM-10 |

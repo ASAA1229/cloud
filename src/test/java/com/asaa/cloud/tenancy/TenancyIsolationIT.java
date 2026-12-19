@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.asaa.cloud.PostgresSupport;
 import com.jayway.jsonpath.JsonPath;
+import org.springframework.context.annotation.Import;
+import com.asaa.cloud.contract.ContractValidation;
 
 /**
  * Tenant isolation and role checks against a real PostgreSQL. Users are simulated with signed-in JWT principals;
@@ -32,6 +34,7 @@ import com.jayway.jsonpath.JsonPath;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(ContractValidation.class)
 class TenancyIsolationIT {
 
     @DynamicPropertySource
