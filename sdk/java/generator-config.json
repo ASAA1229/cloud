@@ -1,0 +1,13 @@
+{
+  "library": "native",
+  "invokerPackage": "com.asaa.cloud.sdk",
+  "apiPackage": "com.asaa.cloud.sdk.api",
+  "modelPackage": "com.asaa.cloud.sdk.model",
+  "useJakartaEe": true,
+  "openApiNullable": false,
+  "annotationLibrary": "none",
+  "documentationProvider": "none",
+  "hideGenerationTimestamp": true,
+  "containerDefaultToNull": true,
+  "sourceFolder": "src/main/java"
+}

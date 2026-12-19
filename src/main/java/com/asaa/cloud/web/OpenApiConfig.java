@@ -12,7 +12,6 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
@@ -48,8 +47,7 @@ public class OpenApiConfig {
                 .version("v1")
                 .description("Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies and approvals. "
                     + "Every error is an RFC 9457 problem (application/problem+json). Resources are currently created by a "
-                    + "local simulator only: no real infrastructure exists behind this API yet.")
-                .license(new License().name("Proprietary")))
+                    + "local simulator only: no real infrastructure exists behind this API yet."))
             .components(new Components()
                 .addSecuritySchemes("bearer", new SecurityScheme()
                     .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")

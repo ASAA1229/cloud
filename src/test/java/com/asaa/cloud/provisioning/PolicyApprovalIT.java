@@ -158,6 +158,9 @@ class PolicyApprovalIT {
             .andExpect(jsonPath("$.policy.maxVcpusPerVm").value(4))
             .andExpect(jsonPath("$.isDefault").value(false));
         mvc.perform(get(orgPath() + "/policy").with(bob)).andExpect(jsonPath("$.policy.approval.vcpusAbove").value(2));
+        // explicit nulls (as generated SDK clients send them) mean "not set", not an error
+        policy(carol, "{\"maxVcpusPerVm\":4,\"allowedTypes\":null,\"approval\":{\"always\":null,\"vcpusAbove\":2}}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.policy.approval.always").value(false));
         mvc.perform(get(orgPath() + "/policy").with(mallory)).andExpect(status().isNotFound());
         mvc.perform(get(orgPath() + "/audit-events?limit=200").with(alice))
             .andExpect(jsonPath("$[*].action", hasItem("policy.update")));
