@@ -38,4 +38,15 @@ public class TenantAccess {
         }
         return membership;
     }
+
+    /**
+     * Actions that only a person may take (IAM-10): creating organizations, changing memberships, managing service
+     * accounts and API keys, and deciding approvals. A service account gets 403 and the attempt is audited.
+     */
+    public void requireHuman(AppUser user, UUID organizationId, String action) {
+        if (user.isServiceAccount()) {
+            audit.denied(user.getId(), organizationId, action, "organization", organizationId, "service accounts may not do this");
+            throw new ApiExceptions.Forbidden("A service account may not perform this action; a person must");
+        }
+    }
 }

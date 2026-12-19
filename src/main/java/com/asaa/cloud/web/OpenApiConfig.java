@@ -52,8 +52,9 @@ public class OpenApiConfig {
                 .license(new License().name("Proprietary")))
             .components(new Components()
                 .addSecuritySchemes("bearer", new SecurityScheme()
-                    .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")
-                    .description("Access token from the configured OIDC provider; audience must include the API audience."))
+                    .type(SecurityScheme.Type.HTTP).scheme("bearer")
+                    .description("Either an access token (JWT) from the configured OIDC provider, whose audience must include "
+                        + "the API audience, or a service-account API key (asaa_sk_...) for the CLI, SDKs and automation."))
                 .addSchemas("Problem", problemSchema()))
             .addSecurityItem(new SecurityRequirement().addList("bearer"));
     }

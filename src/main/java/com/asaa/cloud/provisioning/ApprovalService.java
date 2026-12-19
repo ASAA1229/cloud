@@ -109,6 +109,7 @@ public class ApprovalService {
     @Transactional
     public ApprovalView approve(AppUser user, UUID organizationId, UUID approvalId, String comment) {
         access.require(user, organizationId, Role.ADMIN, "approval.approve");
+        access.requireHuman(user, organizationId, "approval.approve");
         ApprovalRequest a = lockPending(organizationId, approvalId);
         if (a.getRequestedBy().equals(user.getId())) {
             audit.denied(user.getId(), organizationId, "approval.approve", "approval", a.getId(), "own request");
@@ -131,6 +132,7 @@ public class ApprovalService {
     @Transactional
     public ApprovalView reject(AppUser user, UUID organizationId, UUID approvalId, String comment) {
         access.require(user, organizationId, Role.ADMIN, "approval.reject");
+        access.requireHuman(user, organizationId, "approval.reject");
         ApprovalRequest a = lockPending(organizationId, approvalId);
         CloudResource resource = resources.findById(a.getResourceId()).orElseThrow();
         a.decide(ApprovalState.REJECTED, user.getId(), comment);

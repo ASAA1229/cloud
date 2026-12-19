@@ -33,6 +33,8 @@ import com.asaa.cloud.identity.AppUser;
 import com.asaa.cloud.identity.CurrentUserService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -91,9 +93,11 @@ public class TenancyController {
         return new Me(user.getId(), user.getEmail(), user.getDisplayName(), tenancy.myOrganizations(user));
     }
 
-    @Operation(operationId = "createOrganization", summary = "Create an organization; the caller becomes its OWNER")
+    @Operation(operationId = "createOrganization", summary = "Create an organization; the caller becomes its OWNER (people only, not service accounts)")
     @ApiResponses({
-        @ApiResponse(responseCode = "201", description = "Created; Location points at the new item")
+        @ApiResponse(responseCode = "201", description = "Created; Location points at the new item"),
+        @ApiResponse(responseCode = "403", description = "Service accounts may not create organizations",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(ref = "#/components/schemas/Problem")))
     })
     @PostMapping("/organizations")
     ResponseEntity<TenancyService.OrganizationView> createOrganization(@AuthenticationPrincipal Jwt jwt,

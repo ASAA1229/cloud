@@ -43,7 +43,7 @@ class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         RateLimiter.Decision decision = auth instanceof JwtAuthenticationToken jwt && jwt.isAuthenticated()
-            ? limiter.check(jwt.getToken().getIssuer() + "|" + jwt.getToken().getSubject(), true)
+            ? limiter.check(jwt.getToken().getClaimAsString("iss") + "|" + jwt.getToken().getSubject(), true)
             : limiter.check(request.getRemoteAddr(), false);
         response.setHeader("RateLimit-Limit", Long.toString(decision.limit()));
         response.setHeader("RateLimit-Remaining", Long.toString(decision.remaining()));
