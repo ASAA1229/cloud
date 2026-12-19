@@ -18,10 +18,10 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 41%** of 95 requirements (48 planned, 7 in development, 5 implemented, 35 tested).
+**Overall: 42%** of 95 requirements (47 planned, 7 in development, 5 implemented, 36 tested).
 
 - Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **50%** (61 requirements)
-- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **26%** (34 requirements)
+- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **29%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
 
@@ -41,7 +41,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | AI infrastructure (AI) | 3 | 0 | 0% |
 | Developer platform and clients (DEV) | 8 | 4 | 53% |
 | Marketplace (MKT) | 1 | 0 | 0% |
-| Billing, metering and quotas (BIL) | 3 | 1 | 33% |
+| Billing, metering and quotas (BIL) | 3 | 2 | 67% |
 | Monitoring, observability and operations (OBS) | 7 | 2 | 36% |
 | Security and audit (SEC) | 14 | 7 | 61% |
 | Platform engineering, delivery and resilience (PLT) | 10 | 3 | 42% |
@@ -168,7 +168,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | DEV-02 | OpenAPI contract and contract tests | Tested | OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` (drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest` | Request-body validation |
 | DEV-03 | Web console | In development | Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`) | Browser tests cover sign-in (`ConsoleSignInE2EIT`) and service accounts (`ServiceAccountConsoleE2EIT`) only; organizations/projects/resources views untested; move to React + TypeScript + Vite |
 | DEV-04 | Mobile app (React Native) | Planned | - | Stage 5 |
-| DEV-05 | CLI | Tested | `cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT` | Covers orgs/projects/resources/operations/approvals/audit; no service-account or policy commands yet; no installer |
+| DEV-05 | CLI | Tested | `cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT` | Covers orgs/projects/resources/operations/approvals/audit/usage; no service-account or policy commands yet; no installer |
 | DEV-06 | SDKs | Tested | Java and TypeScript SDKs generated from the committed contract (`sdk/`); `SdkClientIT` drives the running service through both | Publish to package registries; more languages on demand |
 | DEV-07 | Infrastructure as code provider and templates | Planned | - | - |
 | DEV-08 | Browser IDE, Git integrations, CI/CD service, artifact registry | Planned | - | - |
@@ -183,7 +183,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| BIL-01 | Usage metering | Planned | - | Stage 6 |
+| BIL-01 | Usage metering | Tested | `src/main/java/com/asaa/cloud/metering/` append-only ledger (V6 migration: START at ACTIVE, STOP at DELETED, written in the worker's transaction; unique per resource; UPDATE refused by a trigger); `GET /api/v1/organizations/{id}/usage` (ADMIN+, window clipping, simulated lines never billable); CLI `usage get`; `UsageMeteringIT` (mutation-checked), `MainTest` | Measures resource lifetime only; size dimensions (vCPU-hours, GB-months) need real adapters; no console view; no prices (BIL-03) |
 | BIL-02 | Quotas | Tested | `src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota` | Overrides are set in the database; no operator UI yet |
 | BIL-03 | Billing and subscriptions | Planned | - | Only after usage is measurable |
 
@@ -224,7 +224,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 |---|---|---|---|---|
 | PLT-01 | CI: build, unit and integration tests on every PR and push | Tested | `.github/workflows/ci.yml` | - |
 | PLT-02 | Local lab: app + PostgreSQL + Keycloak in Docker Compose; health, restart, persistence, safe binding | Tested | `scripts/compose-smoke.sh` via `.github/workflows/compose-smoke.yml` | Phone LAN test (manual) |
-| PLT-03 | Database migrations (Flyway) applied and validated | Tested | Every `*IT` applies all migrations (V1..V5) to an empty database; JPA `ddl-auto: validate` | Upgrade-path test with data from an older schema |
+| PLT-03 | Database migrations (Flyway) applied and validated | Tested | Every `*IT` applies all migrations (V1..V6) to an empty database; JPA `ddl-auto: validate` | Upgrade-path test with data from an older schema |
 | PLT-04 | Promotion flow new > dev > main | Implemented | `dev` and `main` exist; promotions via PRs #31/#32 and #34/#36; CI runs on all three branches | Not enforced: branches unprotected, no required checks or owner-authorization gate (issue #26) |
 | PLT-05 | Performance and load testing | Planned | - | - |
 | PLT-06 | Failure and recovery testing | In development | Compose smoke: container restart and data persistence | Fault injection in provisioning |

@@ -16,7 +16,7 @@ A capability is **verified** only when its label is Real or Control-plane and ev
 
 ## Summary
 
-**Verified: 17 of 73 capabilities (23%)**. 0 Real, 21 Control-plane, 2 Simulated, 2 Prototype, 48 Missing.
+**Verified: 18 of 73 capabilities (25%)**. 0 Real, 22 Control-plane, 2 Simulated, 2 Prototype, 47 Missing.
 
 No capability is Real: ASAA Cloud does not yet provision any infrastructure for customers. Everything verified is control-plane foundation (identity, tenancy, policy, audit, provisioning engine, API/CLI/SDK).
 
@@ -33,7 +33,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | Serverless, app hosting and developer tools (APP) | 6 | 0 | 2 | 0 | 0 | 4 | 1 (17%) |
 | AI and GPU (AI) | 4 | 0 | 0 | 0 | 0 | 4 | 0 (0%) |
 | Marketplace and service catalogue (MKT) | 2 | 0 | 1 | 0 | 0 | 1 | 1 (50%) |
-| Metering, billing and cost (BIL) | 3 | 0 | 0 | 0 | 0 | 3 | 0 (0%) |
+| Metering, billing and cost (BIL) | 3 | 0 | 1 | 0 | 0 | 2 | 1 (33%) |
 | Monitoring and operations (OBS) | 7 | 0 | 3 | 0 | 0 | 4 | 2 (29%) |
 | Backup and disaster recovery (BDR) | 3 | 0 | 0 | 0 | 0 | 3 | 0 (0%) |
 | Security services (SEC) | 6 | 0 | 2 | 0 | 0 | 4 | 1 (17%) |
@@ -153,7 +153,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-BIL-01 | Usage metering | Cost and Usage Report | Usage details | Usage reports | Missing | BIL-01 (Planned) | no | - |
+| CLD-BIL-01 | Usage metering ledger and usage report | Cost and Usage Report | Usage details | Usage reports | Control-plane | BIL-01 (Tested) | yes | Resource-seconds per project/type/provider; simulated usage labelled and never billable |
 | CLD-BIL-02 | Pricing, invoices and subscriptions | Billing console | Cost Management + Billing | Billing and payments | Missing | BIL-03 (Planned) | no | Only after usage is measurable |
 | CLD-BIL-03 | Budgets, cost alerts and cost explorer | Budgets, Cost Explorer | Budgets, cost analysis | Budgets, cost analysis | Missing | BIL-03 (Planned) | no | - |
 
