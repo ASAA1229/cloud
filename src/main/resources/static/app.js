@@ -784,13 +784,57 @@ async function createOrganization(event) {
   }
 }
 
-async function initAuth() {
-  try {
-    const response = await fetch("/api/v1/platform/console-config", { headers: { Accept: "application/json" } });
-    auth.config = await response.json();
-  } catch (error) {
-    auth.config = { authEnabled: false };
+function accountNote(text, retry) {
+  const note = document.createElement("span");
+  note.className = "muted";
+  note.textContent = text;
+  const parts = [note];
+  if (retry) parts.push(button("Retry", retry, true));
+  document.getElementById("account").replaceChildren(...parts);
+}
+
+// The hosted API runs on a free instance that sleeps when idle and needs up to about a minute to wake.
+// Until it answers, the proxy returns errors or times out: keep retrying instead of reporting
+// "Sign-in not configured", which is only true when the server itself says authEnabled is false.
+const CONFIG_WAIT_MS = 150000;
+const CONFIG_ATTEMPT_MS = 30000;
+
+async function fetchConsoleConfig() {
+  const deadline = Date.now() + CONFIG_WAIT_MS;
+  let delay = 2000;
+  for (let attempt = 1; ; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CONFIG_ATTEMPT_MS);
+    try {
+      const response = await fetch("/api/v1/platform/console-config",
+        { headers: { Accept: "application/json" }, cache: "no-store", signal: controller.signal });
+      if (response.ok) {
+        const config = await response.json();
+        if (config && typeof config.authEnabled === "boolean") return config;
+      }
+    } catch (error) {
+      // network error, timeout or non-JSON body while the server starts: retry below
+    } finally {
+      clearTimeout(timer);
+    }
+    if (Date.now() + delay > deadline) return null;
+    accountNote(attempt === 1 ? "Starting server…" : "Waking server, please wait…");
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    delay = Math.min(delay * 2, 10000);
   }
+}
+
+async function initAuth() {
+  const config = await fetchConsoleConfig();
+  if (!config) {
+    auth.config = null;
+    accountNote("Server unreachable", () => {
+      accountNote("Checking sign-in…");
+      initAuth();
+    });
+    return;
+  }
+  auth.config = config;
   if (!auth.config.authEnabled) {
     renderAccount(null);
     return;
