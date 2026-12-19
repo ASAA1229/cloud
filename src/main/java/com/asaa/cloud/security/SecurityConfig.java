@@ -3,11 +3,16 @@ package com.asaa.cloud.security;
 import java.net.URI;
 import java.util.List;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationManagerResolver;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -20,15 +25,22 @@ import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.util.StringUtils;
 
+import com.asaa.cloud.iam.ApiKeyAuthenticationManager;
+import com.asaa.cloud.iam.ApiKeySecret;
+
 /**
  * Deny by default. Only the console's static files, the public platform overview, the ecosystem service manifest,
  * the OpenAPI contract and health/info are open;
- * every other request needs a valid bearer token (JWT) from the configured OIDC provider.
+ * every other request needs a valid bearer token: a JWT from the configured OIDC provider, or a service-account
+ * API key (IAM-10).
  * The API is stateless: no sessions, no cookies, so CSRF protection is not applicable.
  * API calls are rate limited per signed-in identity or, for anonymous callers, per address ({@link RateLimiter}).
  */
@@ -39,7 +51,20 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             @Value("${asaa.cloud.oidc.issuer-uri:}") String issuer,
-                                            RateLimiter rateLimiter) throws Exception {
+                                            RateLimiter rateLimiter,
+                                            JwtDecoder jwtDecoder,
+                                            ObjectProvider<ApiKeyAuthenticationManager> apiKeyManager) throws Exception {
+        // Bearer tokens are either OIDC access tokens (JWT) or service-account API keys (IAM-10, prefix asaa_sk_).
+        // The prefix decides which manager checks the token; neither falls back to the other.
+        // Web-layer test slices have no database and so no key manager: keys are then rejected, never accepted.
+        ApiKeyAuthenticationManager available = apiKeyManager.getIfAvailable();
+        AuthenticationManager apiKeys = available != null ? available : authentication -> {
+            throw new InvalidBearerTokenException("API keys are not available");
+        };
+        DefaultBearerTokenResolver bearerTokens = new DefaultBearerTokenResolver();
+        AuthenticationManager jwts = new ProviderManager(new JwtAuthenticationProvider(jwtDecoder));
+        AuthenticationManagerResolver<HttpServletRequest> managers =
+            request -> ApiKeySecret.looksLikeKey(bearerTokens.resolve(request)) ? apiKeys : jwts;
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.js", "/styles.css", "/favicon.ico").permitAll()
@@ -51,7 +76,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/v3/api-docs").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())
-            .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))
+            .oauth2ResourceServer(oauth -> oauth
+                .bearerTokenResolver(bearerTokens)
+                .authenticationManagerResolver(managers))
             .addFilterAfter(new RateLimitFilter(rateLimiter), BearerTokenAuthenticationFilter.class)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .csrf(csrf -> csrf.disable())

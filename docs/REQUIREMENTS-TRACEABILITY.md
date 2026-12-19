@@ -19,18 +19,18 @@ A module's percentage is the average credit of its rows; the overall figure is t
 ## Summary
 
 **Overall: 34%** of 95 requirements (54 planned, 8 in development, 5 implemented, 28 tested).
-**Overall: 35%** of 95 requirements (56 planned, 6 in development, 3 implemented, 30 tested).
+**Overall: 36%** of 95 requirements (55 planned, 6 in development, 3 implemented, 31 tested).
 
 - Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **40%** (61 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **24%** (34 requirements)
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **39%** (61 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **41%** (61 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **26%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
 
 | Module | Requirements | Tested | Progress |
 |---|---|---|---|
-| Identity and access management (IAM) | 11 | 4 | 41% |
+| Identity and access management (IAM) | 11 | 5 | 50% |
 | Customer and organization management (ORG) | 4 | 2 | 50% |
 | Tenant, hierarchy and project management (TEN) | 4 | 2 | 56% |
 | Authorization (RBAC) (RBAC) | 3 | 1 | 33% |
@@ -64,7 +64,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | IAM-07 | Password recovery | Planned | - | Needs an SMTP server (approval: no paid service yet) |
 | IAM-08 | Session and device management | Planned | - | List/revoke sessions via Keycloak admin API |
 | IAM-09 | Secure session handling: tokens only in memory, 5-minute access tokens, refresh, end-session logout | Tested | `ConsoleSignInE2EIT` checks no token in browser storage, reload resume, sign-out | - |
-| IAM-10 | Service accounts / API credentials for CLI, SDK and automation | Planned | - | Needed before CLI/SDK |
+| IAM-10 | Service accounts / API credentials for CLI, SDK and automation | Tested | `src/main/java/com/asaa/cloud/iam/` (org-scoped accounts, role capped at ADMIN, hashed expiring keys, max 2 active, revoke/disable); V5 migration; `ServiceAccountIT`, `ApiKeySecretTest` | Accounts cannot manage IAM, create orgs or decide approvals; no console UI yet |
 | IAM-11 | User invitation | In development | `PUT /api/v1/organizations/{id}/members/{userId}` adds an existing user (`TenancyIsolationIT`) | Invite by email; accept/decline |
 
 ### Customer and organization management (ORG)
@@ -171,7 +171,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | DEV-02 | OpenAPI contract and contract tests | Tested | OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` (drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest` | Request-body validation; SDK generation (DEV-06) |
 | DEV-03 | Web console | In development | Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`) | No automated UI test beyond sign-in; move to React + TypeScript + Vite |
 | DEV-04 | Mobile app (React Native) | Planned | - | Stage 5 |
-| DEV-05 | CLI | Planned | - | Needs IAM-10 |
+| DEV-05 | CLI | Planned | - | Unblocked by IAM-10 (API keys) |
 | DEV-06 | SDKs | Planned | - | Generated from DEV-02 |
 | DEV-07 | Infrastructure as code provider and templates | Planned | - | - |
 | DEV-08 | Browser IDE, Git integrations, CI/CD service, artifact registry | Planned | - | - |
