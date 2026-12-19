@@ -18,11 +18,8 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 34%** of 95 requirements (54 planned, 8 in development, 5 implemented, 28 tested).
 **Overall: 36%** of 95 requirements (55 planned, 6 in development, 3 implemented, 31 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **40%** (61 requirements)
-- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **24%** (34 requirements)
 - Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **41%** (61 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **26%** (34 requirements)
 
@@ -42,7 +39,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Database services (DB) | 3 | 0 | 0% |
 | Application deployment (APP) | 1 | 0 | 0% |
 | AI infrastructure (AI) | 3 | 0 | 0% |
-| Developer platform and clients (DEV) | 8 | 2 | 28% |
+| Developer platform and clients (DEV) | 8 | 3 | 41% |
 | Marketplace (MKT) | 1 | 0 | 0% |
 | Billing, metering and quotas (BIL) | 3 | 1 | 33% |
 | Monitoring, observability and operations (OBS) | 7 | 1 | 21% |
@@ -168,11 +165,11 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
 | DEV-01 | Versioned REST API with one error model (RFC 9457) and request ids | Tested | `TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`, `CloudApplicationIT` | Grows with each service |
-| DEV-02 | OpenAPI contract and contract tests | Tested | OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` (drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest` | Request-body validation; SDK generation (DEV-06) |
+| DEV-02 | OpenAPI contract and contract tests | Tested | OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` (drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest` | Request-body validation |
 | DEV-03 | Web console | In development | Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`) | No automated UI test beyond sign-in; move to React + TypeScript + Vite |
 | DEV-04 | Mobile app (React Native) | Planned | - | Stage 5 |
 | DEV-05 | CLI | Planned | - | Unblocked by IAM-10 (API keys) |
-| DEV-06 | SDKs | Planned | - | Generated from DEV-02 |
+| DEV-06 | SDKs | Tested | Java and TypeScript SDKs generated from the committed contract (`sdk/`); `SdkClientIT` drives the running service through both | Publish to package registries; more languages on demand |
 | DEV-07 | Infrastructure as code provider and templates | Planned | - | - |
 | DEV-08 | Browser IDE, Git integrations, CI/CD service, artifact registry | Planned | - | - |
 

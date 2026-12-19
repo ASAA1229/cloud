@@ -21,8 +21,23 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      # SDKs (DEV-06), generated from the committed contract. The TypeScript SDK is built first because
+      # SdkClientIT drives the running service with it (ASAA_REQUIRE_TS_SDK makes that test fail rather than skip).
+      - name: Build the TypeScript SDK
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress -f sdk/typescript/pom.xml generate-sources
+          npm --prefix sdk/typescript install --no-audit --no-fund
+          npm --prefix sdk/typescript run build
+      - name: Build the Java SDK
+        run: ./mvnw --batch-mode --no-transfer-progress -f sdk/java/pom.xml verify
       # Unit tests, Testcontainers integration tests (*IT; Docker is available on ubuntu-latest), package and SBOM.
       - name: Run tests and package
+        env:
+          ASAA_REQUIRE_TS_SDK: 'true'
         run: ./mvnw --batch-mode --no-transfer-progress verify
       - name: Upload test reports and SBOM
         if: always()

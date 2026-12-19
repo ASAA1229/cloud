@@ -2,7 +2,9 @@ FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /workspace
 COPY pom.xml .
 COPY src ./src
-RUN mvn -B -DskipTests package
+# Tests are neither compiled nor run here (CI runs them); codegen.skip skips generating the test-only SDK,
+# whose inputs (contracts/, sdk/) are not copied into the image build.
+RUN mvn -B -Dmaven.test.skip=true -Dcodegen.skip=true package
 
 FROM eclipse-temurin:24-jre
 WORKDIR /app

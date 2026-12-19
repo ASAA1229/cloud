@@ -688,9 +688,6 @@
   },
   "info" : {
     "description" : "Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies and approvals. Every error is an RFC 9457 problem (application/problem+json). Resources are currently created by a local simulator only: no real infrastructure exists behind this API yet.",
-    "license" : {
-      "name" : "Proprietary"
-    },
     "title" : "ASAA Cloud API",
     "version" : "v1"
   },
@@ -1893,8 +1890,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "additionalProperties" : { },
-                "type" : "object"
+                "$ref" : "#/components/schemas/ProvisioningPolicy"
               }
             }
           },

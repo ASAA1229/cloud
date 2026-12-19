@@ -21,9 +21,13 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class PolicyService {
 
-    /** Strict: a misspelt setting is an error, never silently ignored. */
+    /**
+     * Strict: a misspelt setting is an error, never silently ignored. An explicit null means the same as leaving
+     * the setting out (generated SDK clients send unset fields as null), so {"always": null} is "not always".
+     */
     private static final JsonMapper STRICT = JsonMapper.builder()
-        .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
     private final PolicyRecordRepository records;
     private final ResourceCatalog catalog;

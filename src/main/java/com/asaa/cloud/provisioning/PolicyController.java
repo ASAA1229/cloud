@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.asaa.cloud.identity.CurrentUserService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** Provisioning policy and approval requests of an organization (RES-06). */
@@ -58,6 +60,8 @@ public class PolicyController {
     @Operation(operationId = "putPolicy", summary = "Replace the provisioning policy (ADMIN+); unknown settings are rejected")
     @PutMapping("/policy")
     PolicyService.PolicyView putPolicy(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
+                                       @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
+                                           schema = @Schema(implementation = ProvisioningPolicy.class)))
                                        @RequestBody Map<String, Object> body) {
         return policies.put(currentUser.resolve(jwt), organizationId, body);
     }

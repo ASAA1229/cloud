@@ -126,12 +126,14 @@ ROWS = [
     ("DEV-02", "DEV", "OpenAPI contract and contract tests", "Tested",
      "OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` "
      "(drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest`",
-     "Request-body validation; SDK generation (DEV-06)"),
+     "Request-body validation"),
     ("DEV-03", "DEV", "Web console", "In development",
      "Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`)", "No automated UI test beyond sign-in; move to React + TypeScript + Vite"),
     ("DEV-04", "DEV", "Mobile app (React Native)", "Planned", "-", "Stage 5"),
     ("DEV-05", "DEV", "CLI", "Planned", "-", "Unblocked by IAM-10 (API keys)"),
-    ("DEV-06", "DEV", "SDKs", "Planned", "-", "Generated from DEV-02"),
+    ("DEV-06", "DEV", "SDKs", "Tested",
+     "Java and TypeScript SDKs generated from the committed contract (`sdk/`); `SdkClientIT` drives the running "
+     "service through both", "Publish to package registries; more languages on demand"),
     ("DEV-07", "DEV", "Infrastructure as code provider and templates", "Planned", "-", "-"),
     ("DEV-08", "DEV", "Browser IDE, Git integrations, CI/CD service, artifact registry", "Planned", "-", "-"),
 
