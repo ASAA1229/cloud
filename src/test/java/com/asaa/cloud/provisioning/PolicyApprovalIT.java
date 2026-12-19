@@ -31,10 +31,13 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.asaa.cloud.PostgresSupport;
 import com.jayway.jsonpath.JsonPath;
+import org.springframework.context.annotation.Import;
+import com.asaa.cloud.contract.ContractValidation;
 
 /** Provisioning policies and approval requests against a real PostgreSQL (RES-06). */
 @SpringBootTest(properties = "asaa.cloud.provisioning.operations.poll-interval=PT0.1S")
 @AutoConfigureMockMvc
+@Import(ContractValidation.class)
 class PolicyApprovalIT {
 
     @DynamicPropertySource

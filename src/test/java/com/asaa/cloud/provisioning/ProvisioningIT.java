@@ -39,6 +39,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.asaa.cloud.PostgresSupport;
 import com.jayway.jsonpath.JsonPath;
+import org.springframework.context.annotation.Import;
+import com.asaa.cloud.contract.ContractValidation;
 
 /**
  * Provisioning API against a real PostgreSQL, through the local simulated provider and the background worker.
@@ -49,6 +51,7 @@ import com.jayway.jsonpath.JsonPath;
     "asaa.cloud.quotas.compute.vm.count=3",
     "asaa.cloud.quotas.compute.vcpus=6"})
 @AutoConfigureMockMvc
+@Import(ContractValidation.class)
 class ProvisioningIT {
 
     @DynamicPropertySource

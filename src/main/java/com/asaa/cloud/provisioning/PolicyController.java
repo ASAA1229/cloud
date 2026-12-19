@@ -22,7 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.asaa.cloud.identity.CurrentUserService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /** Provisioning policy and approval requests of an organization (RES-06). */
+@Tag(name = "Policies and approvals")
 @RestController
 @RequestMapping("/api/v1/organizations/{organizationId}")
 @Validated
@@ -44,30 +48,35 @@ public class PolicyController {
     public record RejectRequest(@NotBlank @Size(max = 500) String comment) {
     }
 
+    @Operation(operationId = "getPolicy", summary = "The organization provisioning policy (VIEWER+)")
     @GetMapping("/policy")
     PolicyService.PolicyView policy(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
         return policies.get(currentUser.resolve(jwt), organizationId);
     }
 
     /** ADMIN or higher. Replaces the whole policy; unknown settings are rejected. Send {} to restore the default. */
+    @Operation(operationId = "putPolicy", summary = "Replace the provisioning policy (ADMIN+); unknown settings are rejected")
     @PutMapping("/policy")
     PolicyService.PolicyView putPolicy(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                        @RequestBody Map<String, Object> body) {
         return policies.put(currentUser.resolve(jwt), organizationId, body);
     }
 
+    @Operation(operationId = "listApprovals", summary = "Approval requests, newest first (VIEWER+)")
     @GetMapping("/approvals")
     List<ApprovalService.ApprovalView> approvals(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                                  @RequestParam(required = false) ApprovalState state) {
         return approvals.list(currentUser.resolve(jwt), organizationId, state);
     }
 
+    @Operation(operationId = "getApproval", summary = "One approval request (VIEWER+)")
     @GetMapping("/approvals/{approvalId}")
     ApprovalService.ApprovalView approval(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                           @PathVariable UUID approvalId) {
         return approvals.get(currentUser.resolve(jwt), organizationId, approvalId);
     }
 
+    @Operation(operationId = "approveRequest", summary = "Approve a request (ADMIN+, never your own); queues the CREATE operation")
     @PostMapping("/approvals/{approvalId}/approve")
     ApprovalService.ApprovalView approve(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                          @PathVariable UUID approvalId,
@@ -76,12 +85,14 @@ public class PolicyController {
             request == null ? null : request.comment());
     }
 
+    @Operation(operationId = "rejectRequest", summary = "Reject a request with a reason (ADMIN+)")
     @PostMapping("/approvals/{approvalId}/reject")
     ApprovalService.ApprovalView reject(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                         @PathVariable UUID approvalId, @Valid @RequestBody RejectRequest request) {
         return approvals.reject(currentUser.resolve(jwt), organizationId, approvalId, request.comment().strip());
     }
 
+    @Operation(operationId = "withdrawRequest", summary = "Withdraw a request (the requester or ADMIN+)")
     @PostMapping("/approvals/{approvalId}/withdraw")
     ApprovalService.ApprovalView withdraw(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                           @PathVariable UUID approvalId) {

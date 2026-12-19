@@ -58,6 +58,16 @@ asaa:
     console:
       # Public OIDC client the browser console signs in with (authorization code + PKCE).
       client-id: ${ASAA_CLOUD_CONSOLE_CLIENT_ID:asaa-cloud-console}
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    version: openapi_3_1
+  # Only the versioned API and the ecosystem manifest belong to the contract.
+  paths-to-match: /api/v1/**, /.well-known/**
+  # Error responses are declared once in OpenApiConfig, not inferred from exception handlers.
+  override-with-generic-response: false
+  writer-with-order-by-keys: true
+  default-produces-media-type: application/json
 management:
   endpoints:
     web:
