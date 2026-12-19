@@ -15,7 +15,7 @@
 
 ## Normalized requirement progress
 
-The overall 26.6% is computed from 95 requirement rows: 66 NOT STARTED, 6 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED and 20 VERIFIED COMPLETE. The old traceability figure 24% uses a different legacy credit mapping and remains preserved in that source file.
+The overall 38.1% is computed from 86 requirement rows using the common mapping (Planned=0, In development=0.50, Implemented=0.75, Tested=1.00): 49 NOT STARTED, 7 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED and 27 VERIFIED COMPLETE. The traceability file's legacy credit mapping remains preserved.
 
 
 ## Monitoring addendum — 2026-12-15
@@ -25,3 +25,8 @@ The overall 26.6% is computed from 95 requirement rows: 66 NOT STARTED, 6 PARTIA
 ## Monitoring addendum — 2026-12-16
 
 No 2026-12-15 evidence crossed a cloud-epic acceptance threshold. Overall remains **26.6%** across 95 requirements: 66 NOT STARTED, 6 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED and 20 VERIFIED COMPLETE. PR #30 passed CI 49382121380, CodeQL 49382121298 and Compose smoke 49382121412, but Dependency Review 49382121395 failed HTTP 403. Documentation-head CI 49450225471, CodeQL 49450225525 and Compose smoke 49450225462 passed. Dependency Review access, branch governance, human threat-model review and production operations remain open; no cloud-service epic is upgraded.
+
+
+## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
+
+Normalized progress is now **38.1% across 86 requirement rows** using the common mapping: Planned=0, In development=0.50, Implemented=0.75, Tested=1.00 (49 NOT STARTED, 7 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED, 27 VERIFIED COMPLETE). Epic states remain: CLOUD-EPIC-01 VERIFIED COMPLETE; EPIC-02/03/04/06 PARTIALLY COMPLETE; EPIC-05 NOT STARTED because no actual compute/storage/network/database/AI/marketplace service is released. Main/new CI, CodeQL and Compose smoke passed on current heads, but Dependency Review remains HTTP 403, all standard branches are unprotected, Render API runtime is NOT VERIFIED, and no paid infrastructure is authorized.
