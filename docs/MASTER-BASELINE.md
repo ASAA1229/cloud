@@ -873,6 +873,8 @@ Hyperscalers win on breadth, global footprint and economies of scale. ASAA canno
 
 ### 22.1 Current state of `ASAA1229/cloud` (observed 2026-12-12)
 
+> **Superseded snapshot.** This section records the repository as it was on 2026-12-12 and is kept for history. For the current state see [IMPLEMENTATION-REPORT.md](IMPLEMENTATION-REPORT.md) and [REQUIREMENTS-TRACEABILITY.md](REQUIREMENTS-TRACEABILITY.md). As of 2026-12-19: PR #2 and the Stage 1 work are merged (Spring Boot 4.2, Keycloak, organizations/projects/roles, audit, rate limits); Stage 2 provisioning with a simulated provider, async operations and quotas is on `new`; `dev` and `main` exist; a free-tier hosted preview of `main` runs on Render/Vercel.
+
 On branch `new` (head `0c6fba8`):
 
 | Item | State | Status per §23 |
@@ -936,7 +938,9 @@ Progress percentages count **only documented evidence**, never plans.
 | Operational readiness | Not started | — | 0% |
 | Release readiness | Not started | — | 0% |
 
-**Overall:** R0 / ROADMAP Stage 0 is in progress. A local-only console foundation exists; its build verification is pending PR #2. **No ASAA Cloud service capability (identity, compute, storage, network, billing) is implemented.**
+**Overall (as of 2026-12-12, superseded):** R0 / ROADMAP Stage 0 is in progress. A local-only console foundation exists; its build verification is pending PR #2. **No ASAA Cloud service capability (identity, compute, storage, network, billing) is implemented.**
+
+**Update 2026-12-19:** the table above is the original readiness snapshot. Since then identity, tenancy, audit and a simulated-provider resource control plane have been built and tested; no compute, storage, network or billing service exists. Requirement-level progress (34% overall on 95 rows) is in [REQUIREMENTS-TRACEABILITY.md](REQUIREMENTS-TRACEABILITY.md).
 
 How the percentages are defined: a category reaches 100% only when its phase-gate evidence exists (approved ADR, passing test report, signed quote, drill record, and so on). Draft documents cap a category at 30%.
 
@@ -950,7 +954,7 @@ How the percentages are defined: a category reaches 100% only when its phase-gat
 | ADR-002 | KVM as the only hypervisor | Xen, VMware ESXi | Open, standard, best-supported | None material; VMware has licence cost/lock-in |
 | ADR-003 | **Open (RP-1).** Compute: prototype on KVM/libvirt (TECHNOLOGY-STACK.md); decide before Stage 4 whether a full cloud stack (CloudStack/OpenStack) goes underneath | OpenNebula, Proxmox, KubeVirt-only | Operational load per engineer is the binding constraint | Direct libvirt means rebuilding IaaS features; a full stack means more to operate early |
 | ADR-004 | **Open (RP-2).** Object storage: S3-compatible implementation after licence/maintenance review; Ceph proposed for multi-node block/object/file | MinIO, Garage, SeaweedFS, ZFS | Unified, proven, open licence | Ceph needs ≥ 3 nodes and real expertise; laptop lab may need a lighter option first |
-| ADR-005 | **Open (RP-3).** Identity: Keycloak or Spring Security/OIDC (TECHNOLOGY-STACK.md evaluation) | Zitadel, Authentik | Never build custom identity primitives | Keycloak: another service to run; Spring Security alone: needs an external IdP for MFA/federation |
+| ADR-005 | *(Decided 2026-12-12: Keycloak, RP-3, TECHNOLOGY-STACK.md; the API stays a generic OIDC resource server, and the hosted preview uses an Auth0 development tenant)* Identity: Keycloak or Spring Security/OIDC | Zitadel, Authentik | Never build custom identity primitives | Keycloak: another service to run; Spring Security alone: needs an external IdP for MFA/federation |
 | ADR-006 | OpenBao over Vault; OpenTofu over Terraform | Vault, Terraform | BSL incompatible with a provider business | Smaller vendor support |
 | ADR-007 | Immutable usage events as the billing source of truth | Direct counters in billing system | Auditable, re-ratable, transparent | Storage and processing volume |
 | ADR-008 | Region/zone in data model from day one | Add later | Retrofit is very costly | Slight early complexity |
@@ -983,7 +987,7 @@ These are places where this baseline suggests something the repository's other d
 |---|---|---|---|---|
 | RP-1 | Compute engine | KVM/libvirt on Linux hosts (TECHNOLOGY-STACK.md) | Keep the adapter neutral; trial Apache CloudStack underneath before Stage 4, to avoid rebuilding networking, volumes and usage records | Before ROADMAP Stage 4 |
 | RP-2 | Object storage | MinIO or another S3-compatible implementation, after licence/maintenance review (TECHNOLOGY-STACK.md) | Include Ceph RGW and Garage/SeaweedFS in that review. MinIO's 2025 community-edition changes and AGPL obligations are a risk for a provider business | Before ROADMAP Stage 3 storage work |
-| RP-3 | Identity | Keycloak or Spring Security/OIDC (TECHNOLOGY-STACK.md) | Prefer Keycloak if MFA, federation and an admin UI are needed in Stage 1 without building them | Start of ROADMAP Stage 1 |
+| RP-3 | Identity | **Decided 2026-12-12: Keycloak** (TECHNOLOGY-STACK.md) | Prefer Keycloak if MFA, federation and an admin UI are needed in Stage 1 without building them | Closed |
 | RP-4 | Secrets | Dedicated secrets manager to be evaluated (TECHNOLOGY-STACK.md) | OpenBao (MPL-2.0); avoid HashiCorp Vault (BSL) for a provider business | Before shared environments |
 | RP-5 | Licence policy | Not yet stated in TECHNOLOGY-STACK.md | Adopt §8.12: reject BSL/SSPL/source-available licences for core components; review AGPL case by case | Before the next dependency is added |
 

@@ -63,7 +63,9 @@ All of it runs in Docker Compose on one developer machine. Ports are published o
 
 ## 5. Not yet in scope
 
-These have no attack surface yet, because the features do not exist: provider adapters and hypervisor access, customer workloads, object storage, tenant networks, billing data, mobile devices, and multi-instance deployment. Each will add boundaries and must extend this document before it ships.
+These have no attack surface yet, because the features do not exist: real provider adapters and hypervisor access, customer workloads, object storage, tenant networks, billing data, mobile devices, and multi-instance deployment. Each will add boundaries and must extend this document before it ships.
+
+Added since this draft and **not yet modelled here** (2026-12-19): the provisioning API with its background operation worker and the simulated local provider (PRs #35, #37), and the free-tier hosted preview of `main` (Render API with Neon PostgreSQL, Vercel console proxying `/api`, Auth0 development tenant). They need their own rows before a real provider adapter ships.
 
 ## 6. Review
 

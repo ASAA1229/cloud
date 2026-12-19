@@ -30,3 +30,8 @@ No 2026-12-15 evidence crossed a cloud-epic acceptance threshold. Overall remain
 ## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
 
 Normalized progress is now **38.1% across 86 requirement rows** using the common mapping: Planned=0, In development=0.50, Implemented=0.75, Tested=1.00 (49 NOT STARTED, 7 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED, 27 VERIFIED COMPLETE). Epic states remain: CLOUD-EPIC-01 VERIFIED COMPLETE; EPIC-02/03/04/06 PARTIALLY COMPLETE; EPIC-05 NOT STARTED because no actual compute/storage/network/database/AI/marketplace service is released. Main/new CI, CodeQL and Compose smoke passed on current heads, but Dependency Review remains HTTP 403, all standard branches are unprotected, Render API runtime is NOT VERIFIED, and no paid infrastructure is authorized.
+
+
+## Documentation sync — 2026-12-19
+
+The generated matrix (`scripts/traceability.py`) has **95** rows, not 86. After this sync it records 54 planned, 8 in development, 5 implemented and 28 tested. With the common mapping (Planned=0, In development=0.50, Implemented=0.75, Tested=1.00): (54 × 0 + 8 × 0.50 + 5 × 0.75 + 28 × 1.00) / 95 = **37.6%**. Before this sync the matrix gave 57/7/3/28, which is 35.5% normalized, so the 38.1%/86-row figure in the 2026-12-19 monitoring addenda came from a miscount. The matrix's own credit mapping gives 34% overall. The epic states do not change. CLOUD-EPIC-05 stays NOT STARTED, because the only provider is simulated and no compute, storage, network, database or AI service exists.
