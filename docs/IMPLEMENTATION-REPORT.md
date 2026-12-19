@@ -99,6 +99,7 @@ Branches `new`, `dev` and `main` are all unprotected; no check is required befor
 3. Promote the Stage 2 work from `new` to `dev` and `main` through the normal gates.
 4. Container image scanning in CI.
 5. Pin third-party GitHub Actions to commit SHAs.
+6. Oracle Cloud edge for JARVIS and Configuration: the kit is in `ops/oracle/` (Caddy with Let's Encrypt on sslip.io host names, bootstrap, deploy scripts; CI job `edge-smoke`). Waiting for the owner to create the Always Free VM (`ops/oracle/README.md`); it has not run on Oracle yet.
 
 ## 7. Security gaps
 
