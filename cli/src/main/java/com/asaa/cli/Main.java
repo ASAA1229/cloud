@@ -48,6 +48,8 @@ public final class Main {
           operations get   --org ORG ID [--wait]
           approvals list   --org ORG
           audit list       --org ORG [--limit N]
+          usage get        --org ORG [--from INSTANT] [--to INSTANT]
+                                                         Resource usage (simulated usage is never billable)
           version | help
 
         ORG and PRJ are a slug or an id; ASAA_ORG and ASAA_PROJECT set defaults.
@@ -107,7 +109,7 @@ public final class Main {
 
         private static final List<String> FLAGS = List.of("--wait", "--all", "--help", "-h");
         private static final List<String> VALUED = List.of("--api-url", "--api-key-file", "-o", "--output", "--timeout",
-            "--org", "--project", "--slug", "--name", "--type", "--set", "--idempotency-key", "--limit");
+            "--org", "--project", "--slug", "--name", "--type", "--set", "--idempotency-key", "--limit", "--from", "--to");
 
         static Args parse(String[] argv) {
             Args a = new Args();
@@ -310,9 +312,34 @@ public final class Main {
                     table(api.get(org() + "/audit-events?limit=" + limit).body(),
                         "occurredAt", "action", "outcome", "actorUserId", "targetType", "targetId");
                 }
+                case "usage get" -> usage();
                 default -> throw new UsageException("Unknown command: " + String.join(" ", args.words));
             }
             return OK;
+        }
+
+        private void usage() {
+            StringBuilder query = new StringBuilder();
+            for (String name : List.of("from", "to")) {
+                String value = args.options.get("--" + name);
+                if (value != null) {
+                    try {
+                        java.time.Instant.parse(value);
+                    } catch (java.time.format.DateTimeParseException e) {
+                        throw new UsageException("--" + name + " must be an ISO-8601 instant such as 2026-12-01T00:00:00Z");
+                    }
+                    query.append(query.isEmpty() ? '?' : '&').append(name).append('=').append(value);
+                }
+            }
+            Object report = api.get(org() + "/usage" + query).body();
+            if (json) {
+                out.println(Json.write(report, 2));
+                return;
+            }
+            record(report, "from", "to", "unit", "billableResourceSeconds", "simulatedResourceSeconds");
+            out.println();
+            table(report instanceof Map<?, ?> m ? m.get("lines") : null,
+                "projectId", "resourceType", "providerId", "simulated", "billable", "resources", "resourceHours");
         }
 
         private void whoami() {

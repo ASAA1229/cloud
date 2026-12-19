@@ -114,7 +114,9 @@ public final class ApiContract {
                 + " (documented: " + content.propertyNames() + ")");
         }
         JsonNode schemaNode = content.get(media).get("schema");
-        if (schemaNode == null) {
+        // Only JSON bodies are schema-checked; text exports (CSV, NDJSON) are checked by their own tests.
+        boolean jsonBody = media.equals("application/json") || media.endsWith("+json") || media.equals("*/*");
+        if (schemaNode == null || !jsonBody) {
             return;
         }
         Schema schema = compiled.computeIfAbsent(operationId + " " + status + " " + media, k -> compile(schemaNode));

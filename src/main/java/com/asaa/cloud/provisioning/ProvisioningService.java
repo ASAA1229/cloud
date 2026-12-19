@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.asaa.cloud.audit.AuditService;
+import com.asaa.cloud.metering.UsageLedger;
 import com.asaa.cloud.observability.PlatformMetrics;
 import com.asaa.cloud.identity.AppUser;
 import com.asaa.cloud.tenancy.Project;
@@ -51,11 +52,13 @@ public class ProvisioningService {
     private final TenancyService tenancy;
     private final AuditService audit;
     private final PlatformMetrics metrics;
+    private final UsageLedger usage;
 
     ProvisioningService(ResourceCatalog catalog, CloudResourceRepository resources, IdempotencyRecordRepository idempotency,
                         ResourceOperationRepository operations, QuotaService quotas, PolicyService policies,
                         ApprovalService approvals, OperationSettings settings,
-                        TenantAccess access, TenancyService tenancy, AuditService audit, PlatformMetrics metrics) {
+                        TenantAccess access, TenancyService tenancy, AuditService audit, PlatformMetrics metrics,
+                        UsageLedger usage) {
         this.catalog = catalog;
         this.resources = resources;
         this.idempotency = idempotency;
@@ -68,6 +71,7 @@ public class ProvisioningService {
         this.tenancy = tenancy;
         this.audit = audit;
         this.metrics = metrics;
+        this.usage = usage;
     }
 
     /** A resource with its active operation and pending approval request, if any. */
@@ -217,6 +221,7 @@ public class ProvisioningService {
         ResourceOperation operation = null;
         if (resource.getProviderResourceId() == null) {
             resource.moveTo(ResourceState.DELETED);
+            usage.stop(resource.getId(), resource.getUpdatedAt());
         } else {
             if (catalog.provider(resource.getProviderId()).isEmpty()) {
                 throw new ApiExceptions.Conflict("Provider '" + resource.getProviderId() + "' is not enabled, so this resource cannot be removed now");
