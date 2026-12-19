@@ -43,6 +43,14 @@ class CloudApplicationIT {
     }
 
     @Test
+    void metricsAreClosedWithoutAScrapeToken() throws Exception {
+        assertThat(get("/actuator/prometheus").statusCode()).isEqualTo(401);
+        HttpRequest withAnyBearer = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/prometheus"))
+            .header("Authorization", "Bearer ").GET().build();
+        assertThat(http.send(withAnyBearer, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+    }
+
+    @Test
     void overviewApiIsPublic() throws Exception {
         HttpResponse<String> response = get("/api/v1/platform/overview");
         assertThat(response.statusCode()).isEqualTo(200);
