@@ -60,8 +60,8 @@ ROWS = [
     ("IAM-09", "IAM", "Secure session handling: tokens only in memory, 5-minute access tokens, refresh, end-session logout", "Tested",
      "`ConsoleSignInE2EIT` checks no token in browser storage, reload resume, sign-out", "-"),
     ("IAM-10", "IAM", "Service accounts / API credentials for CLI, SDK and automation", "Tested",
-     "`src/main/java/com/asaa/cloud/iam/` (org-scoped accounts, role capped at ADMIN, hashed expiring keys, max 2 active, revoke/disable); V5 migration; `ServiceAccountIT`, `ApiKeySecretTest`",
-     "Accounts cannot manage IAM, create orgs or decide approvals; no console UI yet"),
+     "`src/main/java/com/asaa/cloud/iam/` (org-scoped accounts, role capped at ADMIN, hashed expiring keys, max 2 active, revoke/disable); V5 migration; `ServiceAccountIT`, `ApiKeySecretTest`; console UI (admins create/disable accounts, create/revoke keys, secret shown once and never stored) tested in a real browser by `ServiceAccountConsoleE2EIT`",
+     "Accounts cannot manage IAM, create orgs or decide approvals; no key rotation helper or usage history beyond last-used time"),
     ("IAM-11", "IAM", "User invitation", "In development",
      "`PUT /api/v1/organizations/{id}/members/{userId}` adds an existing user (`TenancyIsolationIT`)", "Invite by email; accept/decline"),
 
