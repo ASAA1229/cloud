@@ -8,7 +8,7 @@ This roadmap describes the intended destination and the sequence for building it
 - [x] PostgreSQL Compose service definition
 - [x] Initial API test and GitHub Actions workflow definition
 - [x] Initial architecture and local lab documentation
-- [ ] Run Maven verification and resolve any failures
+- [x] Run Maven verification and resolve any failures (`./mvnw verify` in `ci.yml` on every PR and push)
 - [x] Validate Compose startup, health, restart and persistence (`scripts/compose-smoke.sh`, run by the Compose smoke workflow on every PR and push)
 - [ ] Verify laptop LAN access safely
   - [x] Automated: localhost-only by default, not reachable on the host's network address; reachable only with `ASAA_CLOUD_BIND_ADDRESS=0.0.0.0`; returns to localhost afterwards (Compose smoke workflow)
@@ -43,6 +43,13 @@ Progress (increment 1: tenancy foundation; tests listed are in `src/test`):
 - Quotas, policy checks, approvals and activity history
 - Provider/driver interfaces and capability discovery
 - Operator dashboard for job and resource status
+
+Progress (on `new`; tests listed are in `src/test`):
+- Done (PR #35): resource catalogue with typed settings, provider adapter interface with capability discovery (`GET /api/v1/providers`, `GET /api/v1/resource-types`), a local provider that is **simulated** (creates no infrastructure; resources show `simulated: true`), lifecycle state machine, `Idempotency-Key` on create, role checks, tenant isolation and audit (`ProvisioningIT`, `ResourceStateTest`, `ResourceCatalogTest`); console projects and resources workspace
+- Done (PR #37): asynchronous operations run by a background worker with retries and backoff, per-call timeout, overall deadline, cancellation and reclaim of operations whose worker died (`OperationWorkerIT`, `RetryPolicyTest`); per-organization quotas, safe under concurrent creates (`ProvisioningIT`)
+- In review (PR #38, not merged): policy checks and approvals
+- Open: operator dashboard, operator UI for quota overrides, activity history beyond per-resource operations, a real provider adapter (Stage 3)
+- Not yet promoted: Stage 2 work is on `new` only; `dev` and `main` do not have it
 
 ## Stage 3 — First usable cloud services
 - Compute prototype using a local Linux/KVM-capable host or an approved adapter
@@ -82,4 +89,4 @@ Compute, object/block/file storage, networking, DNS, identity, container/applica
 
 ## Promotion and release discipline
 
-Cloud changes follow the repository's staged branch flow: `new` → `dev` → `main`. Do not skip promotion stages. Run required CI and review the changes at each stage. No release is production-ready without passing security, functional, reliability, backup/restore, and operational checks.
+Cloud changes follow the repository's staged branch flow: `new` → `dev` → `main` (all three branches exist; promotions so far: PRs #31/#32 and #34/#36). Do not skip promotion stages. Branch protection and required checks are not enforced yet (issue #26). Run required CI and review the changes at each stage. No release is production-ready without passing security, functional, reliability, backup/restore, and operational checks.

@@ -35,3 +35,8 @@ Do not release or provision production infrastructure. Resolve owner-level branc
 ## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
 
 **Decision remains NO-GO for cloud platform release or infrastructure provisioning.** Vercel cloud-dashboard static production deployment `dpl_HRzD61ox3mUiL3Ha25G1iw1ue9FD` is READY, but its `/api` rewrite targets `asaa-cloud.onrender.com` and the Render blueprint says no service is created until the owner connects it; backend health/OIDC is NOT VERIFIED. Current main/new CI, CodeQL and Compose smoke pass, but Dependency Review returns HTTP 403, all five branches are unprotected, and promotions #31/#32/#34/#36 merged without owner labels. Threat-model review, production TLS/secrets/encryption, observability, backup/DR, tenant isolation, exact-candidate approval and rollback remain open. No paid infrastructure or external service was activated.
+
+
+## Documentation sync — 2026-12-19
+
+The decision stays **NO-GO**. Correction to the 2026-12-19 addendum: the Render backend was created. The hosted API at `asaa-cloud.onrender.com` exists: `/actuator/health` returned `UP` and `/api/v1/platform/overview` returned 200 at 2026-12-18 22:30 UTC, and `/api/v1/platform/console-config` names an Auth0 development tenant as issuer. It runs `main`, which does not contain the provisioning work. Later checks at 2026-12-19 07:45-07:50 UTC got 502 and then timed out, so it is not reliably available (free-tier instances sleep, and nothing has been diagnosed). No automated check watches it. This is a free-tier preview, with no backups, monitoring or owned TLS. Progress is 37.6% normalized across 95 requirement rows (not 38.1% across 86); see PROJECT_STATUS.md.

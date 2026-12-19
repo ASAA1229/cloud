@@ -11,16 +11,16 @@ Every requirement from the master requirements directive, traced to code and tes
 | Implemented | Code exists, but no automated test proves it | 0.5 |
 | Tested | An automated test in CI proves the stated scope | 1 |
 | Security validated | Tested, plus an independent security review | not reached by any row |
-| Release ready | Validated on `dev` as part of a release candidate | not reached (`dev` does not exist) |
+| Release ready | Validated on `dev` as part of a release candidate | not reached (no release candidate yet) |
 | Production ready | Running in production with operations in place | not reached |
 
 A module's percentage is the average credit of its rows; the overall figure is the average over all rows. Each row counts equally, so a large service (for example virtual machines) weighs the same as a small one: the overall figure is a coverage indicator, not an effort estimate.
 
 ## Summary
 
-**Overall: 33%** of 95 requirements (57 planned, 7 in development, 3 implemented, 28 tested).
+**Overall: 34%** of 95 requirements (54 planned, 8 in development, 5 implemented, 28 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **38%** (61 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **40%** (61 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **24%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
@@ -43,8 +43,8 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Marketplace (MKT) | 1 | 0 | 0% |
 | Billing, metering and quotas (BIL) | 3 | 1 | 33% |
 | Monitoring, observability and operations (OBS) | 7 | 1 | 21% |
-| Security and audit (SEC) | 14 | 6 | 52% |
-| Platform engineering, delivery and resilience (PLT) | 10 | 3 | 32% |
+| Security and audit (SEC) | 14 | 6 | 54% |
+| Platform engineering, delivery and resilience (PLT) | 10 | 3 | 42% |
 
 ## Matrix
 
@@ -77,7 +77,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| TEN-01 | Hierarchy Organization > Department > Team > Project > Resource | In development | Organization > Project exists (`V1__identity_tenancy_audit.sql`) | Departments, teams, resources: next increment |
+| TEN-01 | Hierarchy Organization > Department > Team > Project > Resource | In development | Organization > Project (`V1__identity_tenancy_audit.sql`) > Resource (`V2__provisioning.sql`) | Departments and teams |
 | TEN-02 | Projects: create, list, view within an organization | Tested | `TenancyIsolationIT` | Update, delete |
 | TEN-03 | Tenant isolation at the API and database-query layer | Tested | `TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenant...`, `projectIdFromAnotherOrganizationNeverResolves` (mutation-checked) | PostgreSQL row-level security as a second barrier |
 | TEN-04 | Tenant isolation at the resource and infrastructure layer | Planned | - | Comes with the provider adapters |
@@ -99,7 +99,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | RES-03 | Asynchronous operations with retries, timeouts and cancellation | Tested | `src/main/java/com/asaa/cloud/provisioning/OperationWorker.java` (SKIP LOCKED claims, leases, call timeout, deadline, backoff); `OperationWorkerIT`; `RetryPolicyTest` | Operations run one at a time per instance |
 | RES-04 | Idempotency keys on every mutating provisioning call | Tested | `Idempotency-Key` required on create; `ProvisioningIT` `idempotencyKeyReplaysAndRefusesADifferentRequest`; delete is idempotent | - |
 | RES-05 | Validation, authorization and audit on every provisioning operation | Tested | `ProvisioningIT` `rolesAndTenantIsolationApplyToResources`, `invalidTypesAndSettingsGetProblemResponses` | - |
-| RES-06 | Quotas, policy checks and approvals | In development | Quotas done (see BIL-02) | Policy checks and approvals not started |
+| RES-06 | Quotas, policy checks and approvals | In development | Quotas done (see BIL-02) | Policy checks and approvals: PR #38, open, not merged into `new` |
 
 ### Infrastructure provider adapters (PRV)
 
@@ -166,7 +166,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 |---|---|---|---|---|
 | DEV-01 | Versioned REST API with one error model (RFC 9457) and request ids | Tested | `TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`, `CloudApplicationIT` | Grows with each service |
 | DEV-02 | OpenAPI contract and contract tests | Planned | - | Next increment candidate |
-| DEV-03 | Web console | In development | Vanilla-JS console: sign-in, organizations (`src/main/resources/static`) | Move to React + TypeScript + Vite |
+| DEV-03 | Web console | In development | Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`) | No automated UI test beyond sign-in; move to React + TypeScript + Vite |
 | DEV-04 | Mobile app (React Native) | Planned | - | Stage 5 |
 | DEV-05 | CLI | Planned | - | Needs IAM-10 |
 | DEV-06 | SDKs | Planned | - | Generated from DEV-02 |
@@ -192,7 +192,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
 | OBS-01 | Health and readiness probes | Tested | `CloudApplicationIT` `healthIsUp`; Compose smoke workflow | - |
-| OBS-02 | Request correlation ids in responses and logs | Implemented | `src/main/java/com/asaa/cloud/web/RequestIdFilter.java` | Add a test; propagate to traces |
+| OBS-02 | Request correlation ids in responses and logs | Implemented | `src/main/java/com/asaa/cloud/web/RequestIdFilter.java`; `X-Request-Id` response header asserted in `CloudApplicationIT`; log pattern in `application.yml` | Test that the id reaches the logs; propagate to traces |
 | OBS-03 | Metrics (Prometheus) and dashboards (Grafana) | Planned | - | - |
 | OBS-04 | Distributed tracing (OpenTelemetry) | Planned | - | - |
 | OBS-05 | Centralized logging and alerting | Planned | - | - |
@@ -208,10 +208,10 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | SEC-03 | Input validation | Tested | `TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses` | Per new endpoint |
 | SEC-04 | Security headers (CSP, Referrer-Policy, frame denial, nosniff) | Tested | `CloudApplicationIT` `consoleIsPublicAndServedWithSecurityHeaders`, `ContentSecurityPolicyTest` | HSTS once TLS exists |
 | SEC-05 | Token validation: signature, issuer, audience, expiry; closed when unconfigured | Tested | `KeycloakIntegrationIT` (wrong audience, tampered token), `CloudApplicationIT` `anyTokenIsRejected...` | - |
-| SEC-06 | Static analysis (CodeQL) and dependency review in CI | Implemented | `.github/workflows/codeql.yml`, `.github/workflows/dependency-review.yml`, `.github/dependabot.yml` | Becomes Tested once the first runs are green; then make them required checks |
+| SEC-06 | Static analysis (CodeQL) and dependency review in CI | Implemented | `.github/workflows/codeql.yml`, `.github/workflows/dependency-review.yml`, `.github/dependabot.yml` | CodeQL passes on every run; dependency review fails with HTTP 403 (Dependency Graph not enabled, issue #26); neither is a required check |
 | SEC-07 | Software bill of materials | Tested | CycloneDX SBOM built and uploaded by `ci.yml` | - |
 | SEC-08 | Container image vulnerability scanning | Planned | - | Scan the built image in CI |
-| SEC-09 | Encryption in transit (TLS) | Planned | Local lab is HTTP on localhost only | TLS for any non-local exposure |
+| SEC-09 | Encryption in transit (TLS) | In development | Hosted instance is served over HTTPS terminated by Render and Vercel; local lab is HTTP on localhost only | TLS owned by ASAA (no platform-terminated TLS) and database TLS checks; no test |
 | SEC-10 | Encryption at rest | Planned | - | Disk/volume encryption, backup encryption |
 | SEC-11 | Secrets management | In development | No secrets in code; local-only defaults via environment | Secrets store (OpenBao, RP-4) |
 | SEC-12 | Threat model | Implemented | `docs/THREAT-MODEL.md` (draft) | Needs a human review to count as validated |
@@ -224,11 +224,11 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 |---|---|---|---|---|
 | PLT-01 | CI: build, unit and integration tests on every PR and push | Tested | `.github/workflows/ci.yml` | - |
 | PLT-02 | Local lab: app + PostgreSQL + Keycloak in Docker Compose; health, restart, persistence, safe binding | Tested | `scripts/compose-smoke.sh` via `.github/workflows/compose-smoke.yml` | Phone LAN test (manual) |
-| PLT-03 | Database migrations (Flyway) applied and validated | Tested | Every `*IT` applies migrations to an empty database; JPA `ddl-auto: validate` | Upgrade-path test once V2 exists |
-| PLT-04 | Promotion flow new > dev > main | Planned | `dev` branch does not exist yet | Create `dev` from `main` |
+| PLT-03 | Database migrations (Flyway) applied and validated | Tested | Every `*IT` applies V1..V3 to an empty database; JPA `ddl-auto: validate` | Upgrade-path test with data from an older schema |
+| PLT-04 | Promotion flow new > dev > main | Implemented | `dev` and `main` exist; promotions via PRs #31/#32 and #34/#36; CI runs on all three branches | Not enforced: branches unprotected, no required checks or owner-authorization gate (issue #26) |
 | PLT-05 | Performance and load testing | Planned | - | - |
 | PLT-06 | Failure and recovery testing | In development | Compose smoke: container restart and data persistence | Fault injection in provisioning |
-| PLT-07 | Deployment to a non-local environment | Planned | - | Needs an approved host |
+| PLT-07 | Deployment to a non-local environment | Implemented | `render.yaml` (Render free tier, Neon free PostgreSQL, deploys `main`) and Vercel console (`src/main/resources/static/vercel.json`, `/api` proxied to Render); health and overview answered 200 when checked by hand at 2026-12-18 22:30 UTC | No automated deployment check; later manual checks got 502 and timeouts (free tier sleeps; not diagnosed); provisioning (`new` only) not yet promoted to `main` |
 | PLT-08 | Regions, availability zones, disaster recovery | Planned | - | - |
 | PLT-09 | Backups with tested restore | Planned | - | - |
 | PLT-10 | Read-only integration with other ASAA projects | Planned | - | Stage 5; no source copying |
