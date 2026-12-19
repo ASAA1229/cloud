@@ -1,0 +1,48 @@
+# Shared edge proxy for the ASAA Oracle Cloud Always Free VM: Caddy terminates TLS (Let's Encrypt) on 80/443 and
+# forwards to the apps on the external Docker network `asaa-edge` (created by bootstrap.sh).
+# Apps (JARVIS, Configuration, ...) ship their own compose file that joins `asaa-edge` with a fixed service name;
+# see README.md for the contract. Caddyfile: rendered into ./caddy/ by render-caddyfile.sh (deploy.ps1 does it).
+name: asaa-edge
+
+services:
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    ports:
+      - "${EDGE_HTTP_PORT:-80}:80"
+      - "${EDGE_HTTPS_PORT:-443}:443"
+      - "${EDGE_HTTPS_PORT:-443}:443/udp"
+    volumes:
+      # Directory mount, so a re-rendered Caddyfile is visible to `caddy reload` without recreating the container.
+      - ${EDGE_CADDY_DIR:-./caddy}:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - asaa-edge
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  asaa-edge:
+    external: true
+
+volumes:
+  # Certificates and ACME account keys; keep them, or Let's Encrypt rate limits bite on re-issue.
+  caddy_data:
+  caddy_config:
