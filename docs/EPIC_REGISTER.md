@@ -36,7 +36,7 @@
 
 - **Objective:** Future compute, storage, networking, platform and managed-service capabilities.
 - **State:** NOT STARTED
-- **Evidence:** Requirements matrix records all resource provisioning, compute, storage, networking, database, app, AI, marketplace and billing modules at 0%.
+- **Evidence:** Resource catalogue/provisioning requirements are 91.7% (5 tested, 1 in development); provider adapters are 50.0%; billing/metering/quotas are 33.3% at requirement level, but no metered service is released. Compute, storage, networking, database services, application deployment, AI infrastructure and marketplace remain 0%, so cloud service expansion remains NOT STARTED.
 - **Remaining:** Keep future services behind accepted foundation and owner-approved cost/security gates.
 
 ## CLOUD-EPIC-06 — Delivery, supply chain and release
@@ -48,4 +48,15 @@
 
 ## Completion rule
 
-The normalized overall score uses the 95-row requirements matrix, not the six-epic average. Preserve the legacy 24% calculation in the traceability file; the normalized score uses the common five-state mapping described in PROJECT_STATUS.md.
+The normalized overall score uses the 86-row requirements matrix, not the six-epic average. Preserve the legacy credit mapping in the traceability file; the normalized score uses the common five-state mapping described in PROJECT_STATUS.md.
+
+
+## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
+
+- Requirement matrix rollup is 86 rows / **38.1%** normalized progress (49 planned, 7 in development, 3 implemented, 27 tested). Resource catalogue/provisioning is 91.7% (5 tested, 1 in development); provider adapters are 50.0%; billing/metering/quotas are 33.3% at requirement level, but no metered cloud service is released. Compute, storage, networking, database services, application deployment, AI infrastructure and marketplace remain 0%; CLOUD-EPIC-05 stays NOT STARTED at service-release scope.
+- Current main/new CI, CodeQL and Compose evidence passes; Dependency Review HTTP 403, branch governance and Render API runtime remain open.
+
+
+## Documentation sync — 2026-12-19
+
+The matrix has 95 rows; normalized progress is 37.6% (see EPIC_STATUS.md). The Render backend of the hosted preview exists and runs `main`; see PROJECT_STATUS.md.

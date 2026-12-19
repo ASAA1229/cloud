@@ -8,6 +8,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * all test classes in the JVM. If ASAA_TEST_DATABASE_URL is set, that database is used instead (with
  * ASAA_TEST_DATABASE_USER / ASAA_TEST_DATABASE_PASSWORD), for machines without a working Docker engine.
  * Tests create uniquely named data, so a reused external database is fine.
+ *
+ * Spring keeps every distinct test context, and its connection pool of 10, alive for the whole run; eleven contexts
+ * exhausted PostgreSQL's default of 100 connections ("sorry, too many clients already"), so the container allows 300.
+ * The pools are not made smaller: one request can need two connections at once (audit writes use REQUIRES_NEW), so
+ * ProvisioningIT's concurrent creates deadlock on a pool smaller than their concurrency.
  */
 public final class PostgresSupport {
 
@@ -25,7 +30,8 @@ public final class PostgresSupport {
             return;
         }
         if (container == null) {
-            container = new PostgreSQLContainer("postgres:16-alpine");
+            container = new PostgreSQLContainer("postgres:16-alpine")
+                .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300");
             container.start();
         }
         registry.add("spring.datasource.url", container::getJdbcUrl);

@@ -59,7 +59,9 @@ ROWS = [
     ("IAM-08", "IAM", "Session and device management", "Planned", "-", "List/revoke sessions via Keycloak admin API"),
     ("IAM-09", "IAM", "Secure session handling: tokens only in memory, 5-minute access tokens, refresh, end-session logout", "Tested",
      "`ConsoleSignInE2EIT` checks no token in browser storage, reload resume, sign-out", "-"),
-    ("IAM-10", "IAM", "Service accounts / API credentials for CLI, SDK and automation", "Planned", "-", "Needed before CLI/SDK"),
+    ("IAM-10", "IAM", "Service accounts / API credentials for CLI, SDK and automation", "Tested",
+     "`src/main/java/com/asaa/cloud/iam/` (org-scoped accounts, role capped at ADMIN, hashed expiring keys, max 2 active, revoke/disable); V5 migration; `ServiceAccountIT`, `ApiKeySecretTest`",
+     "Accounts cannot manage IAM, create orgs or decide approvals; no console UI yet"),
     ("IAM-11", "IAM", "User invitation", "In development",
      "`PUT /api/v1/organizations/{id}/members/{userId}` adds an existing user (`TenancyIsolationIT`)", "Invite by email; accept/decline"),
 
@@ -70,7 +72,7 @@ ROWS = [
     ("ORG-04", "ORG", "Customer profile, contacts, verification", "Planned", "-", "-"),
 
     ("TEN-01", "TEN", "Hierarchy Organization > Department > Team > Project > Resource", "In development",
-     "Organization > Project exists (`V1__identity_tenancy_audit.sql`)", "Departments, teams, resources: next increment"),
+     "Organization > Project (`V1__identity_tenancy_audit.sql`) > Resource (`V2__provisioning.sql`)", "Departments and teams"),
     ("TEN-02", "TEN", "Projects: create, list, view within an organization", "Tested", "`TenancyIsolationIT`", "Update, delete"),
     ("TEN-03", "TEN", "Tenant isolation at the API and database-query layer", "Tested",
      "`TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenant...`, `projectIdFromAnotherOrganizationNeverResolves` (mutation-checked)",
@@ -82,15 +84,15 @@ ROWS = [
     ("RBAC-02", "RBAC", "Custom roles with fine-grained permissions", "Planned", "-", "Permission catalogue; roles become permission sets"),
     ("RBAC-03", "RBAC", "Role scope per department/team/project; conditional policies", "Planned", "-", "Depends on TEN-01"),
 
-    ("RES-01", "RES", "Resource catalogue with typed metadata", "Planned", "Static service list in `/api/v1/platform/overview` (labels only)", "Stage 2"),
-    ("RES-02", "RES", "Uniform resource lifecycle state machine", "Planned", "-", "Stage 2"),
-    ("RES-03", "RES", "Asynchronous operations with retries, timeouts and cancellation", "Planned", "-", "Stage 2"),
-    ("RES-04", "RES", "Idempotency keys on every mutating provisioning call", "Planned", "-", "Stage 2"),
-    ("RES-05", "RES", "Validation, authorization and audit on every provisioning operation", "Planned", "-", "Stage 2"),
-    ("RES-06", "RES", "Quotas, policy checks and approvals", "Planned", "-", "Stage 2"),
+    ("RES-01", "RES", "Resource catalogue with typed metadata", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ResourceCatalog.java`; `ResourceCatalogTest`; `ProvisioningIT` `discoveryListsTheSimulatedProviderAndItsTypes`", "More types arrive with real adapters"),
+    ("RES-02", "RES", "Uniform resource lifecycle state machine", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ResourceState.java`; `ResourceStateTest`; `ProvisioningIT` `lifecycleCreateReadListDeleteIsAudited`", "-"),
+    ("RES-03", "RES", "Asynchronous operations with retries, timeouts and cancellation", "Tested", "`src/main/java/com/asaa/cloud/provisioning/OperationWorker.java` (SKIP LOCKED claims, leases, call timeout, deadline, backoff); `OperationWorkerIT`; `RetryPolicyTest`", "Operations run one at a time per instance"),
+    ("RES-04", "RES", "Idempotency keys on every mutating provisioning call", "Tested", "`Idempotency-Key` required on create; `ProvisioningIT` `idempotencyKeyReplaysAndRefusesADifferentRequest`; delete is idempotent", "-"),
+    ("RES-05", "RES", "Validation, authorization and audit on every provisioning operation", "Tested", "`ProvisioningIT` `rolesAndTenantIsolationApplyToResources`, `invalidTypesAndSettingsGetProblemResponses`", "-"),
+    ("RES-06", "RES", "Quotas, policy checks and approvals", "Tested", "Quotas (BIL-02); `src/main/java/com/asaa/cloud/provisioning/ProvisioningPolicy.java`, `ApprovalService.java`; `PolicyApprovalIT`, `ProvisioningPolicyTest`", "Approvals need a second ADMIN (separation of duties)"),
 
-    ("PRV-01", "PRV", "Provider adapter interface with capability discovery", "Planned", "-", "Stage 2"),
-    ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Planned", "-", "Stage 2"),
+    ("PRV-01", "PRV", "Provider adapter interface with capability discovery", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ProviderAdapter.java`; `GET /api/v1/providers`, `GET /api/v1/resource-types`", "-"),
+    ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Tested", "`src/main/java/com/asaa/cloud/provisioning/LocalSimulatedProvider.java`: creates no infrastructure; every resource shows `simulated: true`", "Disable with ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false"),
     ("PRV-03", "PRV", "ASAA-owned infrastructure adapter (Linux + KVM/libvirt)", "Planned", "-", "Stage 3; needs a host"),
     ("PRV-04", "PRV", "Third-party infrastructure adapters (hybrid/private cloud)", "Planned", "-", "After PRV-03"),
 
@@ -121,25 +123,34 @@ ROWS = [
 
     ("DEV-01", "DEV", "Versioned REST API with one error model (RFC 9457) and request ids", "Tested",
      "`TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`, `CloudApplicationIT`", "Grows with each service"),
-    ("DEV-02", "DEV", "OpenAPI contract and contract tests", "Planned", "-", "Next increment candidate"),
+    ("DEV-02", "DEV", "OpenAPI contract and contract tests", "Tested",
+     "OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` "
+     "(drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest`",
+     "Request-body validation"),
     ("DEV-03", "DEV", "Web console", "In development",
-     "Vanilla-JS console: sign-in, organizations (`src/main/resources/static`)", "Move to React + TypeScript + Vite"),
+     "Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`)", "No automated UI test beyond sign-in; move to React + TypeScript + Vite"),
     ("DEV-04", "DEV", "Mobile app (React Native)", "Planned", "-", "Stage 5"),
-    ("DEV-05", "DEV", "CLI", "Planned", "-", "Needs IAM-10"),
-    ("DEV-06", "DEV", "SDKs", "Planned", "-", "Generated from DEV-02"),
+    ("DEV-05", "DEV", "CLI", "Tested",
+     "`cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT`",
+     "Covers orgs/projects/resources/operations/approvals/audit; no service-account or policy commands yet; no installer"),
+    ("DEV-06", "DEV", "SDKs", "Tested",
+     "Java and TypeScript SDKs generated from the committed contract (`sdk/`); `SdkClientIT` drives the running "
+     "service through both", "Publish to package registries; more languages on demand"),
     ("DEV-07", "DEV", "Infrastructure as code provider and templates", "Planned", "-", "-"),
     ("DEV-08", "DEV", "Browser IDE, Git integrations, CI/CD service, artifact registry", "Planned", "-", "-"),
 
     ("MKT-01", "MKT", "Marketplace (official, third-party, community, paid, free, private)", "Planned", "-", "-"),
 
     ("BIL-01", "BIL", "Usage metering", "Planned", "-", "Stage 6"),
-    ("BIL-02", "BIL", "Quotas", "Planned", "-", "Stage 2 (RES-06)"),
+    ("BIL-02", "BIL", "Quotas", "Tested", "`src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota`", "Overrides are set in the database; no operator UI yet"),
     ("BIL-03", "BIL", "Billing and subscriptions", "Planned", "-", "Only after usage is measurable"),
 
     ("OBS-01", "OBS", "Health and readiness probes", "Tested", "`CloudApplicationIT` `healthIsUp`; Compose smoke workflow", "-"),
     ("OBS-02", "OBS", "Request correlation ids in responses and logs", "Implemented",
-     "`src/main/java/com/asaa/cloud/web/RequestIdFilter.java`", "Add a test; propagate to traces"),
-    ("OBS-03", "OBS", "Metrics (Prometheus) and dashboards (Grafana)", "Planned", "-", "-"),
+     "`src/main/java/com/asaa/cloud/web/RequestIdFilter.java`; `X-Request-Id` response header asserted in `CloudApplicationIT`; log pattern in `application.yml`", "Test that the id reaches the logs; propagate to traces"),
+    ("OBS-03", "OBS", "Metrics (Prometheus) and dashboards (Grafana)", "Tested",
+     "`src/main/java/com/asaa/cloud/observability/` (token-protected /actuator/prometheus, provisioning + API-key metrics); `ops/` Compose profile with Prometheus, alert rules, Grafana dashboard; `MetricsIT`, `MetricsSecurityTest`, CI `observability-smoke`; docs/OBSERVABILITY.md",
+     "Local Compose stack only; alerts evaluated but not delivered (OBS-05)"),
     ("OBS-04", "OBS", "Distributed tracing (OpenTelemetry)", "Planned", "-", "-"),
     ("OBS-05", "OBS", "Centralized logging and alerting", "Planned", "-", "-"),
     ("OBS-06", "OBS", "Support and administration (operator console)", "Planned", "-", "-"),
@@ -156,10 +167,10 @@ ROWS = [
      "`KeycloakIntegrationIT` (wrong audience, tampered token), `CloudApplicationIT` `anyTokenIsRejected...`", "-"),
     ("SEC-06", "SEC", "Static analysis (CodeQL) and dependency review in CI", "Implemented",
      "`.github/workflows/codeql.yml`, `.github/workflows/dependency-review.yml`, `.github/dependabot.yml`",
-     "Becomes Tested once the first runs are green; then make them required checks"),
+     "CodeQL passes on every run; dependency review fails with HTTP 403 (Dependency Graph not enabled, issue #26); neither is a required check"),
     ("SEC-07", "SEC", "Software bill of materials", "Tested", "CycloneDX SBOM built and uploaded by `ci.yml`", "-"),
     ("SEC-08", "SEC", "Container image vulnerability scanning", "Planned", "-", "Scan the built image in CI"),
-    ("SEC-09", "SEC", "Encryption in transit (TLS)", "Planned", "Local lab is HTTP on localhost only", "TLS for any non-local exposure"),
+    ("SEC-09", "SEC", "Encryption in transit (TLS)", "In development", "Hosted instance is served over HTTPS terminated by Render and Vercel; local lab is HTTP on localhost only", "TLS owned by ASAA (no platform-terminated TLS) and database TLS checks; no test"),
     ("SEC-10", "SEC", "Encryption at rest", "Planned", "-", "Disk/volume encryption, backup encryption"),
     ("SEC-11", "SEC", "Secrets management", "In development",
      "No secrets in code; local-only defaults via environment", "Secrets store (OpenBao, RP-4)"),
@@ -171,12 +182,12 @@ ROWS = [
     ("PLT-02", "PLT", "Local lab: app + PostgreSQL + Keycloak in Docker Compose; health, restart, persistence, safe binding", "Tested",
      "`scripts/compose-smoke.sh` via `.github/workflows/compose-smoke.yml`", "Phone LAN test (manual)"),
     ("PLT-03", "PLT", "Database migrations (Flyway) applied and validated", "Tested",
-     "Every `*IT` applies migrations to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test once V2 exists"),
-    ("PLT-04", "PLT", "Promotion flow new > dev > main", "Planned", "`dev` branch does not exist yet", "Create `dev` from `main`"),
+     "Every `*IT` applies V1..V3 to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test with data from an older schema"),
+    ("PLT-04", "PLT", "Promotion flow new > dev > main", "Implemented", "`dev` and `main` exist; promotions via PRs #31/#32 and #34/#36; CI runs on all three branches", "Not enforced: branches unprotected, no required checks or owner-authorization gate (issue #26)"),
     ("PLT-05", "PLT", "Performance and load testing", "Planned", "-", "-"),
     ("PLT-06", "PLT", "Failure and recovery testing", "In development",
      "Compose smoke: container restart and data persistence", "Fault injection in provisioning"),
-    ("PLT-07", "PLT", "Deployment to a non-local environment", "Planned", "-", "Needs an approved host"),
+    ("PLT-07", "PLT", "Deployment to a non-local environment", "Implemented", "`render.yaml` (Render free tier, Neon free PostgreSQL, deploys `main`) and Vercel console (`src/main/resources/static/vercel.json`, `/api` proxied to Render); health and overview answered 200 when checked by hand at 2026-12-18 22:30 UTC", "No automated deployment check; later manual checks got 502 and timeouts (free tier sleeps; not diagnosed); provisioning (`new` only) not yet promoted to `main`"),
     ("PLT-08", "PLT", "Regions, availability zones, disaster recovery", "Planned", "-", "-"),
     ("PLT-09", "PLT", "Backups with tested restore", "Planned", "-", "-"),
     ("PLT-10", "PLT", "Read-only integration with other ASAA projects", "Planned", "-", "Stage 5; no source copying"),
@@ -208,7 +219,7 @@ def main(out):
     w("| Implemented | Code exists, but no automated test proves it | 0.5 |")
     w("| Tested | An automated test in CI proves the stated scope | 1 |")
     w("| Security validated | Tested, plus an independent security review | not reached by any row |")
-    w("| Release ready | Validated on `dev` as part of a release candidate | not reached (`dev` does not exist) |")
+    w("| Release ready | Validated on `dev` as part of a release candidate | not reached (no release candidate yet) |")
     w("| Production ready | Running in production with operations in place | not reached |")
     w("")
     w("A module's percentage is the average credit of its rows; the overall figure is the average over all rows. "

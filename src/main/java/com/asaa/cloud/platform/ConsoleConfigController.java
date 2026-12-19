@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * Public, non-secret settings the browser console needs to sign users in with authorization code + PKCE.
  * By default the endpoints follow Keycloak's layout under the issuer (ADR RP-3); the issuer is the browser-facing
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * endpoints explicitly. The audience is sent with the authorization request so providers that need it (Auth0) issue
  * an access token for this API; Keycloak ignores it.
  */
+@Tag(name = "Platform")
 @RestController
 @RequestMapping("/api/v1/platform")
 public class ConsoleConfigController {
@@ -47,6 +51,7 @@ public class ConsoleConfigController {
         this(issuer, clientId, "", "", "", "");
     }
 
+    @Operation(operationId = "getConsoleConfig", summary = "Public sign-in settings the web console needs")
     @GetMapping("/console-config")
     public Map<String, Object> consoleConfig() {
         if (!StringUtils.hasText(issuer)) {

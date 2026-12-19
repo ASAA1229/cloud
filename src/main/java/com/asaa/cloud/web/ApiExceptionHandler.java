@@ -1,5 +1,7 @@
 package com.asaa.cloud.web;
 
+import jakarta.validation.ConstraintViolationException;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -22,6 +24,40 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApiExceptions.Forbidden.class)
     ProblemDetail forbidden(ApiExceptions.Forbidden e) {
         return problem(HttpStatus.FORBIDDEN, "Forbidden", e.getMessage());
+    }
+
+    /**
+     * Constraint annotations on path/query/header parameters of a class-level {@code @Validated} controller are
+     * checked by method validation, which throws this instead of an MVC exception. Without this mapping it was a 500.
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    ProblemDetail constraintViolation(ConstraintViolationException e) {
+        String detail = e.getConstraintViolations().stream()
+            .map(v -> lastNode(v.getPropertyPath().toString()) + ": " + v.getMessage())
+            .sorted()
+            .reduce((a, b) -> a + "; " + b)
+            .orElse("Invalid request");
+        return problem(HttpStatus.BAD_REQUEST, "Bad request", detail);
+    }
+
+    private static String lastNode(String path) {
+        int dot = path.lastIndexOf('.');
+        return dot < 0 ? path : path.substring(dot + 1);
+    }
+
+    @ExceptionHandler(ApiExceptions.BadRequest.class)
+    ProblemDetail badRequest(ApiExceptions.BadRequest e) {
+        return problem(HttpStatus.BAD_REQUEST, "Bad request", e.getMessage());
+    }
+
+    @ExceptionHandler(ApiExceptions.PolicyDenied.class)
+    ProblemDetail policyDenied(ApiExceptions.PolicyDenied e) {
+        return problem(HttpStatus.FORBIDDEN, "Denied by policy", e.getMessage());
+    }
+
+    @ExceptionHandler(ApiExceptions.QuotaExceeded.class)
+    ProblemDetail quotaExceeded(ApiExceptions.QuotaExceeded e) {
+        return problem(HttpStatus.valueOf(422), "Quota exceeded", e.getMessage());
     }
 
     @ExceptionHandler(ApiExceptions.Conflict.class)

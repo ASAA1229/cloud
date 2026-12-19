@@ -13,6 +13,12 @@ import jakarta.persistence.Table;
 @Table(name = "app_user")
 public class AppUser {
 
+    /**
+     * Issuer of the app_user rows that represent service accounts (IAM-10). No OIDC provider can mint tokens for it:
+     * the JWT decoder only accepts the configured issuer, and these identities authenticate with API keys only.
+     */
+    public static final String SERVICE_ACCOUNT_ISSUER = "urn:asaa-cloud:service-account";
+
     @Id
     private UUID id;
     @Column(nullable = false)
@@ -52,5 +58,10 @@ public class AppUser {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /** True for a service account's identity (IAM-10), false for a person signed in through the OIDC provider. */
+    public boolean isServiceAccount() {
+        return SERVICE_ACCOUNT_ISSUER.equals(issuer);
     }
 }

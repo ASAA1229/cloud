@@ -1,0 +1,279 @@
+package com.asaa.cloud.provisioning;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.asaa.cloud.audit.AuditService;
+import com.asaa.cloud.observability.PlatformMetrics;
+import com.asaa.cloud.identity.AppUser;
+import com.asaa.cloud.tenancy.Project;
+import com.asaa.cloud.tenancy.Role;
+import com.asaa.cloud.tenancy.TenancyService;
+import com.asaa.cloud.tenancy.TenantAccess;
+import com.asaa.cloud.web.ApiExceptions;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Provisioning operations (RES-02 to RES-06). Each request is authorized by {@link TenantAccess} (VIEWER reads,
+ * MEMBER changes), validated against the catalogue, the organization's policy and its quotas, and audited.
+ * A create the policy flags waits for an approval ({@link ApprovalService}) before its operation is queued. Create and delete only record the
+ * resource and queue an operation; {@link OperationWorker} calls the provider in the background.
+ */
+@Service
+public class ProvisioningService {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final List<ResourceState> GONE = List.of(ResourceState.DELETED);
+    static final List<OperationState> ACTIVE = List.of(OperationState.PENDING, OperationState.RUNNING);
+
+    private final ResourceCatalog catalog;
+    private final CloudResourceRepository resources;
+    private final IdempotencyRecordRepository idempotency;
+    private final ResourceOperationRepository operations;
+    private final QuotaService quotas;
+    private final PolicyService policies;
+    private final ApprovalService approvals;
+    private final OperationSettings settings;
+    private final TenantAccess access;
+    private final TenancyService tenancy;
+    private final AuditService audit;
+    private final PlatformMetrics metrics;
+
+    ProvisioningService(ResourceCatalog catalog, CloudResourceRepository resources, IdempotencyRecordRepository idempotency,
+                        ResourceOperationRepository operations, QuotaService quotas, PolicyService policies,
+                        ApprovalService approvals, OperationSettings settings,
+                        TenantAccess access, TenancyService tenancy, AuditService audit, PlatformMetrics metrics) {
+        this.catalog = catalog;
+        this.resources = resources;
+        this.idempotency = idempotency;
+        this.operations = operations;
+        this.quotas = quotas;
+        this.policies = policies;
+        this.approvals = approvals;
+        this.settings = settings;
+        this.access = access;
+        this.tenancy = tenancy;
+        this.audit = audit;
+        this.metrics = metrics;
+    }
+
+    /** A resource with its active operation and pending approval request, if any. */
+    public record Tracked(CloudResource resource, ResourceOperation operation, ApprovalRequest approval) {
+    }
+
+    /**
+     * Result of a create call: either an operation was queued or, when the policy requires it, an approval request
+     * was opened. {@code replayed} is true when an earlier request with the same key is returned.
+     */
+    public record Created(CloudResource resource, ResourceOperation operation, ApprovalRequest approval, boolean replayed) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<Tracked> list(AppUser user, UUID organizationId, UUID projectId, boolean includeDeleted) {
+        access.require(user, organizationId, Role.VIEWER, "resource.list");
+        Project project = tenancy.project(user, organizationId, projectId);
+        List<CloudResource> found = includeDeleted
+            ? resources.findByOrganizationIdAndProjectIdOrderByCreatedAt(organizationId, project.getId())
+            : resources.findByOrganizationIdAndProjectIdAndStateNotOrderByCreatedAt(organizationId, project.getId(),
+                ResourceState.DELETED);
+        Map<UUID, ResourceOperation> active = operations
+            .findByOrganizationIdAndProjectIdAndStateIn(organizationId, project.getId(), ACTIVE).stream()
+            .collect(Collectors.toMap(ResourceOperation::getResourceId, Function.identity(), (a, b) -> a));
+        Map<UUID, ApprovalRequest> pending = approvals.pendingByResource(organizationId, project.getId());
+        return found.stream().map(r -> new Tracked(r, active.get(r.getId()), pending.get(r.getId()))).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Tracked get(AppUser user, UUID organizationId, UUID projectId, UUID resourceId) {
+        access.require(user, organizationId, Role.VIEWER, "resource.read");
+        CloudResource resource = find(organizationId, tenancy.project(user, organizationId, projectId).getId(), resourceId);
+        return new Tracked(resource, activeOperation(resource.getId()), approvals.pendingFor(resource.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResourceOperation> history(AppUser user, UUID organizationId, UUID projectId, UUID resourceId) {
+        access.require(user, organizationId, Role.VIEWER, "operation.list");
+        CloudResource resource = find(organizationId, tenancy.project(user, organizationId, projectId).getId(), resourceId);
+        return operations.findByOrganizationIdAndResourceIdOrderByCreatedAt(organizationId, resource.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public ResourceOperation operation(AppUser user, UUID organizationId, UUID operationId) {
+        access.require(user, organizationId, Role.VIEWER, "operation.read");
+        return operations.findByIdAndOrganizationId(operationId, organizationId)
+            .orElseThrow(() -> new ApiExceptions.NotFound("Operation not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuotaService.Usage> quotas(AppUser user, UUID organizationId) {
+        access.require(user, organizationId, Role.VIEWER, "quota.read");
+        return quotas.usage(organizationId);
+    }
+
+    @Transactional
+    public Created create(AppUser user, UUID organizationId, UUID projectId, String idempotencyKey,
+                          String type, String name, Map<String, Object> requestedSpec) {
+        access.require(user, organizationId, Role.MEMBER, "resource.create");
+        Project project = tenancy.project(user, organizationId, projectId);
+        ResourceTypeSpec typeSpec = catalog.type(type)
+            .orElseThrow(() -> new ApiExceptions.BadRequest("Unknown resource type '" + type + "'"));
+        ProviderAdapter provider = catalog.providerFor(type)
+            .orElseThrow(() -> new ApiExceptions.BadRequest("No enabled provider supports '" + type + "'"));
+        Map<String, Object> spec;
+        try {
+            spec = typeSpec.normalize(requestedSpec);
+        } catch (ResourceTypeSpec.InvalidSpecException e) {
+            throw new ApiExceptions.BadRequest(e.getMessage());
+        }
+        String specJson = JSON.writeValueAsString(spec);
+        String hash = sha256(project.getId() + "\n" + type + "\n" + name + "\n" + specJson);
+
+        IdempotencyRecord previous = idempotency.findById(new IdempotencyRecord.Key(organizationId, idempotencyKey)).orElse(null);
+        if (previous != null) {
+            if (!previous.getRequestHash().equals(hash)) {
+                audit.denied(user.getId(), organizationId, "resource.create", "idempotency_key", idempotencyKey,
+                    "key reused with a different request");
+                throw new ApiExceptions.Conflict("This Idempotency-Key was already used for a different request");
+            }
+            CloudResource original = resources.findById(previous.getResourceId()).orElseThrow();
+            return new Created(original, activeOperation(original.getId()), approvals.pendingFor(original.getId()), true);
+        }
+
+        ProvisioningPolicy policy = policies.policyOf(organizationId);
+        List<String> violations = policy.violations(type, spec);
+        if (!violations.isEmpty()) {
+            String detail = "The organization's provisioning policy does not allow this: " + String.join("; ", violations);
+            audit.denied(user.getId(), organizationId, "resource.create", "project", project.getId(), detail);
+            throw new ApiExceptions.PolicyDenied(detail);
+        }
+        List<String> approvalReasons = policy.approvalReasons(type, spec);
+
+        try {
+            quotas.checkAndReserve(organizationId, type, spec);
+        } catch (ApiExceptions.QuotaExceeded e) {
+            audit.denied(user.getId(), organizationId, "resource.create", "project", project.getId(), e.getMessage());
+            throw e;
+        }
+        if (resources.existsByOrganizationIdAndProjectIdAndNameAndStateNotIn(organizationId, project.getId(), name, GONE)) {
+            throw new ApiExceptions.Conflict("A resource named '" + name + "' already exists in this project");
+        }
+
+        boolean needsApproval = !approvalReasons.isEmpty();
+        CloudResource resource;
+        try {
+            // Ids are assigned in the constructor, so Spring Data merges: keep working on the managed copy it returns.
+            resource = resources.saveAndFlush(
+                new CloudResource(organizationId, project.getId(), type, name, provider, specJson, user.getId(), needsApproval));
+            idempotency.saveAndFlush(new IdempotencyRecord(organizationId, idempotencyKey, hash, resource.getId(), user.getId()));
+        } catch (DataIntegrityViolationException e) {
+            // A concurrent request with the same key or name won the race.
+            throw new ApiExceptions.Conflict("A concurrent request with this Idempotency-Key or name is already being processed");
+        }
+        audit.success(user.getId(), organizationId, "resource.create", "resource", resource.getId());
+        if (needsApproval) {
+            return new Created(resource, null, approvals.open(resource, user.getId(), approvalReasons, policy), false);
+        }
+        ResourceOperation operation = operations.saveAndFlush(
+            new ResourceOperation(resource, OperationKind.CREATE, settings.maxAttempts, settings.deadline, user.getId()));
+        return new Created(resource, operation, null, false);
+    }
+
+    /**
+     * Queues deletion. Idempotent: a resource that is already DELETED is returned unchanged. A resource that never
+     * reached the provider is deleted at once, without an operation.
+     */
+    @Transactional
+    public Tracked delete(AppUser user, UUID organizationId, UUID projectId, UUID resourceId) {
+        access.require(user, organizationId, Role.MEMBER, "resource.delete");
+        CloudResource resource = find(organizationId, tenancy.project(user, organizationId, projectId).getId(), resourceId);
+        if (resource.getState() == ResourceState.DELETED) {
+            return new Tracked(resource, null, null);
+        }
+        if (resource.getState() == ResourceState.AWAITING_APPROVAL) {
+            approvals.withdrawForDelete(resource, user.getId());
+        }
+        ResourceOperation running = activeOperation(resource.getId());
+        if (running != null) {
+            throw new ApiExceptions.Conflict("Operation " + running.getId() + " (" + running.getKind()
+                + ") is still in progress on this resource; cancel it or wait for it to finish");
+        }
+        if (!resource.getState().canTransitionTo(ResourceState.DELETING)) {
+            throw new ApiExceptions.Conflict("A resource in state " + resource.getState() + " cannot be deleted yet");
+        }
+        resource.moveTo(ResourceState.DELETING);
+        ResourceOperation operation = null;
+        if (resource.getProviderResourceId() == null) {
+            resource.moveTo(ResourceState.DELETED);
+        } else {
+            if (catalog.provider(resource.getProviderId()).isEmpty()) {
+                throw new ApiExceptions.Conflict("Provider '" + resource.getProviderId() + "' is not enabled, so this resource cannot be removed now");
+            }
+            operation = operations.saveAndFlush(
+                new ResourceOperation(resource, OperationKind.DELETE, settings.maxAttempts, settings.deadline, user.getId()));
+        }
+        audit.success(user.getId(), organizationId, "resource.delete", "resource", resource.getId());
+        return new Tracked(resource, operation, null);
+    }
+
+    /**
+     * Cancels a CREATE operation. Still queued (or waiting for a retry): cancelled now, and the resource becomes
+     * FAILED. Running: marked, and the worker cancels it unless the provider call succeeds first.
+     * DELETE operations cannot be cancelled, because the resource may already be partly removed.
+     */
+    @Transactional
+    public ResourceOperation cancel(AppUser user, UUID organizationId, UUID operationId) {
+        access.require(user, organizationId, Role.MEMBER, "operation.cancel");
+        ResourceOperation op = operations.lockByIdAndOrganizationId(operationId, organizationId)
+            .orElseThrow(() -> new ApiExceptions.NotFound("Operation not found"));
+        if (op.getState().isFinished()) {
+            throw new ApiExceptions.Conflict("The operation already finished (" + op.getState() + ")");
+        }
+        if (op.getKind() == OperationKind.DELETE) {
+            throw new ApiExceptions.Conflict("Delete operations cannot be cancelled");
+        }
+        if (op.getState() == OperationState.PENDING) {
+            op.finish(OperationState.CANCELLED, "Cancelled by request before the provider finished");
+            metrics.operationFinished(op.getKind().name(), "CANCELLED", op.getCreatedAt(), op.getFinishedAt());
+            CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
+            resource.markFailed("Cancelled by request");
+        } else {
+            op.requestCancel();
+        }
+        audit.success(user.getId(), organizationId, "operation.cancel", "operation", op.getId());
+        return op;
+    }
+
+    public static Map<String, Object> specOf(CloudResource resource) {
+        return JSON.readValue(resource.getSpec(), new TypeReference<Map<String, Object>>() { });
+    }
+
+    private ResourceOperation activeOperation(UUID resourceId) {
+        return operations.findFirstByResourceIdAndStateIn(resourceId, ACTIVE).orElse(null);
+    }
+
+    private CloudResource find(UUID organizationId, UUID projectId, UUID resourceId) {
+        return resources.findByIdAndOrganizationIdAndProjectId(resourceId, organizationId, projectId)
+            .orElseThrow(() -> new ApiExceptions.NotFound("Resource not found"));
+    }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

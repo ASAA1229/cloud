@@ -8,14 +8,14 @@ Choose one primary technology per responsibility. Avoid introducing multiple fra
 
 | Area | Selection | Responsibility |
 |---|---|---|
-| Web console | React + TypeScript + Vite | Cloud control-panel UI, reusable components, typed API client |
+| Web console | React + TypeScript + Vite (target; today the console is static HTML/CSS/vanilla JS served by the app) | Cloud control-panel UI, reusable components, typed API client |
 | Mobile client | React Native + TypeScript | Android APK first; shared mobile code can later target iOS |
 | Control-plane backend | Java 21 + Spring Boot | Identity integration, tenant/project APIs, policies, resource orchestration, billing APIs |
-| Identity provider | Keycloak (decided 2026-12-12, review point RP-3) | Login, registration, MFA (TOTP, WebAuthn/passkeys), brute-force protection, sessions; the API is an OIDC resource server and never stores passwords |
+| Identity provider | Keycloak (decided 2026-12-12, review point RP-3) for the local lab; the free-tier hosted preview uses a free Auth0 development tenant through the configurable OIDC endpoints | Login, registration, MFA (TOTP, WebAuthn/passkeys), brute-force protection, sessions; the API is an OIDC resource server and never stores passwords |
 | Relational metadata | PostgreSQL | Users, tenants, projects, resource metadata, quotas, audit records |
 | Database migrations | Flyway | Versioned, reviewable schema changes |
 | Cache / short-lived coordination | Redis, only when needed | Cache, rate-limit counters, short-lived coordination; not source of truth |
-| Async messaging | RabbitMQ initially, only when workflows need it | Durable job/event delivery and worker coordination |
+| Async messaging | RabbitMQ initially, only when workflows need it (not used yet: provisioning operations use a PostgreSQL job table with `SKIP LOCKED`) | Durable job/event delivery and worker coordination |
 | Automation / AI / data tasks | Python | Provisioning helpers, automation, analytics, ML workloads; isolated workers |
 | Workload agent / infrastructure daemon | Go when a separate agent is justified | Cross-platform agents, node reporting, resource operations |
 | Low-level performance components | C or C++ only where required | Native drivers, virtualization integration, storage/network performance-critical code |
