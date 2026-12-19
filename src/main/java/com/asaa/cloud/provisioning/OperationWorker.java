@@ -1,0 +1,212 @@
+package com.asaa.cloud.provisioning;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import jakarta.annotation.PreDestroy;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.asaa.cloud.audit.AuditService;
+import com.asaa.cloud.observability.PlatformMetrics;
+
+/**
+ * Runs queued provisioning operations (RES-03). Each operation is handled in three steps so no database
+ * transaction or row lock is held while a provider works:
+ * <ol>
+ * <li>claim (short transaction, SKIP LOCKED, lease set),</li>
+ * <li>call the provider with a timeout (no transaction),</li>
+ * <li>record the result (short transaction, row locked, ignored if the lease was lost to another worker).</li>
+ * </ol>
+ * A worker only claims operations of providers enabled in this instance. Operations run one at a time per
+ * instance; run more instances (or add a pool here) for more throughput.
+ */
+@Component
+class OperationWorker {
+
+    @Configuration
+    @EnableScheduling
+    static class Scheduling {
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(OperationWorker.class);
+
+    private final ResourceOperationRepository operations;
+    private final CloudResourceRepository resources;
+    private final ResourceCatalog catalog;
+    private final OperationSettings settings;
+    private final AuditService audit;
+    private final PlatformMetrics metrics;
+    private final TransactionTemplate tx;
+    private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
+
+    OperationWorker(ResourceOperationRepository operations, CloudResourceRepository resources, ResourceCatalog catalog,
+                    OperationSettings settings, AuditService audit, PlatformMetrics metrics,
+                    PlatformTransactionManager transactionManager) {
+        this.operations = operations;
+        this.resources = resources;
+        this.catalog = catalog;
+        this.settings = settings;
+        this.audit = audit;
+        this.metrics = metrics;
+        this.tx = new TransactionTemplate(transactionManager);
+    }
+
+    /** One claimed attempt: everything the provider call needs, captured inside the claim transaction. */
+    record Attempt(UUID operationId, int attempt, OperationKind kind, String providerId, String type,
+                   String providerResourceId, ProviderAdapter.Request request) {
+    }
+
+    @Scheduled(fixedDelayString = "${asaa.cloud.provisioning.operations.poll-interval:PT1S}")
+    void poll() {
+        if (!settings.workerEnabled) {
+            return;
+        }
+        try {
+            for (int i = 0; i < settings.batchSize && runOne(); i++) {
+                // keep going while work is due
+            }
+        } catch (RuntimeException e) {
+            log.error("Operation worker poll failed", e);
+        }
+    }
+
+    /** Returns false when nothing was due. */
+    boolean runOne() {
+        List<String> providerIds = catalog.providers().stream().map(ProviderAdapter::id).toList();
+        if (providerIds.isEmpty()) {
+            return false;
+        }
+        Claim claim = tx.execute(status -> claim(providerIds));
+        if (claim == null) {
+            return false;
+        }
+        if (claim.attempt() != null) {
+            ProviderAdapter.Outcome outcome = call(claim.attempt());
+            tx.executeWithoutResult(status -> complete(claim.attempt(), outcome));
+        }
+        return true;
+    }
+
+    /** {@code attempt} is null when the operation was settled during the claim (deadline, lost worker, cancel). */
+    record Claim(Attempt attempt) {
+    }
+
+    private Claim claim(List<String> providerIds) {
+        Instant now = Instant.now();
+        ResourceOperation op = operations.claimNext(providerIds, now).orElse(null);
+        if (op == null) {
+            return null;
+        }
+        CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
+        boolean leaseExpired = op.getState() == OperationState.RUNNING;
+        if (now.isAfter(op.getDeadlineAt())) {
+            settle(op, resource, RetryPolicy.Action.FAIL, "Operation deadline reached");
+            return new Claim(null);
+        }
+        if (leaseExpired && op.isCancelRequested()) {
+            settle(op, resource, RetryPolicy.Action.CANCEL, "Cancelled by request; the worker running it stopped");
+            return new Claim(null);
+        }
+        if (leaseExpired && op.getAttempts() >= op.getMaxAttempts()) {
+            settle(op, resource, RetryPolicy.Action.FAIL, "Worker stopped during the last attempt");
+            return new Claim(null);
+        }
+        op.start(now, now.plus(settings.lease()));
+        if (op.getKind() == OperationKind.CREATE && resource.getState() == ResourceState.REQUESTED) {
+            resource.moveTo(ResourceState.PROVISIONING);
+        }
+        ProviderAdapter.Request request = new ProviderAdapter.Request(resource.getId(), resource.getOrganizationId(),
+            resource.getProjectId(), resource.getType(), resource.getName(), ProvisioningService.specOf(resource));
+        return new Claim(new Attempt(op.getId(), op.getAttempts(), op.getKind(), op.getProviderId(), resource.getType(),
+            resource.getProviderResourceId(), request));
+    }
+
+    private ProviderAdapter.Outcome call(Attempt attempt) {
+        ProviderAdapter provider = catalog.provider(attempt.providerId()).orElse(null);
+        if (provider == null) {
+            return ProviderAdapter.Outcome.failed("Provider '" + attempt.providerId() + "' is not enabled");
+        }
+        if (attempt.kind() == OperationKind.DELETE && attempt.providerResourceId() == null) {
+            return ProviderAdapter.Outcome.ok(null); // never created at the provider: nothing to remove
+        }
+        Future<ProviderAdapter.Outcome> future = calls.submit(() -> attempt.kind() == OperationKind.CREATE
+            ? provider.provision(attempt.request())
+            : provider.deprovision(attempt.providerResourceId(), attempt.type()));
+        try {
+            ProviderAdapter.Outcome outcome = future.get(settings.callTimeout.toMillis(), TimeUnit.MILLISECONDS);
+            return outcome == null ? ProviderAdapter.Outcome.retryLater("Provider returned no result") : outcome;
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            return ProviderAdapter.Outcome.retryLater("Provider call timed out after " + settings.callTimeout.toMillis() + " ms");
+        } catch (ExecutionException e) {
+            log.warn("Provider {} failed on operation {}", provider.id(), attempt.operationId(), e.getCause());
+            return ProviderAdapter.Outcome.retryLater("Provider error");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            future.cancel(true);
+            return ProviderAdapter.Outcome.retryLater("Worker interrupted");
+        }
+    }
+
+    private void complete(Attempt attempt, ProviderAdapter.Outcome outcome) {
+        ResourceOperation op = operations.lockById(attempt.operationId()).orElse(null);
+        if (op == null || op.getState() != OperationState.RUNNING || op.getAttempts() != attempt.attempt()) {
+            log.warn("Dropping result of operation {} attempt {}: lease lost", attempt.operationId(), attempt.attempt());
+            return;
+        }
+        CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
+        Instant now = Instant.now();
+        RetryPolicy.Decision decision = RetryPolicy.decide(outcome, op.getAttempts(), op.getMaxAttempts(),
+            op.isCancelRequested(), now, op.getDeadlineAt(), settings.backoff(op.getAttempts()));
+        if (decision.action() == RetryPolicy.Action.RETRY) {
+            op.retryAt(decision.retryAt(), decision.reason());
+            metrics.operationRetried(op.getKind().name());
+            return;
+        }
+        if (decision.action() == RetryPolicy.Action.SUCCEED) {
+            if (op.getKind() == OperationKind.CREATE) {
+                resource.markActive(outcome.providerResourceId());
+            } else {
+                resource.moveTo(ResourceState.DELETED);
+            }
+            op.finish(OperationState.SUCCEEDED, decision.reason());
+            metrics.operationFinished(op.getKind().name(), "SUCCEEDED", op.getCreatedAt(), op.getFinishedAt());
+            audit.success(null, op.getOrganizationId(),
+                op.getKind() == OperationKind.CREATE ? "resource.provisioned" : "resource.deprovisioned",
+                "resource", resource.getId());
+            return;
+        }
+        settle(op, resource, decision.action(), decision.reason());
+    }
+
+    /** Ends an operation as FAILED or CANCELLED; the resource becomes FAILED with the reason. */
+    private void settle(ResourceOperation op, CloudResource resource, RetryPolicy.Action action, String reason) {
+        op.finish(action == RetryPolicy.Action.CANCEL ? OperationState.CANCELLED : OperationState.FAILED, reason);
+        metrics.operationFinished(op.getKind().name(), op.getState().name(), op.getCreatedAt(), op.getFinishedAt());
+        if (resource.getState().canTransitionTo(ResourceState.FAILED)) {
+            resource.markFailed(reason);
+        }
+        audit.success(null, op.getOrganizationId(),
+            action == RetryPolicy.Action.CANCEL ? "operation.cancelled" : "operation.failed", "operation", op.getId());
+    }
+
+    @PreDestroy
+    void shutdown() {
+        calls.shutdownNow();
+    }
+}

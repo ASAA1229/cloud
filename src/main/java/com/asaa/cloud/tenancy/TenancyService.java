@@ -37,9 +37,10 @@ public class TenancyService {
     public record MemberView(UUID userId, String email, String displayName, Role role) {
     }
 
-    /** Any signed-in user may create an organization and becomes its OWNER. */
+    /** Any signed-in person (not a service account) may create an organization and becomes its OWNER. */
     @Transactional
     public OrganizationView createOrganization(AppUser user, String slug, String name) {
+        access.requireHuman(user, null, "organization.create");
         if (organizations.existsBySlug(slug)) {
             throw new ApiExceptions.Conflict("Organization slug '" + slug + "' is already taken");
         }
@@ -82,8 +83,12 @@ public class TenancyService {
     @Transactional
     public MemberView setRole(AppUser user, UUID organizationId, UUID targetUserId, Role newRole) {
         Membership caller = access.require(user, organizationId, Role.ADMIN, "membership.set_role");
+        access.requireHuman(user, organizationId, "membership.set_role");
         AppUser target = users.findById(targetUserId)
             .orElseThrow(() -> new ApiExceptions.NotFound("User not found; they must sign in once before being added"));
+        if (target.isServiceAccount()) {
+            throw new ApiExceptions.Conflict("A service account's role is set through the service-account API");
+        }
         Membership existing = memberships.findById(new Membership.Key(organizationId, targetUserId)).orElse(null);
         boolean touchesOwner = newRole == Role.OWNER || (existing != null && existing.getRole() == Role.OWNER);
         if (touchesOwner && caller.getRole() != Role.OWNER) {

@@ -19,12 +19,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * ASAA ecosystem service manifest (contracts/asaa-ecosystem/v1/service-manifest.schema.json), served unauthenticated at
  * GET /.well-known/asaa-service so the ASAA operations view and sibling projects can discover this service. It lists this
  * service in the shared registry (contracts/asaa-ecosystem/v1/ecosystem-registry.json, project CLOUD).
  * Secret-free: only fixed identifiers, validated build values and check states; never URLs, hosts or connection details.
  */
+@Tag(name = "Platform")
 @RestController
 public class ServiceManifestController {
 
@@ -70,6 +74,7 @@ public class ServiceManifestController {
         return ENVIRONMENTS.contains(value) ? value : "development";
     }
 
+    @Operation(operationId = "getServiceManifest", summary = "ASAA ecosystem service manifest (contracts/asaa-ecosystem/v1)")
     @GetMapping(value = "/.well-known/asaa-service", produces = "application/json")
     public ResponseEntity<Map<String, Object>> manifest() {
         String database = databaseState();

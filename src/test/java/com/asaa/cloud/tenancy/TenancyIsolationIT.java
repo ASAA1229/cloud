@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.asaa.cloud.PostgresSupport;
 import com.jayway.jsonpath.JsonPath;
+import org.springframework.context.annotation.Import;
+import com.asaa.cloud.contract.ContractValidation;
 
 /**
  * Tenant isolation and role checks against a real PostgreSQL. Users are simulated with signed-in JWT principals;
@@ -32,6 +34,7 @@ import com.jayway.jsonpath.JsonPath;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(ContractValidation.class)
 class TenancyIsolationIT {
 
     @DynamicPropertySource
@@ -185,6 +188,17 @@ class TenancyIsolationIT {
 
         // The last OWNER cannot be demoted.
         setRole(alice, orgId, aliceId, "ADMIN", 409);
+    }
+
+    @Test
+    void outOfRangeQueryParameterIsABadRequestNotAServerError() throws Exception {
+        RequestPostProcessor alice = user(unique("alice"));
+        String orgId = createOrg(alice);
+        for (String limit : new String[] {"0", "201"}) {
+            mvc.perform(get("/api/v1/organizations/" + orgId + "/audit-events?limit=" + limit).with(alice))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
     }
 
     @Test

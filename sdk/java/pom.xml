@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ASAA Cloud Java SDK (DEV-06), generated at build time from the committed OpenAPI contract
+  (contracts/asaa-cloud-api/v1/openapi.json); the generated code is not committed.
+  Build: ../../mvnw -f sdk/java/pom.xml verify   (from the repository root: ./mvnw -f sdk/java/pom.xml verify)
+  The service's SdkClientIT generates the same client with the same generator-config.json and drives the real API with it.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.asaa.cloud</groupId>
+    <artifactId>asaa-cloud-sdk</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <name>ASAA Cloud Java SDK</name>
+    <description>Java client for the ASAA Cloud API v1, generated from its OpenAPI contract</description>
+
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <openapi-generator.version>7.28.0</openapi-generator.version>
+        <jackson.version>2.23.1</jackson.version>
+    </properties>
+
+    <dependencies>
+        <!-- The native library uses java.net.http; JSON is Jackson 2, which client applications most often already have -->
+        <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>${jackson.version}</version></dependency>
+        <dependency><groupId>com.fasterxml.jackson.datatype</groupId><artifactId>jackson-datatype-jsr310</artifactId><version>${jackson.version}</version></dependency>
+        <dependency><groupId>jakarta.annotation</groupId><artifactId>jakarta.annotation-api</artifactId><version>3.0.0</version></dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <version>${openapi-generator.version}</version>
+                <executions>
+                    <execution>
+                        <goals><goal>generate</goal></goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/../../contracts/asaa-cloud-api/v1/openapi.json</inputSpec>
+                            <generatorName>java</generatorName>
+                            <configurationFile>${project.basedir}/generator-config.json</configurationFile>
+                            <output>${project.build.directory}/generated-sources/openapi</output>
+                            <generateApiTests>false</generateApiTests>
+                            <generateModelTests>false</generateModelTests>
+                            <generateApiDocumentation>false</generateApiDocumentation>
+                            <generateModelDocumentation>false</generateModelDocumentation>
+                            <generateSupportingFiles>true</generateSupportingFiles>
+                            <supportingFilesToGenerate>ApiClient.java,ApiException.java,ApiResponse.java,Configuration.java,JSON.java,Pair.java,RFC3339DateFormat.java,RFC3339InstantDeserializer.java,RFC3339JavaTimeModule.java,ServerConfiguration.java,ServerVariable.java,AbstractOpenApiSchema.java</supportingFilesToGenerate>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

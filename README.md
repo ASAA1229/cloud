@@ -4,7 +4,9 @@ ASAA Cloud is an independently developed cloud platform intended to grow from a 
 
 ## Current application
 
-The first increment is a responsive browser console and a Java 21 / Spring Boot API. The API currently exposes a read-only platform overview. PostgreSQL and Docker Compose provide the local development foundation.
+A responsive browser console and a Java 21 / Spring Boot 4.2 API (modular monolith). It covers Stage 1 (sign-in, organizations, projects, roles, audit, rate limits) and the first part of Stage 2: a resource catalogue, a resource lifecycle with asynchronous operations (retries, timeouts, cancellation), idempotency keys and quotas. The only provider is a **local simulator that creates no real infrastructure**; every resource it owns is marked `simulated: true`. PostgreSQL (Flyway migrations V1..V3) and Docker Compose provide the local development foundation.
+
+A free-tier hosted copy of `main` is deployed on Render (API, with a free Neon PostgreSQL) behind a Vercel-hosted console, signing in through a free Auth0 development tenant. `main` does not contain the provisioning work yet; that is on `new` only. It is a preview, not a production service: free-tier instances sleep when idle and availability is not monitored.
 
 ### Run on the laptop
 
@@ -34,9 +36,9 @@ Checks startup, health, restart, persistence and port binding (localhost by defa
 - In the console (http://localhost:8080) choose **Sign in**, register or log in on the Keycloak page (first login asks you to set up an authenticator app), and you return signed in with your organizations listed. Tokens are kept only in the page's memory; a reload resumes your Keycloak session without a password.
 - Phone/LAN preview: sign-in only works on the laptop itself, because tokens name `localhost` as issuer, Keycloak stays localhost-only, and browsers allow the PKCE crypto API only on `localhost` or HTTPS.
 
-### API (Stage 1, in progress)
+### API (Stages 1-2, in progress)
 
-Public: the console, `GET /api/v1/platform/overview`, `/actuator/health`, `/actuator/info`. Everything else needs a bearer token from the OIDC provider set in `ASAA_CLOUD_OIDC_ISSUER_URI` (audience `ASAA_CLOUD_OIDC_AUDIENCE`, default `asaa-cloud-api`). With no provider configured, every token is rejected.
+Public: the console, `GET /api/v1/platform/overview`, `GET /api/v1/platform/console-config`, `GET /.well-known/asaa-service`, `/actuator/health`, `/actuator/info`. Everything else needs a bearer token from the OIDC provider set in `ASAA_CLOUD_OIDC_ISSUER_URI` (audience `ASAA_CLOUD_OIDC_AUDIENCE`, default `asaa-cloud-api`). With no provider configured, every token is rejected. For providers that do not use the Keycloak URL layout (for example Auth0), set `ASAA_CLOUD_OIDC_AUTHORIZATION_ENDPOINT`, `ASAA_CLOUD_OIDC_TOKEN_ENDPOINT` and `ASAA_CLOUD_OIDC_END_SESSION_ENDPOINT`; `ASAA_CLOUD_CONSOLE_CLIENT_ID` sets the console's public client.
 
 | Endpoint | Minimum role |
 |---|---|
@@ -45,8 +47,15 @@ Public: the console, `GET /api/v1/platform/overview`, `/actuator/health`, `/actu
 | `POST /api/v1/organizations/{id}/projects` | MEMBER |
 | `PUT /api/v1/organizations/{id}/members/{userId}` (OWNER changes need OWNER) | ADMIN |
 | `GET /api/v1/organizations/{id}/audit-events` | ADMIN |
+| `GET /api/v1/providers`, `GET /api/v1/resource-types` | signed in |
+| `GET .../projects/{projectId}/resources`, `.../resources/{resourceId}`, `.../resources/{resourceId}/operations` | VIEWER |
+| `GET /api/v1/organizations/{id}/operations/{operationId}`, `GET /api/v1/organizations/{id}/quotas` | VIEWER |
+| `POST .../projects/{projectId}/resources` (needs an `Idempotency-Key` header) | MEMBER |
+| `DELETE .../projects/{projectId}/resources/{resourceId}`, `POST /api/v1/organizations/{id}/operations/{operationId}/cancel` | MEMBER |
 
-Non-members get 404 for everything in an organization; errors use RFC 9457 problem details. The schema is managed by Flyway (`src/main/resources/db/migration`).
+Non-members get 404 for everything in an organization; errors use RFC 9457 problem details. The schema is managed by Flyway (`src/main/resources/db/migration`: V1 identity, tenancy and audit; V2 provisioning; V3 operations and quotas).
+
+Create and delete return 202 with a queued operation; a background worker runs it against the provider (`ASAA_CLOUD_OPERATIONS_WORKER_ENABLED`, default on; attempts, call timeout, deadline and backoff are in `application.yml`). Default quotas per organization are in `application.yml` (`asaa.cloud.quotas`); an operator can override one organization in the `organization_quota` table (no UI yet). `ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false` turns the simulated provider off.
 
 `/api/**` is rate limited: 300 requests per minute per signed-in user and 60 per minute per address for anonymous callers (`ASAA_CLOUD_RATE_LIMIT_AUTHENTICATED`, `ASAA_CLOUD_RATE_LIMIT_ANONYMOUS`). Over the limit the API answers 429 with `Retry-After`. Limits are kept in memory per instance.
 
@@ -56,12 +65,14 @@ Non-members get 404 for everything in an organization; errors use RFC 9457 probl
 ./mvnw verify            # unit tests + integration tests (*IT, need a running Docker engine) + CycloneDX SBOM
 ./mvnw verify -DskipITs  # unit tests only, no Docker needed
 # Without Docker, point the integration tests at an existing empty PostgreSQL database instead:
-#   ASAA_TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/asaacloud_it ASAA_TEST_DATABASE_USER=... ./mvnw verify
+#   ASAA_TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:5432/asaacloud_it ASAA_TEST_DATABASE_USER=... ASAA_TEST_DATABASE_PASSWORD=... ./mvnw verify
 ```
+
+In that mode `KeycloakIntegrationIT` and `ConsoleSignInE2EIT` are skipped, because they need Docker; CI runs them.
 
 On Windows, run `mvnw.cmd` from PowerShell or cmd: in Git Bash without `unzip`, `./mvnw` downloads the `.tar.gz` distribution, which does not match the pinned `.zip` checksum and is refused.
 
-CI also runs CodeQL and, on pull requests, dependency review (fails on high/critical vulnerabilities and on disallowed licences); Dependabot opens weekly update pull requests against `new`.
+CI (`ci.yml`, on pushes and pull requests for `new`, `dev`, `main`) runs `verify`; the Compose smoke and CodeQL workflows run alongside. On pull requests, dependency review is meant to fail on high/critical vulnerabilities and disallowed licences, but it currently fails with HTTP 403 because the repository's Dependency Graph is not enabled (issue #26). Dependabot opens weekly update pull requests against `new`.
 
 The SBOM is written to `target/classes/META-INF/sbom/application.cdx.json`. The application runs on Spring Boot 4.2.x (open-source support until 2027-12).
 
@@ -73,7 +84,7 @@ The default port binding is localhost-only. For trusted-LAN testing, create a lo
 ASAA_CLOUD_BIND_ADDRESS=0.0.0.0
 ```
 
-Then run `docker compose up --build -d`, find the laptop's Wi-Fi IPv4 address with `ipconfig`, and open `http://LAPTOP_IPV4:8080` on a phone connected to the same non-guest Wi-Fi. Allow TCP 8080 only on the Windows Private network profile if prompted. Do not configure router port forwarding or expose this unauthenticated foundation to the internet. Remove the override after testing to restore localhost-only binding.
+Then run `docker compose up --build -d`, find the laptop's Wi-Fi IPv4 address with `ipconfig`, and open `http://LAPTOP_IPV4:8080` on a phone connected to the same non-guest Wi-Fi. Allow TCP 8080 only on the Windows Private network profile if prompted. Do not configure router port forwarding or expose the local lab to the internet: its Keycloak and database use local-development credentials. Remove the override after testing to restore localhost-only binding.
 
 There is no native Android APK in this first increment. The responsive web console can be previewed in the phone browser. The planned mobile client and APK build are described in [docs/LOCAL-LAB-AND-MOBILE.md](docs/LOCAL-LAB-AND-MOBILE.md).
 
@@ -108,7 +119,7 @@ Existing ASAA repositories remain separate and untouched by cloud development. I
 
 - Local-first and open-source-first; no paid infrastructure, purchases or subscriptions without explicit approval.
 - No customer-facing resource provisioning before authentication, authorization and tenant isolation are implemented and tested.
-- Do not expose the current unauthenticated foundation to the public internet.
+- Do not expose the local lab (local-development credentials) to the public internet; the hosted preview uses its own configuration.
 - Keep APIs versioned, modules testable and provider adapters replaceable.
 - Do not claim build, test, runtime or production success without actual verification.
 - Follow the promotion path `new` → `dev` → `main`; never skip stages.

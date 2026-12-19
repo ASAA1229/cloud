@@ -20,6 +20,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.asaa.cloud.PostgresSupport;
+import org.springframework.context.annotation.Import;
+import com.asaa.cloud.contract.ContractValidation;
 
 /** The limiter as wired into the real security filter chain, with tiny limits so the test is quick. */
 @SpringBootTest(properties = {
@@ -27,6 +29,7 @@ import com.asaa.cloud.PostgresSupport;
     "asaa.cloud.rate-limit.authenticated-per-minute=4"
 })
 @AutoConfigureMockMvc
+@Import(ContractValidation.class)
 class RateLimitIT {
 
     @DynamicPropertySource

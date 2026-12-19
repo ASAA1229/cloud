@@ -30,7 +30,7 @@ services:
       retries: 10
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.3
     command: ["start-dev", "--import-realm"]
     depends_on:
       keycloak-db:
@@ -65,8 +65,52 @@ services:
       ASAA_CLOUD_OIDC_ISSUER_URI: ${ASAA_CLOUD_OIDC_ISSUER_URI:-http://localhost:${ASAA_KEYCLOAK_PORT:-8081}/realms/asaa-cloud}
       ASAA_CLOUD_OIDC_JWK_SET_URI: ${ASAA_CLOUD_OIDC_JWK_SET_URI:-http://keycloak:8080/realms/asaa-cloud/protocol/openid-connect/certs}
       ASAA_CLOUD_OIDC_AUDIENCE: ${ASAA_CLOUD_OIDC_AUDIENCE:-asaa-cloud-api}
+      # Bearer token for /actuator/prometheus (32+ characters). Empty: the metrics endpoint stays closed.
+      ASAA_METRICS_SCRAPE_TOKEN: ${ASAA_METRICS_SCRAPE_TOKEN:-}
     ports:
       - "${ASAA_CLOUD_BIND_ADDRESS:-127.0.0.1}:${ASAA_CLOUD_PORT:-8080}:8080"
+
+  # Observability (OBS-03), opt-in:
+  #   ASAA_METRICS_SCRAPE_TOKEN=... ASAA_GRAFANA_ADMIN_PASSWORD=... docker compose --profile observability up -d
+  # Both bind to localhost only. Open-source images, no paid service.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [observability]
+    depends_on: [app]
+    environment:
+      ASAA_METRICS_SCRAPE_TOKEN: ${ASAA_METRICS_SCRAPE_TOKEN:-}
+    # The scrape token goes from the environment into a file Prometheus reads; it never lands in the config or image.
+    entrypoint: ["/bin/sh", "/etc/prometheus/start.sh"]
+    volumes:
+      - ./ops/prometheus/start.sh:/etc/prometheus/start.sh:ro
+      - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${ASAA_PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    image: grafana/grafana-oss:13.0.2
+    profiles: [observability]
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${ASAA_GRAFANA_ADMIN_PASSWORD:-}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+    # Refuses to start with an empty (Grafana default) admin password.
+    entrypoint: ["/bin/sh", "/etc/grafana/start.sh"]
+    volumes:
+      - ./ops/grafana/start.sh:/etc/grafana/start.sh:ro
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${ASAA_GRAFANA_PORT:-3001}:3000"
 volumes:
   cloud-postgres:
   keycloak-postgres:
+  prometheus-data:
+  grafana-data:
