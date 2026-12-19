@@ -181,7 +181,7 @@ echo "ok: unconfigured host not served (curl result: $unknown)"
 cid="$(compose ps -q caddy)"
 deadline=$((SECONDS + TIMEOUT))
 until [ "$(docker inspect -f '{{.State.Health.Status}}' "$cid")" = healthy ]; do
-  [ "$SECONDS" -lt "$deadline" ] || fail "caddy never became healthy"
+  [ "$SECONDS" -lt "$deadline" ] || fail "caddy never became healthy: $(docker inspect -f '{{json .State.Health}}' "$cid")"
   sleep 3
 done
 [ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$cid")" = true ] || fail "root filesystem not read-only"

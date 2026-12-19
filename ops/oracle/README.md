@@ -31,7 +31,7 @@ On the VM everything lives in `/opt/asaa/edge` (`compose.yaml`, `caddy/Caddyfile
 
 What the edge does: TLS with Let's Encrypt (renewed automatically), HTTP to HTTPS redirect (Caddy's automatic
 HTTPS, 308), HSTS, `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, a restrictive
-`Permissions-Policy` that still allows microphone and camera (JARVIS), no `Server` header, gzip/zstd, request
+`Permissions-Policy` that still allows microphone and camera (JARVIS), no `Server` header on proxied responses, gzip/zstd, request
 bodies limited to 25 MB, slow-header timeout 10 s, JSON access log to the container log (rotated at 3 x 10 MB).
 WebSockets pass through. Host names that are not configured get no certificate and no answer.
 
