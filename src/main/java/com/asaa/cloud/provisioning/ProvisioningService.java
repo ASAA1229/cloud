@@ -27,7 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Provisioning operations (RES-02 to RES-06). Each request is authorized by {@link TenantAccess} (VIEWER reads,
- * MEMBER changes), validated against the catalogue and quotas, and audited. Create and delete only record the
+ * MEMBER changes), validated against the catalogue, the organization's policy and its quotas, and audited.
+ * A create the policy flags waits for an approval ({@link ApprovalService}) before its operation is queued. Create and delete only record the
  * resource and queue an operation; {@link OperationWorker} calls the provider in the background.
  */
 @Service
@@ -42,31 +43,39 @@ public class ProvisioningService {
     private final IdempotencyRecordRepository idempotency;
     private final ResourceOperationRepository operations;
     private final QuotaService quotas;
+    private final PolicyService policies;
+    private final ApprovalService approvals;
     private final OperationSettings settings;
     private final TenantAccess access;
     private final TenancyService tenancy;
     private final AuditService audit;
 
     ProvisioningService(ResourceCatalog catalog, CloudResourceRepository resources, IdempotencyRecordRepository idempotency,
-                        ResourceOperationRepository operations, QuotaService quotas, OperationSettings settings,
+                        ResourceOperationRepository operations, QuotaService quotas, PolicyService policies,
+                        ApprovalService approvals, OperationSettings settings,
                         TenantAccess access, TenancyService tenancy, AuditService audit) {
         this.catalog = catalog;
         this.resources = resources;
         this.idempotency = idempotency;
         this.operations = operations;
         this.quotas = quotas;
+        this.policies = policies;
+        this.approvals = approvals;
         this.settings = settings;
         this.access = access;
         this.tenancy = tenancy;
         this.audit = audit;
     }
 
-    /** A resource with its active operation, if any. */
-    public record Tracked(CloudResource resource, ResourceOperation operation) {
+    /** A resource with its active operation and pending approval request, if any. */
+    public record Tracked(CloudResource resource, ResourceOperation operation, ApprovalRequest approval) {
     }
 
-    /** Result of a create call: {@code replayed} is true when an earlier request with the same key is returned. */
-    public record Created(CloudResource resource, ResourceOperation operation, boolean replayed) {
+    /**
+     * Result of a create call: either an operation was queued or, when the policy requires it, an approval request
+     * was opened. {@code replayed} is true when an earlier request with the same key is returned.
+     */
+    public record Created(CloudResource resource, ResourceOperation operation, ApprovalRequest approval, boolean replayed) {
     }
 
     @Transactional(readOnly = true)
@@ -80,14 +89,15 @@ public class ProvisioningService {
         Map<UUID, ResourceOperation> active = operations
             .findByOrganizationIdAndProjectIdAndStateIn(organizationId, project.getId(), ACTIVE).stream()
             .collect(Collectors.toMap(ResourceOperation::getResourceId, Function.identity(), (a, b) -> a));
-        return found.stream().map(r -> new Tracked(r, active.get(r.getId()))).toList();
+        Map<UUID, ApprovalRequest> pending = approvals.pendingByResource(organizationId, project.getId());
+        return found.stream().map(r -> new Tracked(r, active.get(r.getId()), pending.get(r.getId()))).toList();
     }
 
     @Transactional(readOnly = true)
     public Tracked get(AppUser user, UUID organizationId, UUID projectId, UUID resourceId) {
         access.require(user, organizationId, Role.VIEWER, "resource.read");
         CloudResource resource = find(organizationId, tenancy.project(user, organizationId, projectId).getId(), resourceId);
-        return new Tracked(resource, activeOperation(resource.getId()));
+        return new Tracked(resource, activeOperation(resource.getId()), approvals.pendingFor(resource.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -136,8 +146,17 @@ public class ProvisioningService {
                 throw new ApiExceptions.Conflict("This Idempotency-Key was already used for a different request");
             }
             CloudResource original = resources.findById(previous.getResourceId()).orElseThrow();
-            return new Created(original, activeOperation(original.getId()), true);
+            return new Created(original, activeOperation(original.getId()), approvals.pendingFor(original.getId()), true);
         }
+
+        ProvisioningPolicy policy = policies.policyOf(organizationId);
+        List<String> violations = policy.violations(type, spec);
+        if (!violations.isEmpty()) {
+            String detail = "The organization's provisioning policy does not allow this: " + String.join("; ", violations);
+            audit.denied(user.getId(), organizationId, "resource.create", "project", project.getId(), detail);
+            throw new ApiExceptions.PolicyDenied(detail);
+        }
+        List<String> approvalReasons = policy.approvalReasons(type, spec);
 
         try {
             quotas.checkAndReserve(organizationId, type, spec);
@@ -149,21 +168,24 @@ public class ProvisioningService {
             throw new ApiExceptions.Conflict("A resource named '" + name + "' already exists in this project");
         }
 
+        boolean needsApproval = !approvalReasons.isEmpty();
         CloudResource resource;
-        ResourceOperation operation;
         try {
             // Ids are assigned in the constructor, so Spring Data merges: keep working on the managed copy it returns.
             resource = resources.saveAndFlush(
-                new CloudResource(organizationId, project.getId(), type, name, provider, specJson, user.getId()));
+                new CloudResource(organizationId, project.getId(), type, name, provider, specJson, user.getId(), needsApproval));
             idempotency.saveAndFlush(new IdempotencyRecord(organizationId, idempotencyKey, hash, resource.getId(), user.getId()));
-            operation = operations.saveAndFlush(
-                new ResourceOperation(resource, OperationKind.CREATE, settings.maxAttempts, settings.deadline, user.getId()));
         } catch (DataIntegrityViolationException e) {
             // A concurrent request with the same key or name won the race.
             throw new ApiExceptions.Conflict("A concurrent request with this Idempotency-Key or name is already being processed");
         }
         audit.success(user.getId(), organizationId, "resource.create", "resource", resource.getId());
-        return new Created(resource, operation, false);
+        if (needsApproval) {
+            return new Created(resource, null, approvals.open(resource, user.getId(), approvalReasons, policy), false);
+        }
+        ResourceOperation operation = operations.saveAndFlush(
+            new ResourceOperation(resource, OperationKind.CREATE, settings.maxAttempts, settings.deadline, user.getId()));
+        return new Created(resource, operation, null, false);
     }
 
     /**
@@ -175,7 +197,10 @@ public class ProvisioningService {
         access.require(user, organizationId, Role.MEMBER, "resource.delete");
         CloudResource resource = find(organizationId, tenancy.project(user, organizationId, projectId).getId(), resourceId);
         if (resource.getState() == ResourceState.DELETED) {
-            return new Tracked(resource, null);
+            return new Tracked(resource, null, null);
+        }
+        if (resource.getState() == ResourceState.AWAITING_APPROVAL) {
+            approvals.withdrawForDelete(resource, user.getId());
         }
         ResourceOperation running = activeOperation(resource.getId());
         if (running != null) {
@@ -197,7 +222,7 @@ public class ProvisioningService {
                 new ResourceOperation(resource, OperationKind.DELETE, settings.maxAttempts, settings.deadline, user.getId()));
         }
         audit.success(user.getId(), organizationId, "resource.delete", "resource", resource.getId());
-        return new Tracked(resource, operation);
+        return new Tracked(resource, operation, null);
     }
 
     /**

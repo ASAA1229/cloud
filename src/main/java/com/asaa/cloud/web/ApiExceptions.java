@@ -27,6 +27,13 @@ public final class ApiExceptions {
         }
     }
 
+    /** 403 "Denied by policy": the organization's provisioning policy does not allow the request. */
+    public static class PolicyDenied extends RuntimeException {
+        public PolicyDenied(String message) {
+            super(message);
+        }
+    }
+
     /** 422: the request is valid but would take the organization over one of its quotas. */
     public static class QuotaExceeded extends RuntimeException {
         public QuotaExceeded(String message) {

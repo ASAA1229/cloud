@@ -306,7 +306,7 @@ function renderOrganizations(organizations) {
 /* ---------- Projects & resources ---------- */
 
 const ROLE_RANK = { VIEWER: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
-const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null, pollTimer: null };
+const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null, pollTimer: null, me: null, members: {} };
 const IN_FLIGHT = ["REQUESTED", "PROVISIONING", "DELETING"];
 const QUOTA_LABELS = {
   "compute.vm.count": ["VMs", ""], "compute.vcpus": ["vCPUs", ""], "compute.memory-gb": ["Memory", " GiB"],
@@ -323,6 +323,16 @@ function option(value, label) {
   o.value = value;
   o.textContent = label;
   return o;
+}
+
+function canAdmin() {
+  const org = workspace.organizations.find(o => o.id === workspace.orgId);
+  return !!org && ROLE_RANK[org.role] >= ROLE_RANK.ADMIN;
+}
+
+function memberLabel(userId) {
+  if (workspace.me && userId === workspace.me.id) return "you";
+  return workspace.members[userId] || "a member";
 }
 
 function canWrite() {
@@ -351,6 +361,7 @@ async function renderWorkspace(organizations) {
 }
 
 async function loadProjects(selectId) {
+  await loadMembers();
   const projectForm = document.getElementById("project-form");
   projectForm.hidden = !canWrite();
   const select = document.getElementById("ws-project");
@@ -400,7 +411,8 @@ function renderResources(resources) {
     meta.className = "slug";
     const type = (workspace.types || []).find(t => t.type === r.type);
     const op = r.activeOperation;
-    let progress = "";
+    const approval = r.pendingApproval;
+    let progress = approval ? " · waiting for approval: " + approval.reasons.join("; ") : "";
     if (op) {
       progress = " · " + op.kind.toLowerCase() + " " + op.state.toLowerCase()
         + (op.attempts > 0 ? " (attempt " + op.attempts + " of " + op.maxAttempts + ")" : "")
@@ -422,7 +434,11 @@ function renderResources(resources) {
       item.append(sim);
     }
     item.append(state);
-    if (canWrite() && op && op.kind === "CREATE" && !op.cancelRequested) {
+    if (approval && (canAdmin() || (workspace.me && approval.requestedBy === workspace.me.id))) {
+      const withdraw = button("Withdraw", () => decideApproval(approval, "withdraw"), true);
+      withdraw.setAttribute("aria-label", "Withdraw the approval request for " + r.name);
+      item.append(withdraw);
+    } else if (canWrite() && op && op.kind === "CREATE" && !op.cancelRequested) {
       const cancel = button("Cancel", () => cancelOperation(op), true);
       cancel.setAttribute("aria-label", "Cancel creating " + r.name);
       item.append(cancel);
@@ -433,6 +449,94 @@ function renderResources(resources) {
     }
     return item;
   }));
+}
+
+function renderPolicy(view) {
+  const line = document.getElementById("policy-line");
+  const p = view && view.policy;
+  if (!p || view.isDefault) {
+    line.hidden = true;
+    return;
+  }
+  const parts = [];
+  if (p.allowedTypes) parts.push("types: " + p.allowedTypes.join(", "));
+  if (p.allowedImages) parts.push("images: " + p.allowedImages.join(", "));
+  if (p.maxVcpusPerVm) parts.push("max " + p.maxVcpusPerVm + " vCPUs per VM");
+  if (p.maxMemoryGbPerVm) parts.push("max " + p.maxMemoryGbPerVm + " GiB per VM");
+  const a = p.approval;
+  if (a && a.always) parts.push("every create needs an approval");
+  else if (a) {
+    const rules = [];
+    if (a.types && a.types.length) rules.push(a.types.join(", "));
+    if (a.vcpusAbove != null) rules.push("more than " + a.vcpusAbove + " vCPUs");
+    if (a.memoryGbAbove != null) rules.push("more than " + a.memoryGbAbove + " GiB");
+    if (rules.length) parts.push("approval needed for " + rules.join(" or "));
+  }
+  line.textContent = "Organization policy: " + (parts.length ? parts.join(" · ") : "no restrictions");
+  line.hidden = false;
+}
+
+function renderApprovals(requests) {
+  const area = document.getElementById("approval-area");
+  const pending = requests.filter(a => a.projectId === workspace.projectId);
+  area.hidden = pending.length === 0;
+  document.getElementById("approval-list").replaceChildren(...pending.map(a => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = (a.resourceName || "resource") + " · requested by " + memberLabel(a.requestedBy);
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    meta.textContent = a.resourceType + " · " + specSummary(a.spec) + " · " + a.reasons.join("; ")
+      + " · expires " + new Date(a.expiresAt).toLocaleString();
+    name.append(title, meta);
+    item.append(name);
+    const mine = workspace.me && a.requestedBy === workspace.me.id;
+    if (canAdmin() && !mine) {
+      const actions = document.createElement("span");
+      actions.className = "actions";
+      const approve = button("Approve", () => decideApproval(a, "approve"), true);
+      approve.classList.add("approve");
+      approve.setAttribute("aria-label", "Approve " + (a.resourceName || "request"));
+      const reject = button("Reject", () => decideApproval(a, "reject"), true);
+      reject.setAttribute("aria-label", "Reject " + (a.resourceName || "request"));
+      actions.append(approve, reject);
+      item.append(actions);
+    } else if (mine) {
+      const note = document.createElement("span");
+      note.className = "state";
+      note.textContent = "Another admin must decide";
+      item.append(note);
+    }
+    return item;
+  }));
+}
+
+async function decideApproval(approval, action) {
+  let body;
+  if (action === "reject") {
+    const reason = window.prompt("Why is this request rejected? The requester will see this reason.");
+    if (!reason || !reason.trim()) return;
+    body = JSON.stringify({ comment: reason.trim() });
+  } else if (action === "withdraw" && !window.confirm("Withdraw this approval request?")) {
+    return;
+  }
+  const response = await apiFetch("/api/v1/organizations/" + workspace.orgId + "/approvals/" + approval.id + "/" + action, {
+    method: "POST",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body
+  });
+  if (!response.ok) {
+    document.getElementById("resource-form-error").textContent = await problemText(response);
+  }
+  await loadResources();
+}
+
+async function loadMembers() {
+  const response = await apiFetch("/api/v1/organizations/" + workspace.orgId + "/members");
+  workspace.members = {};
+  if (response.ok) (await response.json()).forEach(m => { workspace.members[m.userId] = m.email || m.displayName; });
 }
 
 function renderQuotas(usage) {
@@ -469,8 +573,12 @@ async function loadResources() {
   const resources = await response.json();
   if (workspace.projectId !== projectAtStart) return; // the user switched project meanwhile
   renderResources(resources);
-  const quotas = await apiFetch("/api/v1/organizations/" + workspace.orgId + "/quotas");
+  const orgPath = "/api/v1/organizations/" + workspace.orgId;
+  const [quotas, policy, approvals] = await Promise.all([
+    apiFetch(orgPath + "/quotas"), apiFetch(orgPath + "/policy"), apiFetch(orgPath + "/approvals?state=PENDING")]);
   if (quotas.ok) renderQuotas(await quotas.json());
+  if (policy.ok) renderPolicy(await policy.json());
+  if (approvals.ok) renderApprovals(await approvals.json());
   // Create and delete run in the background: refresh until nothing is in flight.
   if (resources.some(r => IN_FLIGHT.includes(r.state) || r.activeOperation)) {
     workspace.pollTimer = setTimeout(loadResources, 1500);
@@ -644,6 +752,7 @@ async function loadSignedInView() {
   const response = await apiFetch("/api/v1/me");
   if (!response.ok) throw new Error("Could not load your account (" + response.status + ")");
   const me = await response.json();
+  workspace.me = me;
   renderAccount(me);
   renderOrganizations(me.organizations);
   document.getElementById("org-section").hidden = false;

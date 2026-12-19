@@ -49,7 +49,7 @@ public class CloudResource {
     }
 
     CloudResource(UUID organizationId, UUID projectId, String type, String name, ProviderAdapter provider,
-                  String spec, UUID createdBy) {
+                  String spec, UUID createdBy, boolean awaitingApproval) {
         this.id = UUID.randomUUID();
         this.organizationId = organizationId;
         this.projectId = projectId;
@@ -57,7 +57,7 @@ public class CloudResource {
         this.name = name;
         this.providerId = provider.id();
         this.simulated = provider.simulated();
-        this.state = ResourceState.REQUESTED;
+        this.state = awaitingApproval ? ResourceState.AWAITING_APPROVAL : ResourceState.REQUESTED;
         this.spec = spec;
         this.createdBy = createdBy;
         this.createdAt = Instant.now();

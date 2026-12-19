@@ -73,15 +73,16 @@ public class ProvisioningController {
     public record ResourceView(UUID id, UUID organizationId, UUID projectId, String type, String name, String provider,
                                boolean simulated, ResourceState state, Map<String, Object> spec, String providerResourceId,
                                String failureReason, UUID createdBy, Instant createdAt, Instant updatedAt,
-                               OperationView activeOperation) {
-        static ResourceView of(CloudResource r, ResourceOperation active) {
+                               OperationView activeOperation, ApprovalService.ApprovalView pendingApproval) {
+        static ResourceView of(CloudResource r, ResourceOperation active, ApprovalRequest approval) {
             return new ResourceView(r.getId(), r.getOrganizationId(), r.getProjectId(), r.getType(), r.getName(),
                 r.getProviderId(), r.isSimulated(), r.getState(), ProvisioningService.specOf(r), r.getProviderResourceId(),
-                r.getFailureReason(), r.getCreatedBy(), r.getCreatedAt(), r.getUpdatedAt(), OperationView.of(active));
+                r.getFailureReason(), r.getCreatedBy(), r.getCreatedAt(), r.getUpdatedAt(), OperationView.of(active),
+                ApprovalService.ApprovalView.of(approval, r));
         }
 
         static ResourceView of(ProvisioningService.Tracked t) {
-            return of(t.resource(), t.operation());
+            return of(t.resource(), t.operation(), t.approval());
         }
     }
 
@@ -113,7 +114,8 @@ public class ProvisioningController {
     }
 
     /**
-     * 202 Accepted: the resource is recorded and its CREATE operation queued; Location points at the operation.
+     * 202 Accepted: the resource is recorded and its CREATE operation queued (Location: the operation), or, when the
+     * policy requires an approval, the resource is AWAITING_APPROVAL (Location: the approval request).
      * A replay of an earlier request returns 200 with Idempotent-Replayed: true.
      */
     @PostMapping("/organizations/{organizationId}/projects/{projectId}/resources")
@@ -125,12 +127,15 @@ public class ProvisioningController {
                                         @Valid @RequestBody CreateResourceRequest request) {
         var created = provisioning.create(currentUser.resolve(jwt), organizationId, projectId, idempotencyKey,
             request.type(), request.name(), request.spec());
-        ResourceView view = ResourceView.of(created.resource(), created.operation());
+        ResourceView view = ResourceView.of(created.resource(), created.operation(), created.approval());
         if (created.replayed()) {
             return ResponseEntity.status(HttpStatus.OK).header("Idempotent-Replayed", "true").body(view);
         }
+        URI follow = created.operation() != null
+            ? URI.create(operationPath(organizationId, created.operation().getId()))
+            : URI.create("/api/v1/organizations/" + organizationId + "/approvals/" + created.approval().getId());
         return ResponseEntity.accepted()
-            .location(URI.create(operationPath(organizationId, created.operation().getId())))
+            .location(follow)
             .header("Content-Location", base(organizationId, projectId) + "/" + view.id())
             .body(view);
     }

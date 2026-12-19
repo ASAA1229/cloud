@@ -87,7 +87,7 @@ ROWS = [
     ("RES-03", "RES", "Asynchronous operations with retries, timeouts and cancellation", "Tested", "`src/main/java/com/asaa/cloud/provisioning/OperationWorker.java` (SKIP LOCKED claims, leases, call timeout, deadline, backoff); `OperationWorkerIT`; `RetryPolicyTest`", "Operations run one at a time per instance"),
     ("RES-04", "RES", "Idempotency keys on every mutating provisioning call", "Tested", "`Idempotency-Key` required on create; `ProvisioningIT` `idempotencyKeyReplaysAndRefusesADifferentRequest`; delete is idempotent", "-"),
     ("RES-05", "RES", "Validation, authorization and audit on every provisioning operation", "Tested", "`ProvisioningIT` `rolesAndTenantIsolationApplyToResources`, `invalidTypesAndSettingsGetProblemResponses`", "-"),
-    ("RES-06", "RES", "Quotas, policy checks and approvals", "In development", "Quotas done (see BIL-02)", "Policy checks and approvals not started"),
+    ("RES-06", "RES", "Quotas, policy checks and approvals", "Tested", "Quotas (BIL-02); `src/main/java/com/asaa/cloud/provisioning/ProvisioningPolicy.java`, `ApprovalService.java`; `PolicyApprovalIT`, `ProvisioningPolicyTest`", "Approvals need a second ADMIN (separation of duties)"),
 
     ("PRV-01", "PRV", "Provider adapter interface with capability discovery", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ProviderAdapter.java`; `GET /api/v1/providers`, `GET /api/v1/resource-types`", "-"),
     ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Tested", "`src/main/java/com/asaa/cloud/provisioning/LocalSimulatedProvider.java`: creates no infrastructure; every resource shows `simulated: true`", "Disable with ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false"),
