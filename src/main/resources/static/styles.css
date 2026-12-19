@@ -177,6 +177,17 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
 .quota-line .full { color: var(--warn); font-weight: 600; }
 .resource-list .state-REQUESTED, .resource-list .state-PROVISIONING, .resource-list .state-DELETING { color: var(--warn); background: rgba(242, 198, 109, .1); }
 
+/* ---------- Service accounts & API keys ---------- */
+.sa-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) auto; }
+.resource-list .state-DISABLED, .resource-list .state-REVOKED, .resource-list .state-EXPIRED { color: var(--muted); background: #1a2638; }
+.resource-list button.neutral:hover, .resource-list button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.secret-box { flex-direction: column; margin-top: 16px; border-color: rgba(242, 198, 109, .45); background: rgba(242, 198, 109, .08); color: var(--text-soft); }
+.secret-box code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 13px; }
+.secret-box .secret-value { display: block; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); overflow-wrap: anywhere; user-select: all; }
+.secret-box .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-secondary { background: transparent; color: var(--text-soft); border-color: var(--line-strong); }
+.btn-secondary:hover { background: var(--panel); color: #fff; }
+
 /* ---------- Roadmap ---------- */
 .roadmap { list-style: none; margin: 0; padding: 4px 18px; }
 .step { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
@@ -191,6 +202,7 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
 
 /* ---------- Tablet / phone ---------- */
 @media (max-width: 960px) {
+  .sa-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 50; width: min(84vw, 300px); transform: translateX(-100%); transition: transform .25s ease; box-shadow: 20px 0 40px -20px rgba(0, 0, 0, .8); padding-top: max(22px, env(safe-area-inset-top)); }
   body.nav-open .sidebar { transform: none; }
   body.nav-open { overflow: hidden; }
@@ -208,7 +220,7 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
   .main { gap: 24px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
   .stat { padding: 12px 10px; }
   .stat dd { font-size: 22px; }
-  .org-form, .ws-pickers { grid-template-columns: 1fr; }
+  .org-form, .sa-form, .ws-pickers { grid-template-columns: 1fr; }
   .resource-list li { flex-wrap: wrap; }
   .org-form button { margin-top: 4px; width: 100%; }
   .roadmap .pill { display: none; }

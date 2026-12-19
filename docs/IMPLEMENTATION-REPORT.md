@@ -32,7 +32,7 @@ ASAA Cloud today is a secured control-plane foundation plus a resource control p
 
 | Module | Progress | State |
 |---|---|---|
-| Identity and access management | 41% | OIDC + PKCE sign-in, mandatory TOTP, hardened realm, token validation tested; OIDC endpoints configurable for non-Keycloak providers. Passkey login, SSO, recovery, sessions, service accounts open |
+| Identity and access management | 41% | OIDC + PKCE sign-in, mandatory TOTP, hardened realm, token validation tested; OIDC endpoints configurable for non-Keycloak providers. Service accounts and API keys with console UI (IAM-10). Passkey login, SSO, recovery, sessions open |
 | Customer and organization management | 50% | Organizations and memberships tested. Customer categories, profile, rename/close open |
 | Tenant, hierarchy and project management | 56% | Organization > Project > Resource with tested API-layer isolation. Department and team levels, resource-layer isolation open |
 | Authorization (RBAC) | 33% | Four predefined roles, deny by default, tested. Custom roles and fine-grained permissions open |

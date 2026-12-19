@@ -233,6 +233,7 @@ function signedOutLocally(message) {
   document.getElementById("org-section").hidden = true;
   document.getElementById("workspace-section").hidden = true;
   clearTimeout(workspace.pollTimer);
+  resetServiceAccounts();
   renderAccount(null);
   showAuthError(message);
 }
@@ -352,12 +353,15 @@ async function renderWorkspace(organizations) {
   workspace.organizations = organizations;
   const section = document.getElementById("workspace-section");
   section.hidden = organizations.length === 0;
-  if (organizations.length === 0) return;
+  if (organizations.length === 0) {
+    resetServiceAccounts();
+    return;
+  }
   const select = document.getElementById("ws-org");
   if (!organizations.some(o => o.id === workspace.orgId)) workspace.orgId = organizations[0].id;
   select.replaceChildren(...organizations.map(o => option(o.id, o.name + " (" + o.role + ")")));
   select.value = workspace.orgId;
-  await loadProjects();
+  await Promise.all([loadProjects(), loadServiceAccounts()]);
 }
 
 async function loadProjects(selectId) {
@@ -738,6 +742,7 @@ function bindWorkspace() {
     workspace.orgId = event.target.value;
     workspace.projectId = null;
     loadProjects();
+    loadServiceAccounts();
   });
   document.getElementById("ws-project").addEventListener("change", event => {
     workspace.projectId = event.target.value;
@@ -746,6 +751,273 @@ function bindWorkspace() {
   document.getElementById("project-form").addEventListener("submit", createProject);
   document.getElementById("resource-form").addEventListener("submit", createResource);
   document.getElementById("resource-type").addEventListener("change", renderTypeFields);
+  bindServiceAccounts();
+}
+
+/* ---------- Service accounts & API keys (IAM-10) ---------- */
+// Admins and owners manage the organization's service accounts and their API keys. A new key's secret is
+// shown once, kept only in the page (never in storage), and removed from the page when dismissed.
+
+const serviceAccounts = { orgId: null, accountId: null, accounts: [] };
+
+function serviceAccountsPath() {
+  return "/api/v1/organizations/" + workspace.orgId + "/service-accounts";
+}
+
+function mutedItem(text) {
+  const item = document.createElement("li");
+  item.className = "muted";
+  item.textContent = text;
+  return item;
+}
+
+function shortDate(value) {
+  return value ? new Date(value).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" }) : "";
+}
+
+function stateChip(state) {
+  const chip = document.createElement("span");
+  chip.className = "state state-" + state;
+  chip.textContent = state;
+  return chip;
+}
+
+function hideSecret() {
+  document.getElementById("sa-secret").hidden = true;
+  document.getElementById("sa-secret-value").textContent = "";
+}
+
+function showSecret(secret) {
+  document.getElementById("sa-secret-value").textContent = secret;
+  const box = document.getElementById("sa-secret");
+  box.hidden = false;
+  document.getElementById("sa-secret-copy").textContent = "Copy";
+  box.scrollIntoView({ block: "nearest" });
+  document.getElementById("sa-secret-copy").focus();
+}
+
+function resetServiceAccounts() {
+  hideSecret();
+  serviceAccounts.orgId = null;
+  serviceAccounts.accountId = null;
+  serviceAccounts.accounts = [];
+  document.getElementById("sa-section").hidden = true;
+}
+
+async function loadServiceAccounts() {
+  const section = document.getElementById("sa-section");
+  const orgAtStart = workspace.orgId;
+  if (!canAdmin()) {
+    resetServiceAccounts();
+    return;
+  }
+  if (serviceAccounts.orgId !== orgAtStart) {
+    hideSecret();
+    serviceAccounts.accountId = null;
+    serviceAccounts.orgId = orgAtStart;
+  }
+  const org = workspace.organizations.find(o => o.id === orgAtStart);
+  setText("sa-org-name", org.name);
+  section.hidden = false;
+  const response = await apiFetch(serviceAccountsPath());
+  if (workspace.orgId !== orgAtStart) return; // the user switched organization meanwhile
+  if (!response.ok) {
+    document.getElementById("sa-list").replaceChildren(mutedItem(await problemText(response)));
+    document.getElementById("sa-keys").hidden = true;
+    return;
+  }
+  serviceAccounts.accounts = await response.json();
+  if (!serviceAccounts.accounts.some(a => a.id === serviceAccounts.accountId)) serviceAccounts.accountId = null;
+  renderServiceAccounts();
+  await loadApiKeys();
+}
+
+function renderServiceAccounts() {
+  const list = document.getElementById("sa-list");
+  if (serviceAccounts.accounts.length === 0) {
+    list.replaceChildren(mutedItem("No service accounts yet. Create one below to use the CLI or an SDK."));
+    return;
+  }
+  list.replaceChildren(...serviceAccounts.accounts.map(a => {
+    const item = document.createElement("li");
+    item.dataset.serviceAccountId = a.id;
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = a.name;
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    meta.textContent = [a.role || "no role", a.description, "created " + shortDate(a.createdAt),
+      a.disabledAt ? "disabled " + shortDate(a.disabledAt) : null].filter(Boolean).join(" · ");
+    name.append(title, meta);
+    item.append(name, stateChip(a.state));
+    const actions = document.createElement("span");
+    actions.className = "actions";
+    const keys = button("Keys", () => selectServiceAccount(a.id), true);
+    keys.classList.add("neutral");
+    keys.setAttribute("aria-label", "API keys of " + a.name);
+    keys.setAttribute("aria-pressed", String(a.id === serviceAccounts.accountId));
+    actions.append(keys);
+    if (a.state === "ACTIVE") {
+      const disable = button("Disable", () => disableServiceAccount(a), true);
+      disable.setAttribute("aria-label", "Disable " + a.name);
+      actions.append(disable);
+    }
+    item.append(actions);
+    return item;
+  }));
+}
+
+async function selectServiceAccount(accountId) {
+  serviceAccounts.accountId = serviceAccounts.accountId === accountId ? null : accountId;
+  document.getElementById("sa-key-form-error").textContent = "";
+  renderServiceAccounts();
+  await loadApiKeys();
+}
+
+async function loadApiKeys() {
+  const area = document.getElementById("sa-keys");
+  const account = serviceAccounts.accounts.find(a => a.id === serviceAccounts.accountId);
+  area.hidden = !account;
+  if (!account) return;
+  setText("sa-keys-title", "API keys of " + account.name);
+  document.getElementById("sa-key-form").hidden = account.state !== "ACTIVE";
+  const list = document.getElementById("sa-key-list");
+  const response = await apiFetch(serviceAccountsPath() + "/" + account.id + "/keys");
+  if (serviceAccounts.accountId !== account.id) return;
+  if (!response.ok) {
+    list.replaceChildren(mutedItem(await problemText(response)));
+    return;
+  }
+  const keys = await response.json();
+  if (keys.length === 0) {
+    list.replaceChildren(mutedItem(account.state === "ACTIVE" ? "No API keys yet." : "This account is disabled."));
+    return;
+  }
+  list.replaceChildren(...keys.map(k => {
+    const item = document.createElement("li");
+    item.dataset.keyId = k.id;
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = k.name;
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    meta.textContent = ["created " + shortDate(k.createdAt),
+      (k.state === "EXPIRED" ? "expired " : "expires ") + shortDate(k.expiresAt),
+      k.lastUsedAt ? "last used " + shortDate(k.lastUsedAt) : "never used",
+      k.revokedAt ? "revoked " + shortDate(k.revokedAt) : null].filter(Boolean).join(" · ");
+    name.append(title, meta);
+    item.append(name, stateChip(k.state));
+    if (k.state === "ACTIVE") {
+      const revoke = button("Revoke", () => revokeApiKey(account, k), true);
+      revoke.setAttribute("aria-label", "Revoke key " + k.name);
+      item.append(revoke);
+    }
+    return item;
+  }));
+}
+
+async function createServiceAccount(event) {
+  event.preventDefault();
+  const form = event.target;
+  const errorBox = document.getElementById("sa-form-error");
+  errorBox.textContent = "";
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    const description = form.elements.namedItem("saDescription").value.trim();
+    const response = await apiFetch(serviceAccountsPath(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: form.elements.namedItem("saName").value.trim(),
+        role: form.elements.namedItem("saRole").value,
+        description: description || null
+      })
+    });
+    if (!response.ok) {
+      errorBox.textContent = await problemText(response);
+      return;
+    }
+    const created = await response.json();
+    form.reset();
+    serviceAccounts.accountId = created.id;
+    await loadServiceAccounts();
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function disableServiceAccount(account) {
+  if (!window.confirm("Disable " + account.name + "? Its API keys stop working at once and it cannot be enabled again.")) return;
+  const response = await apiFetch(serviceAccountsPath() + "/" + account.id, { method: "DELETE" });
+  if (!response.ok) {
+    document.getElementById("sa-form-error").textContent = await problemText(response);
+  }
+  await loadServiceAccounts();
+}
+
+async function createApiKey(event) {
+  event.preventDefault();
+  const form = event.target;
+  const errorBox = document.getElementById("sa-key-form-error");
+  errorBox.textContent = "";
+  const accountId = serviceAccounts.accountId;
+  if (!accountId) return;
+  const days = Number(form.elements.namedItem("expiresInDays").value);
+  if (!Number.isInteger(days) || days < 1 || days > 365) {
+    errorBox.textContent = "Expiry must be a whole number of days from 1 to 365.";
+    return;
+  }
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    const response = await apiFetch(serviceAccountsPath() + "/" + accountId + "/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: form.elements.namedItem("keyName").value.trim(), expiresInDays: days })
+    });
+    if (!response.ok) {
+      errorBox.textContent = await problemText(response);
+      return;
+    }
+    const created = await response.json();
+    form.reset();
+    showSecret(created.secret);
+    await loadApiKeys();
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function revokeApiKey(account, key) {
+  if (!window.confirm("Revoke key " + key.name + " of " + account.name + "? Requests using it fail from now on.")) return;
+  const response = await apiFetch(serviceAccountsPath() + "/" + account.id + "/keys/" + key.id, { method: "DELETE" });
+  if (!response.ok) {
+    document.getElementById("sa-key-form-error").textContent = await problemText(response);
+  }
+  await loadApiKeys();
+}
+
+async function copySecret() {
+  const value = document.getElementById("sa-secret-value").textContent;
+  const copyButton = document.getElementById("sa-secret-copy");
+  try {
+    await navigator.clipboard.writeText(value);
+    copyButton.textContent = "Copied";
+  } catch (error) {
+    // Clipboard blocked: select the text so the user can copy it by hand.
+    window.getSelection().selectAllChildren(document.getElementById("sa-secret-value"));
+    copyButton.textContent = "Selected: copy it by hand";
+  }
+}
+
+function bindServiceAccounts() {
+  document.getElementById("sa-form").addEventListener("submit", createServiceAccount);
+  document.getElementById("sa-key-form").addEventListener("submit", createApiKey);
+  document.getElementById("sa-secret-copy").addEventListener("click", copySecret);
+  document.getElementById("sa-secret-done").addEventListener("click", hideSecret);
 }
 
 async function loadSignedInView() {
