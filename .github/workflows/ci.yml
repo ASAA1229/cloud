@@ -39,6 +39,15 @@ jobs:
         env:
           ASAA_REQUIRE_TS_SDK: 'true'
         run: ./mvnw --batch-mode --no-transfer-progress verify
+      # The CLI (DEV-05) is a separate, dependency-free build; CliEndToEndIT above already ran it against the API.
+      - name: Test and package the CLI
+        run: ./mvnw --batch-mode --no-transfer-progress -f cli/pom.xml verify
+      - name: Upload the CLI jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: asaa-cli
+          path: cli/target/asaa-cli.jar
+          if-no-files-found: error
       - name: Upload test reports and SBOM
         if: always()
         uses: actions/upload-artifact@v7
@@ -47,5 +56,6 @@ jobs:
           path: |
             target/surefire-reports/
             target/failsafe-reports/
+            cli/target/surefire-reports/
             target/classes/META-INF/sbom/application.cdx.json
           if-no-files-found: warn

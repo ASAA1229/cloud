@@ -130,7 +130,9 @@ ROWS = [
     ("DEV-03", "DEV", "Web console", "In development",
      "Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`)", "No automated UI test beyond sign-in; move to React + TypeScript + Vite"),
     ("DEV-04", "DEV", "Mobile app (React Native)", "Planned", "-", "Stage 5"),
-    ("DEV-05", "DEV", "CLI", "Planned", "-", "Unblocked by IAM-10 (API keys)"),
+    ("DEV-05", "DEV", "CLI", "Tested",
+     "`cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT`",
+     "Covers orgs/projects/resources/operations/approvals/audit; no service-account or policy commands yet; no installer"),
     ("DEV-06", "DEV", "SDKs", "Tested",
      "Java and TypeScript SDKs generated from the committed contract (`sdk/`); `SdkClientIT` drives the running "
      "service through both", "Publish to package registries; more languages on demand"),
