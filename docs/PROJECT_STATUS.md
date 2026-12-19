@@ -11,34 +11,34 @@ cloud is a long-term ASAA platform project. Current work is limited to a local c
 
 ## Progress
 
-**Current normalized requirements progress: 26.6%** across 95 registered requirements.
+**Current normalized requirements progress: 38.1%** across 86 registered requirements.
 
-The existing requirements traceability matrix records 66 planned, 6 in development, 3 implemented and 20 tested. For this report, the common evidence states map as follows: planned → NOT STARTED (0); in development → PARTIALLY COMPLETE (0.50); implemented → IMPLEMENTED BUT NOT VERIFIED (0.75); tested → VERIFIED COMPLETE (1.00).
+The existing requirements traceability matrix records 49 planned, 7 in development, 3 implemented and 27 tested. For this report, the common evidence states map as follows: planned → NOT STARTED (0); in development → PARTIALLY COMPLETE (0.50); implemented → IMPLEMENTED BUT NOT VERIFIED (0.75); tested → VERIFIED COMPLETE (1.00).
 
-Calculation: (66 × 0 + 6 × 0.50 + 3 × 0.75 + 20 × 1.00) / 95 = 26.6%. The traceability file's legacy 24% uses its earlier credit values and is retained as historical, not overwritten. No requirement is counted as security-validated, release-ready or production-ready.
+Calculation: (49 × 0 + 7 × 0.50 + 3 × 0.75 + 27 × 1.00) / 86 = 38.1%. The traceability file's legacy credit mapping remains preserved. No requirement is counted as security-validated, release-ready or production-ready.
 
 ## Component status
 
 | Module | Progress | State |
 |---|---:|---|
-| Identity and access management | 41% | PARTIALLY COMPLETE |
-| Customer and organization management | 50% | PARTIALLY COMPLETE |
-| Tenant, hierarchy and project management | 56% | PARTIALLY COMPLETE |
-| Authorization / RBAC | 33% | PARTIALLY COMPLETE |
-| Resource catalogue and provisioning | 0% | NOT STARTED |
-| Infrastructure provider adapters | 0% | NOT STARTED |
-| Compute | 0% | NOT STARTED |
-| Storage | 0% | NOT STARTED |
-| Networking | 0% | NOT STARTED |
-| Database services | 0% | NOT STARTED |
-| Application deployment | 0% | NOT STARTED |
-| AI infrastructure | 0% | NOT STARTED |
-| Developer platform and clients | 16% | PARTIALLY COMPLETE |
-| Marketplace | 0% | NOT STARTED |
-| Billing, metering and quotas | 0% | NOT STARTED |
-| Monitoring, observability and operations | 21% | PARTIALLY COMPLETE |
-| Security and audit | 52% | PARTIALLY COMPLETE |
-| Platform engineering, delivery and resilience | 32% | PARTIALLY COMPLETE |
+| Identity and access management | 45.5% | PARTIALLY COMPLETE |
+| Customer and organization management | 50.0% | PARTIALLY COMPLETE |
+| Tenant, hierarchy and project management | 62.5% | PARTIALLY COMPLETE |
+| Authorization / RBAC | 33.3% | PARTIALLY COMPLETE |
+| Resource catalogue and provisioning | 91.7% | PARTIALLY COMPLETE |
+| Infrastructure provider adapters | 50.0% | PARTIALLY COMPLETE |
+| Compute | 0.0% | NOT STARTED |
+| Storage | 0.0% | NOT STARTED |
+| Networking | 0.0% | NOT STARTED |
+| Database services | 0.0% | NOT STARTED |
+| Application deployment | 0.0% | NOT STARTED |
+| AI infrastructure | 0.0% | NOT STARTED |
+| Developer platform and clients | 18.8% | PARTIALLY COMPLETE |
+| Marketplace | 0.0% | NOT STARTED |
+| Billing, metering and quotas | 33.3% | PARTIALLY COMPLETE |
+| Monitoring, observability and operations | 25.0% | PARTIALLY COMPLETE |
+| Security and audit | 57.1% | PARTIALLY COMPLETE |
+| Platform engineering, delivery and resilience | 35.0% | PARTIALLY COMPLETE |
 
 ## Epic rollup
 
@@ -116,3 +116,11 @@ No paid infrastructure or service was activated. Owner-controlled branch promoti
 Four documentation-only commits advanced `new` to `58c89b1eaef9e6ab201988fc5c4b6d9d8903ff8f`; comparison confirms only the four authoritative Markdown tracking files changed. Documentation-head CI 49450225471, CodeQL 49450225525 and Compose smoke 49450225462 passed at 08:21–08:24 IST. No issue update or merge occurred. Issue #26 remains open; all five standard branches still report `protected=false`. The normalized 26.6% progress and six cloud-epic states remain unchanged.
 
 **Current-state snapshot (2026-12-16 08:50 IST):** PRs #28, #29 and #30 remain open; issue #26 remains open. No GitHub release or deployment is recorded. No paid infrastructure or external service was activated; cloud-service expansion remains NOT STARTED.
+
+
+## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
+
+- Previous-day activity: PR #31 (`new → dev`) and #32 (`dev → main`) opened at 23:58 IST; no commit, merge, issue change or release occurred within 2026-12-18. CI #76/#77 (runs 50360771430/50360776052), CodeQL #60/#61 (runs 50360771433/50360775808) and Compose smoke #65/#66 (runs 50360771405/50360776007) passed on the new/dev heads. Dependency Review #23/#24 (runs 50360771395/50360775768) failed HTTP 403; these results finalized after midnight. PRs #31/#32 merged at 00:46 IST on 2026-12-19, outside the window, without owner-authorization labels.
+- Current snapshot: main head `6767c02e` CI #90 / run 50395278098, CodeQL #74 / run 50395278056 and Compose smoke #79 / run 50395278439 passed at 03:18–03:20 IST. New head `56b7922b` (multi-cloud benchmark/capability backlog documentation, 03:31 IST) CI #93 / run 50397423050, CodeQL #77 / run 50397423006 and Compose smoke #82 / run 50397423034 passed. PR #38 remains open: CI #92 / run 50397366985, CodeQL #76 / run 50397366919 and Compose #81 / run 50397366886 passed, but Dependency Review #32 / run 50397366898 failed HTTP 403. Issues #26 (branch governance) and #39 remain open; #39 was created after the reporting window.
+- Vercel cloud-dashboard production deployment `dpl_HRzD61ox3mUiL3Ha25G1iw1ue9FD` is READY on main at 03:18 IST; preview `dpl_6UXWyskBzRDMKF3f3CHbYQgsBEqY` is READY on new at 03:31 IST. The static console rewrites `/api` to `asaa-cloud.onrender.com`; the Render blueprint says no service is created until the owner connects it, so API/runtime health is NOT VERIFIED.
+- The authoritative matrix has 86 requirements and normalized progress is recalculated to **38.1%** (49 NOT STARTED, 7 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED, 27 VERIFIED COMPLETE). All five standard branches remain unprotected; promotion PRs #31/#32/#34/#36 have empty labels, and cloud has no Organization-gates workflow/rulesets. No paid infrastructure/service was activated.
