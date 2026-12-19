@@ -265,7 +265,8 @@ class SdkClientIT {
             }
             Assumptions.abort("TypeScript SDK is not built; " + hint);
         }
-        ProcessBuilder builder = new ProcessBuilder("node", smoke.toString()).redirectErrorStream(true);
+        Path node = nodeExecutable();
+        ProcessBuilder builder = new ProcessBuilder(node.toString(), smoke.toAbsolutePath().toString()).redirectErrorStream(true);
         builder.environment().put("ASAA_CLOUD_URL", "http://localhost:" + port);
         builder.environment().put("ASAA_CLOUD_TOKEN_PREFIX", TOKEN_PREFIX);
         Process process = builder.start();
@@ -286,6 +287,25 @@ class SdkClientIT {
         String log = output.toString(StandardCharsets.UTF_8);
         assertThat(process.exitValue()).as(log).isZero();
         assertThat(log).contains("TypeScript SDK smoke: OK");
+    }
+
+    /** Node as an absolute path (NODE, else the first node on PATH), so no relative command is ever executed. */
+    private static Path nodeExecutable() {
+        String explicit = System.getenv("NODE");
+        if (explicit != null && Path.of(explicit).isAbsolute() && Files.isExecutable(Path.of(explicit))) {
+            return Path.of(explicit);
+        }
+        String name = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("win") ? "node.exe" : "node";
+        for (String dir : System.getenv().getOrDefault("PATH", "").split(java.io.File.pathSeparator)) {
+            if (dir.isBlank()) {
+                continue;
+            }
+            Path candidate = Path.of(dir).toAbsolutePath().resolve(name);
+            if (Files.isExecutable(candidate)) {
+                return candidate;
+            }
+        }
+        return fail("Node.js is required to run the TypeScript SDK smoke but was not found on PATH");
     }
 
     private static ApiException catchApi(Call<?> call) {
