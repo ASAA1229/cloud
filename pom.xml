@@ -73,6 +73,20 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- The CLI (cli/, its own build) is compiled into this project's tests only, so CliEndToEndIT can run
+                 the real CLI against the running API. It is never part of the server jar. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>cli-sources-for-tests</id>
+                        <phase>generate-test-sources</phase>
+                        <goals><goal>add-test-source</goal></goals>
+                        <configuration><sources><source>cli/src/main/java</source></sources></configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 </project>
