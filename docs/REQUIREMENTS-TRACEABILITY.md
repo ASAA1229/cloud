@@ -18,9 +18,9 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 42%** of 95 requirements (47 planned, 7 in development, 5 implemented, 36 tested).
+**Overall: 43%** of 96 requirements (47 planned, 7 in development, 5 implemented, 37 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **50%** (61 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **50%** (62 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **29%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
@@ -43,7 +43,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Marketplace (MKT) | 1 | 0 | 0% |
 | Billing, metering and quotas (BIL) | 3 | 2 | 67% |
 | Monitoring, observability and operations (OBS) | 7 | 2 | 36% |
-| Security and audit (SEC) | 14 | 7 | 61% |
+| Security and audit (SEC) | 15 | 8 | 63% |
 | Platform engineering, delivery and resilience (PLT) | 10 | 3 | 42% |
 
 ## Matrix
@@ -216,6 +216,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | SEC-11 | Secrets management | In development | No secrets in code; local-only defaults via environment | Secrets store (OpenBao, RP-4) |
 | SEC-12 | Threat model | Implemented | `docs/THREAT-MODEL.md` (draft) | Needs a human review to count as validated |
 | SEC-13 | Security testing (DAST, penetration test) | Planned | - | - |
+| SEC-15 | Audit log export for SIEM ingestion and external retention | Tested | `GET /api/v1/organizations/{id}/audit-events/export` (`src/main/java/com/asaa/cloud/tenancy/AuditExportController.java`): CSV or NDJSON, oldest first, resumable `afterId` cursor with `X-Next-After-Id`, window up to 366 days, ADMIN+, CSV formula neutralisation, every export audited; `AuditExportIT` (pagination mutation-checked), `AuditExportCsvTest` | Pull only: no push to a SIEM, no signed/hash-chained export, no retention policy or archive (STO-04) |
 | SEC-14 | Zero-trust service-to-service authentication (mTLS) | Planned | - | When there is more than one service |
 
 ### Platform engineering, delivery and resilience (PLT)

@@ -1534,6 +1534,135 @@
         "tags" : [ "Tenancy" ]
       }
     },
+    "/api/v1/organizations/{organizationId}/audit-events/export" : {
+      "get" : {
+        "description" : "Returns events in [from, to) with id > afterId, at most `limit` per page. When more remain, the X-Next-After-Id header gives the afterId for the next page. Defaults: the last 30 days. At most 366 days.",
+        "operationId" : "exportAuditEvents",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "csv (default) or ndjson",
+          "in" : "query",
+          "name" : "format",
+          "required" : false,
+          "schema" : {
+            "default" : "csv",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "afterId",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 1000,
+            "format" : "int32",
+            "maximum" : 10000,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/x-ndjson" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              },
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "One page of events",
+            "headers" : {
+              "X-Next-After-Id" : {
+                "description" : "Present when more events remain: pass it as afterId",
+                "style" : "simple"
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Export the audit trail as CSV or NDJSON, oldest first (ADMIN+)",
+        "tags" : [ "Tenancy" ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/members" : {
       "get" : {
         "operationId" : "listMembers",

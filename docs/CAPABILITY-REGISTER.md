@@ -16,7 +16,7 @@ A capability is **verified** only when its label is Real or Control-plane and ev
 
 ## Summary
 
-**Verified: 18 of 73 capabilities (25%)**. 0 Real, 22 Control-plane, 2 Simulated, 2 Prototype, 47 Missing.
+**Verified: 19 of 73 capabilities (26%)**. 0 Real, 23 Control-plane, 2 Simulated, 2 Prototype, 46 Missing.
 
 No capability is Real: ASAA Cloud does not yet provision any infrastructure for customers. Everything verified is control-plane foundation (identity, tenancy, policy, audit, provisioning engine, API/CLI/SDK).
 
@@ -24,7 +24,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 |---|---|---|---|---|---|---|---|
 | Organizations, hierarchy and tenancy (ORG) | 5 | 0 | 3 | 0 | 0 | 2 | 2 (40%) |
 | Identity and access (IAM) | 7 | 0 | 3 | 0 | 1 | 3 | 3 (43%) |
-| Governance, policy and audit (GOV) | 5 | 0 | 4 | 0 | 0 | 1 | 4 (80%) |
+| Governance, policy and audit (GOV) | 5 | 0 | 5 | 0 | 0 | 0 | 5 (100%) |
 | Compute and provisioning engine (CMP) | 8 | 0 | 2 | 1 | 0 | 5 | 2 (25%) |
 | Storage (STO) | 4 | 0 | 0 | 1 | 0 | 3 | 0 (0%) |
 | Networking (NET) | 6 | 0 | 0 | 0 | 1 | 5 | 0 (0%) |
@@ -69,7 +69,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | CLD-GOV-01 | Provisioning policy guardrails | Service control policies | Azure Policy | Security zones, quotas policies | Control-plane | RES-06 (Tested) | yes | Per-organization policies on type and settings |
 | CLD-GOV-02 | Approval workflow with separation of duties | Service Catalog constraints | Approvals in Azure DevOps/PIM | Resource Manager approvals | Control-plane | RES-06 (Tested) | yes | Second ADMIN must approve |
 | CLD-GOV-03 | Append-only audit trail incl. denied attempts | CloudTrail | Activity log | OCI Audit | Control-plane | SEC-01 (Tested) | yes | Sign-in events from the identity provider are not merged in |
-| CLD-GOV-04 | Audit log export for SIEM and retention | CloudTrail trails to S3 | Diagnostic settings export | Audit to Logging/Object Storage | Missing | - | no | Only a capped JSON list API exists |
+| CLD-GOV-04 | Audit log export for SIEM and retention | CloudTrail trails to S3 | Diagnostic settings export | Audit to Logging/Object Storage | Control-plane | SEC-15 (Tested) | yes | Pull-based CSV/NDJSON pages; no push delivery or tamper-evident signing |
 | CLD-GOV-05 | Quotas and service limits | Service Quotas | Subscription quotas | Service limits, quotas | Control-plane | BIL-02 (Tested) | yes | Overrides set in the database; no operator UI |
 
 ### Compute and provisioning engine (CMP)
