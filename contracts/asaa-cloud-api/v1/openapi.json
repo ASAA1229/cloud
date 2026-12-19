@@ -676,6 +676,76 @@
           }
         },
         "type" : "object"
+      },
+      "UsageLine" : {
+        "properties" : {
+          "billable" : {
+            "type" : "boolean"
+          },
+          "projectId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "providerId" : {
+            "type" : "string"
+          },
+          "resourceHours" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "resourceSeconds" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "resourceType" : {
+            "type" : "string"
+          },
+          "resources" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "simulated" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "UsageReport" : {
+        "properties" : {
+          "billableResourceSeconds" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "from" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UsageLine"
+            },
+            "type" : "array"
+          },
+          "note" : {
+            "type" : "string"
+          },
+          "organizationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "simulatedResourceSeconds" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "to" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
       }
     },
     "securitySchemes" : {
@@ -3381,6 +3451,96 @@
         },
         "summary" : "Revoke an API key; takes effect on the next request (a person with ADMIN+)",
         "tags" : [ "Service accounts" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/usage" : {
+      "get" : {
+        "description" : "Each resource counts from the moment it became ACTIVE until it was DELETED, clipped to the window. Defaults: from the start of the current UTC month to now; `to` is capped at now; at most 366 days. Lines from simulated providers are measured but never billable.",
+        "operationId" : "getUsage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Window start (ISO-8601 instant)",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Window end, exclusive (ISO-8601 instant)",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UsageReport"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Resource usage of an organization in [from, to) (ADMIN+)",
+        "tags" : [ "Metering" ]
       }
     },
     "/api/v1/platform/console-config" : {
