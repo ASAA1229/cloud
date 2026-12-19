@@ -6,7 +6,8 @@ COPY src ./src
 # whose inputs (contracts/, sdk/) are not copied into the image build.
 RUN mvn -B -Dmaven.test.skip=true -Dcodegen.skip=true package
 
-FROM eclipse-temurin:24-jre
+# Java 25 is the current LTS runtime (24 is out of support); the app is compiled for Java 21.
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 RUN useradd --system --uid 10001 appuser
 COPY --from=build /workspace/target/cloud-console-0.1.0-SNAPSHOT.jar app.jar

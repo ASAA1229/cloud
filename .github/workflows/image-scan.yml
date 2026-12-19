@@ -1,0 +1,48 @@
+name: ASAA Cloud image scan
+
+# SEC-08: builds the container image and scans it (OS packages and the app's Java libraries) with Trivy.
+# Fails on CRITICAL or HIGH vulnerabilities that have a fix available. Trivy runs from its official image at a pinned
+# version (no third-party GitHub Action). Weekly runs catch new advisories against unchanged code.
+on:
+  push:
+    branches: [new, dev, main]
+  pull_request:
+    branches: [new, dev, main]
+  schedule:
+    - cron: '41 4 * * 1'
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Build image
+        run: docker build --pull -t asaa-cloud:scan .
+      - name: Scan image (report)
+        # Full report of every severity, kept as an artifact for review.
+        run: |
+          mkdir -p scan
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/scan:/out" "$TRIVY_IMAGE" \
+            image --scanners vuln --format json --output /out/trivy-report.json asaa-cloud:scan
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" \
+            image --scanners vuln --format table asaa-cloud:scan | tee scan/trivy-report.txt
+      - name: Gate on fixable CRITICAL and HIGH
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore:/.trivyignore:ro" "$TRIVY_IMAGE" \
+            image --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --ignorefile /.trivyignore --exit-code 1 \
+            asaa-cloud:scan
+      - name: Upload scan report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-scan-report
+          path: scan/
+          if-no-files-found: warn
