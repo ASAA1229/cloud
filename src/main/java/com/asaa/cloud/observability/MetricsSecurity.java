@@ -43,9 +43,8 @@ public class MetricsSecurity {
             }))
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .requestCache(cache -> cache.disable())
-            // Read-only GET with a bearer header, no cookies or sessions: CSRF does not apply.
-            .csrf(csrf -> csrf.disable());
+            // CSRF protection stays on: scrapes are GETs, which it never blocks, and nothing else is served here.
+            .requestCache(cache -> cache.disable());
         return http.build();
     }
 }
