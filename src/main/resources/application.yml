@@ -13,6 +13,9 @@ spring:
     enabled: true
 asaa:
   cloud:
+    metrics:
+      # Bearer token Prometheus must send to /actuator/prometheus (at least 32 characters). Empty = endpoint closed.
+      scrape-token: ${ASAA_METRICS_SCRAPE_TOKEN:}
     oidc:
       # OIDC provider that issues access tokens (for example a Keycloak realm URL). Empty = every token is rejected.
       issuer-uri: ${ASAA_CLOUD_OIDC_ISSUER_URI:}
@@ -72,11 +75,20 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # prometheus (OBS-03) answers only with the scrape token below; see MetricsSecurity.
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+  metrics:
+    tags:
+      application: asaa-cloud
+    distribution:
+      # Latency histograms for the dashboard's p95 panels (bucketed by endpoint template, not by id).
+      percentiles-histogram:
+        http.server.requests: true
+        asaa.provisioning.operation.duration: true
 logging:
   pattern:
     # Every log line carries the request's correlation id (X-Request-Id, set in MDC by RequestIdFilter; ASAA ecosystem

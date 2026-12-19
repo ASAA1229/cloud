@@ -22,6 +22,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.audit.AuditService;
+import com.asaa.cloud.observability.PlatformMetrics;
 
 /**
  * Runs queued provisioning operations (RES-03). Each operation is handled in three steps so no database
@@ -49,16 +50,19 @@ class OperationWorker {
     private final ResourceCatalog catalog;
     private final OperationSettings settings;
     private final AuditService audit;
+    private final PlatformMetrics metrics;
     private final TransactionTemplate tx;
     private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
 
     OperationWorker(ResourceOperationRepository operations, CloudResourceRepository resources, ResourceCatalog catalog,
-                    OperationSettings settings, AuditService audit, PlatformTransactionManager transactionManager) {
+                    OperationSettings settings, AuditService audit, PlatformMetrics metrics,
+                    PlatformTransactionManager transactionManager) {
         this.operations = operations;
         this.resources = resources;
         this.catalog = catalog;
         this.settings = settings;
         this.audit = audit;
+        this.metrics = metrics;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -171,6 +175,7 @@ class OperationWorker {
             op.isCancelRequested(), now, op.getDeadlineAt(), settings.backoff(op.getAttempts()));
         if (decision.action() == RetryPolicy.Action.RETRY) {
             op.retryAt(decision.retryAt(), decision.reason());
+            metrics.operationRetried(op.getKind().name());
             return;
         }
         if (decision.action() == RetryPolicy.Action.SUCCEED) {
@@ -180,6 +185,7 @@ class OperationWorker {
                 resource.moveTo(ResourceState.DELETED);
             }
             op.finish(OperationState.SUCCEEDED, decision.reason());
+            metrics.operationFinished(op.getKind().name(), "SUCCEEDED", op.getCreatedAt(), op.getFinishedAt());
             audit.success(null, op.getOrganizationId(),
                 op.getKind() == OperationKind.CREATE ? "resource.provisioned" : "resource.deprovisioned",
                 "resource", resource.getId());
@@ -191,6 +197,7 @@ class OperationWorker {
     /** Ends an operation as FAILED or CANCELLED; the resource becomes FAILED with the reason. */
     private void settle(ResourceOperation op, CloudResource resource, RetryPolicy.Action action, String reason) {
         op.finish(action == RetryPolicy.Action.CANCEL ? OperationState.CANCELLED : OperationState.FAILED, reason);
+        metrics.operationFinished(op.getKind().name(), op.getState().name(), op.getCreatedAt(), op.getFinishedAt());
         if (resource.getState().canTransitionTo(ResourceState.FAILED)) {
             resource.markFailed(reason);
         }

@@ -17,6 +17,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 
 import com.asaa.cloud.identity.AppUser;
+import com.asaa.cloud.observability.PlatformMetrics;
 
 /**
  * Authenticates {@code Authorization: Bearer asaa_sk_...} API keys (IAM-10). On success the request carries the same
@@ -36,9 +37,11 @@ public class ApiKeyAuthenticationManager implements AuthenticationManager {
     private static final byte[] DUMMY_HASH = ApiKeySecret.hash("not-a-real-secret");
 
     private final JdbcClient jdbc;
+    private final PlatformMetrics metrics;
 
-    public ApiKeyAuthenticationManager(JdbcClient jdbc) {
+    public ApiKeyAuthenticationManager(JdbcClient jdbc, PlatformMetrics metrics) {
         this.jdbc = jdbc;
+        this.metrics = metrics;
     }
 
     private record KeyRow(UUID keyId, byte[] secretHash, Instant expiresAt, Instant revokedAt, Instant lastUsedAt,
@@ -47,6 +50,17 @@ public class ApiKeyAuthenticationManager implements AuthenticationManager {
 
     @Override
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
+        try {
+            Authentication result = check(authentication);
+            metrics.apiKeyAuthentication(true);
+            return result;
+        } catch (AuthenticationException e) {
+            metrics.apiKeyAuthentication(false);
+            throw e;
+        }
+    }
+
+    private Authentication check(Authentication authentication) {
         if (!(authentication instanceof BearerTokenAuthenticationToken bearer)) {
             throw new InvalidBearerTokenException("Unsupported credentials");
         }

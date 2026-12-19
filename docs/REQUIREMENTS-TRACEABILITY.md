@@ -18,9 +18,9 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 39%** of 95 requirements (50 planned, 7 in development, 5 implemented, 33 tested).
+**Overall: 40%** of 95 requirements (49 planned, 7 in development, 5 implemented, 34 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **46%** (61 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **48%** (61 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **26%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
@@ -42,7 +42,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Developer platform and clients (DEV) | 8 | 4 | 53% |
 | Marketplace (MKT) | 1 | 0 | 0% |
 | Billing, metering and quotas (BIL) | 3 | 1 | 33% |
-| Monitoring, observability and operations (OBS) | 7 | 1 | 21% |
+| Monitoring, observability and operations (OBS) | 7 | 2 | 36% |
 | Security and audit (SEC) | 14 | 6 | 54% |
 | Platform engineering, delivery and resilience (PLT) | 10 | 3 | 42% |
 
@@ -193,7 +193,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 |---|---|---|---|---|
 | OBS-01 | Health and readiness probes | Tested | `CloudApplicationIT` `healthIsUp`; Compose smoke workflow | - |
 | OBS-02 | Request correlation ids in responses and logs | Implemented | `src/main/java/com/asaa/cloud/web/RequestIdFilter.java`; `X-Request-Id` response header asserted in `CloudApplicationIT`; log pattern in `application.yml` | Test that the id reaches the logs; propagate to traces |
-| OBS-03 | Metrics (Prometheus) and dashboards (Grafana) | Planned | - | - |
+| OBS-03 | Metrics (Prometheus) and dashboards (Grafana) | Tested | `src/main/java/com/asaa/cloud/observability/` (token-protected /actuator/prometheus, provisioning + API-key metrics); `ops/` Compose profile with Prometheus, alert rules, Grafana dashboard; `MetricsIT`, `MetricsSecurityTest`, CI `observability-smoke`; docs/OBSERVABILITY.md | Local Compose stack only; alerts evaluated but not delivered (OBS-05) |
 | OBS-04 | Distributed tracing (OpenTelemetry) | Planned | - | - |
 | OBS-05 | Centralized logging and alerting | Planned | - | - |
 | OBS-06 | Support and administration (operator console) | Planned | - | - |

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.asaa.cloud.audit.AuditService;
+import com.asaa.cloud.observability.PlatformMetrics;
 import com.asaa.cloud.identity.AppUser;
 import com.asaa.cloud.tenancy.Project;
 import com.asaa.cloud.tenancy.Role;
@@ -49,11 +50,12 @@ public class ProvisioningService {
     private final TenantAccess access;
     private final TenancyService tenancy;
     private final AuditService audit;
+    private final PlatformMetrics metrics;
 
     ProvisioningService(ResourceCatalog catalog, CloudResourceRepository resources, IdempotencyRecordRepository idempotency,
                         ResourceOperationRepository operations, QuotaService quotas, PolicyService policies,
                         ApprovalService approvals, OperationSettings settings,
-                        TenantAccess access, TenancyService tenancy, AuditService audit) {
+                        TenantAccess access, TenancyService tenancy, AuditService audit, PlatformMetrics metrics) {
         this.catalog = catalog;
         this.resources = resources;
         this.idempotency = idempotency;
@@ -65,6 +67,7 @@ public class ProvisioningService {
         this.access = access;
         this.tenancy = tenancy;
         this.audit = audit;
+        this.metrics = metrics;
     }
 
     /** A resource with its active operation and pending approval request, if any. */
@@ -243,6 +246,7 @@ public class ProvisioningService {
         }
         if (op.getState() == OperationState.PENDING) {
             op.finish(OperationState.CANCELLED, "Cancelled by request before the provider finished");
+            metrics.operationFinished(op.getKind().name(), "CANCELLED", op.getCreatedAt(), op.getFinishedAt());
             CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
             resource.markFailed("Cancelled by request");
         } else {
