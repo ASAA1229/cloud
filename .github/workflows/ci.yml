@@ -10,6 +10,18 @@ permissions:
   contents: read
 
 jobs:
+  # The traceability matrix and capability register are generated; fail when a table changed without regenerating.
+  generated-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Regenerate and compare
+        run: |
+          python3 scripts/traceability.py docs/REQUIREMENTS-TRACEABILITY.md
+          python3 scripts/capability_register.py docs/CAPABILITY-REGISTER.md
+          git diff --exit-code -- docs/REQUIREMENTS-TRACEABILITY.md docs/CAPABILITY-REGISTER.md
+
   verify:
     runs-on: ubuntu-latest
     steps:
