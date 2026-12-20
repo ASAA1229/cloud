@@ -18,9 +18,9 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 43%** of 96 requirements (47 planned, 7 in development, 5 implemented, 37 tested).
+**Overall: 44%** of 96 requirements (46 planned, 7 in development, 5 implemented, 38 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **50%** (62 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **52%** (62 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **29%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
@@ -44,7 +44,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | Billing, metering and quotas (BIL) | 3 | 2 | 67% |
 | Monitoring, observability and operations (OBS) | 7 | 2 | 36% |
 | Security and audit (SEC) | 15 | 8 | 63% |
-| Platform engineering, delivery and resilience (PLT) | 10 | 3 | 42% |
+| Platform engineering, delivery and resilience (PLT) | 10 | 4 | 52% |
 
 ## Matrix
 
@@ -231,5 +231,5 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | PLT-06 | Failure and recovery testing | In development | Compose smoke: container restart and data persistence | Fault injection in provisioning |
 | PLT-07 | Deployment to a non-local environment | Implemented | `render.yaml` (Render free tier, Neon free PostgreSQL, deploys `main`) and Vercel console (`src/main/resources/static/vercel.json`, `/api` proxied to Render); health and overview answered 200 when checked by hand at 2026-12-18 22:30 UTC; `ops/oracle/` edge kit (Caddy + Let's Encrypt on an Oracle Always Free VM for JARVIS and Configuration, validated by `scripts/edge-smoke.sh`) | Oracle VM not created yet (owner step), so the edge kit has not run on Oracle; no automated deployment check; later manual checks got 502 and timeouts (free tier sleeps; not diagnosed); provisioning (`new` only) not yet promoted to `main` |
 | PLT-08 | Regions, availability zones, disaster recovery | Planned | - | - |
-| PLT-09 | Backups with tested restore | Planned | - | - |
+| PLT-09 | Backups with tested restore | Tested | `scripts/db-backup.sh` (custom-format dump + SHA-256 + manifest of schema version and row counts), `scripts/db-restore.sh` (checksum check, refuses a non-empty target, manifest comparison); CI job `backup-restore-drill` (`scripts/backup-restore-drill.sh`): seed, backup, destroy the volume, restore, application starts on restored data; tampered dump and restore-over-data refused; runbook `docs/BACKUP-AND-RESTORE.md` | No schedule (hosted preview never backed up by ASAA); dumps unencrypted (SEC-10); no off-site copy; no point-in-time recovery |
 | PLT-10 | Read-only integration with other ASAA projects | Planned | - | Stage 5; no source copying |

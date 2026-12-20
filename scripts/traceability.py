@@ -196,7 +196,9 @@ ROWS = [
      "Compose smoke: container restart and data persistence", "Fault injection in provisioning"),
     ("PLT-07", "PLT", "Deployment to a non-local environment", "Implemented", "`render.yaml` (Render free tier, Neon free PostgreSQL, deploys `main`) and Vercel console (`src/main/resources/static/vercel.json`, `/api` proxied to Render); health and overview answered 200 when checked by hand at 2026-12-18 22:30 UTC; `ops/oracle/` edge kit (Caddy + Let's Encrypt on an Oracle Always Free VM for JARVIS and Configuration, validated by `scripts/edge-smoke.sh`)", "Oracle VM not created yet (owner step), so the edge kit has not run on Oracle; no automated deployment check; later manual checks got 502 and timeouts (free tier sleeps; not diagnosed); provisioning (`new` only) not yet promoted to `main`"),
     ("PLT-08", "PLT", "Regions, availability zones, disaster recovery", "Planned", "-", "-"),
-    ("PLT-09", "PLT", "Backups with tested restore", "Planned", "-", "-"),
+    ("PLT-09", "PLT", "Backups with tested restore", "Tested",
+     "`scripts/db-backup.sh` (custom-format dump + SHA-256 + manifest of schema version and row counts), `scripts/db-restore.sh` (checksum check, refuses a non-empty target, manifest comparison); CI job `backup-restore-drill` (`scripts/backup-restore-drill.sh`): seed, backup, destroy the volume, restore, application starts on restored data; tampered dump and restore-over-data refused; runbook `docs/BACKUP-AND-RESTORE.md`",
+     "No schedule (hosted preview never backed up by ASAA); dumps unencrypted (SEC-10); no off-site copy; no point-in-time recovery"),
     ("PLT-10", "PLT", "Read-only integration with other ASAA projects", "Planned", "-", "Stage 5; no source copying"),
 ]
 
