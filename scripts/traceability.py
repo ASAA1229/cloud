@@ -132,7 +132,7 @@ ROWS = [
     ("DEV-04", "DEV", "Mobile app (React Native)", "Planned", "-", "Stage 5"),
     ("DEV-05", "DEV", "CLI", "Tested",
      "`cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT`",
-     "Covers orgs/projects/resources/operations/approvals/audit; no service-account or policy commands yet; no installer"),
+     "Covers orgs/projects/resources/operations/approvals/audit/usage; no service-account or policy commands yet; no installer"),
     ("DEV-06", "DEV", "SDKs", "Tested",
      "Java and TypeScript SDKs generated from the committed contract (`sdk/`); `SdkClientIT` drives the running "
      "service through both", "Publish to package registries; more languages on demand"),
@@ -141,7 +141,9 @@ ROWS = [
 
     ("MKT-01", "MKT", "Marketplace (official, third-party, community, paid, free, private)", "Planned", "-", "-"),
 
-    ("BIL-01", "BIL", "Usage metering", "Planned", "-", "Stage 6"),
+    ("BIL-01", "BIL", "Usage metering", "Tested",
+     "`src/main/java/com/asaa/cloud/metering/` append-only ledger (V6 migration: START at ACTIVE, STOP at DELETED, written in the worker's transaction; unique per resource; UPDATE refused by a trigger); `GET /api/v1/organizations/{id}/usage` (ADMIN+, window clipping, simulated lines never billable); CLI `usage get`; `UsageMeteringIT` (mutation-checked), `MainTest`",
+     "Measures resource lifetime only; size dimensions (vCPU-hours, GB-months) need real adapters; no console view; no prices (BIL-03)"),
     ("BIL-02", "BIL", "Quotas", "Tested", "`src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota`", "Overrides are set in the database; no operator UI yet"),
     ("BIL-03", "BIL", "Billing and subscriptions", "Planned", "-", "Only after usage is measurable"),
 
@@ -184,7 +186,7 @@ ROWS = [
     ("PLT-02", "PLT", "Local lab: app + PostgreSQL + Keycloak in Docker Compose; health, restart, persistence, safe binding", "Tested",
      "`scripts/compose-smoke.sh` via `.github/workflows/compose-smoke.yml`", "Phone LAN test (manual)"),
     ("PLT-03", "PLT", "Database migrations (Flyway) applied and validated", "Tested",
-     "Every `*IT` applies all migrations (V1..V5) to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test with data from an older schema"),
+     "Every `*IT` applies all migrations (V1..V6) to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test with data from an older schema"),
     ("PLT-04", "PLT", "Promotion flow new > dev > main", "Implemented", "`dev` and `main` exist; promotions via PRs #31/#32 and #34/#36; CI runs on all three branches", "Not enforced: branches unprotected, no required checks or owner-authorization gate (issue #26)"),
     ("PLT-05", "PLT", "Performance and load testing", "Planned", "-", "-"),
     ("PLT-06", "PLT", "Failure and recovery testing", "In development",

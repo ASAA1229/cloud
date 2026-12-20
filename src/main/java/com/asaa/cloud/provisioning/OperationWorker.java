@@ -22,6 +22,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.audit.AuditService;
+import com.asaa.cloud.metering.UsageLedger;
 import com.asaa.cloud.observability.PlatformMetrics;
 
 /**
@@ -51,11 +52,12 @@ class OperationWorker {
     private final OperationSettings settings;
     private final AuditService audit;
     private final PlatformMetrics metrics;
+    private final UsageLedger usage;
     private final TransactionTemplate tx;
     private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
 
     OperationWorker(ResourceOperationRepository operations, CloudResourceRepository resources, ResourceCatalog catalog,
-                    OperationSettings settings, AuditService audit, PlatformMetrics metrics,
+                    OperationSettings settings, AuditService audit, PlatformMetrics metrics, UsageLedger usage,
                     PlatformTransactionManager transactionManager) {
         this.operations = operations;
         this.resources = resources;
@@ -63,6 +65,7 @@ class OperationWorker {
         this.settings = settings;
         this.audit = audit;
         this.metrics = metrics;
+        this.usage = usage;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -179,10 +182,14 @@ class OperationWorker {
             return;
         }
         if (decision.action() == RetryPolicy.Action.SUCCEED) {
+            // Metering (BIL-01) is written in this transaction, so usage and resource state always agree.
             if (op.getKind() == OperationKind.CREATE) {
                 resource.markActive(outcome.providerResourceId());
+                usage.start(resource.getOrganizationId(), resource.getProjectId(), resource.getId(), resource.getType(),
+                    resource.getProviderId(), resource.isSimulated(), resource.getUpdatedAt());
             } else {
                 resource.moveTo(ResourceState.DELETED);
+                usage.stop(resource.getId(), resource.getUpdatedAt());
             }
             op.finish(OperationState.SUCCEEDED, decision.reason());
             metrics.operationFinished(op.getKind().name(), "SUCCEEDED", op.getCreatedAt(), op.getFinishedAt());

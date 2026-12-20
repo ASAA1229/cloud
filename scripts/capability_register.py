@@ -152,7 +152,8 @@ CAPABILITIES = [
     ("CLD-MKT-02", "Curated service catalogue of resource types", "Service Catalog", "Managed applications",
      "Service Catalog", "Control-plane", ["RES-01"], "Two types, both simulated"),
 
-    ("CLD-BIL-01", "Usage metering", "Cost and Usage Report", "Usage details", "Usage reports", "Missing", ["BIL-01"], "-"),
+    ("CLD-BIL-01", "Usage metering ledger and usage report", "Cost and Usage Report", "Usage details", "Usage reports",
+     "Control-plane", ["BIL-01"], "Resource-seconds per project/type/provider; simulated usage labelled and never billable"),
     ("CLD-BIL-02", "Pricing, invoices and subscriptions", "Billing console", "Cost Management + Billing",
      "Billing and payments", "Missing", ["BIL-03"], "Only after usage is measurable"),
     ("CLD-BIL-03", "Budgets, cost alerts and cost explorer", "Budgets, Cost Explorer", "Budgets, cost analysis",
