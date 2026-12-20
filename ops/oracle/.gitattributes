@@ -1,0 +1,4 @@
+# These files are copied to the Linux VM as they are checked out: keep LF endings even with core.autocrlf=true.
+*.sh text eol=lf
+*.yaml text eol=lf
+*.ps1 text eol=crlf

@@ -191,6 +191,19 @@ class MainTest {
     }
 
     @Test
+    void usageShowsTotalsAndLabelsSimulatedLines() {
+        routes.put("GET /api/v1/organizations/" + ORG + "/usage", (x, s) -> reply(x, 200, "application/json",
+            "{\"from\":\"2026-12-01T00:00:00Z\",\"to\":\"2026-12-02T00:00:00Z\",\"unit\":\"resource-seconds\","
+                + "\"billableResourceSeconds\":0,\"simulatedResourceSeconds\":7200,\"lines\":[{\"resourceType\":\"compute.vm\","
+                + "\"providerId\":\"local-simulator\",\"simulated\":true,\"billable\":false,\"resources\":1,\"resourceHours\":2.0}]}"));
+        assertEquals(0, run("usage", "get", "--org", ORG, "--from", "2026-12-01T00:00:00Z", "--to", "2026-12-02T00:00:00Z"));
+        assertEquals("from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z", seen.get(seen.size() - 1).query());
+        assertTrue(stdout().contains("simulatedResourceSeconds"));
+        assertTrue(stdout().contains("local-simulator"));
+        assertEquals(2, run("usage", "get", "--org", ORG, "--from", "yesterday"));
+    }
+
+    @Test
     void unreachableApiExitsWithFour() {
         server.stop(0);
         assertEquals(4, run(Map.of("ASAA_API_URL", url()), "orgs", "list"));

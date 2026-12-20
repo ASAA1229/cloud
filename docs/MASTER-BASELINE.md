@@ -912,7 +912,6 @@ Observed from a read-only look at the workspace on 2026-12-12. **None of these r
 | **JARVIS** (`jarvis-core`, v0.1.0) | Core assistant, Android app, browser and VS Code extensions, knowledge base, perf/compat suites | Future "assistant for cloud operations" through a published API (natural-language status and troubleshooting); optional hosting if its owner opts in |
 | **Templates** (`asaa-templates`, v0.1.0) | Apps (api/web), catalogue, contracts package, tools | One-click template marketplace (FR-SAS-4) through its published catalogue/API |
 | **Configuration** | Identity (realm + compose), policy (approved dependencies, audit, data-locality, install/import policies), environments, platform server/web, agent | Ideas only: identity-realm experience, dependency-approval ledger and data-locality policy concepts |
-| **Portfolio** | TanStack Start site, Playwright e2e, Cloudflare Wrangler config | Public marketing/status presence later; e2e test patterns |
 | **organization** (`@asaa/organization-governance`) | Governance registry, validators, evidence, secret-scan allowlist, dashboard | Governance gates, evidence-based status tracking (§23), secret-scanning policy |
 
 Cloud outages must never stop an existing project from building or running, and no project's schedule is delayed to speed up cloud work.

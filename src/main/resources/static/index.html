@@ -162,6 +162,62 @@
           </div>
         </section>
 
+        <section id="sa-section" class="block" aria-labelledby="sa-title" hidden>
+          <div class="block-head">
+            <div><h2 id="sa-title">Service accounts &amp; API keys</h2><p>Identities for the CLI, SDKs and automation in <strong id="sa-org-name"></strong>. Only admins and owners manage them.</p></div>
+          </div>
+          <div class="card panel">
+            <div id="sa-secret" class="alert secret-box" role="status" hidden>
+              <p><strong>Copy this API key now.</strong> It is shown only once and cannot be retrieved again. Use it as <code>ASAA_API_KEY</code> for the CLI or as <code>Authorization: Bearer</code> for the API.</p>
+              <code id="sa-secret-value" class="secret-value"></code>
+              <div class="actions">
+                <button type="button" id="sa-secret-copy" class="btn btn-primary">Copy</button>
+                <button type="button" id="sa-secret-done" class="btn btn-secondary">I have stored it</button>
+              </div>
+            </div>
+            <ul id="sa-list" class="org-list resource-list" aria-live="polite"></ul>
+            <div id="sa-keys" class="approval-area" hidden>
+              <p class="form-title" id="sa-keys-title">API keys</p>
+              <ul id="sa-key-list" class="org-list resource-list" aria-live="polite"></ul>
+              <form id="sa-key-form" class="org-form" novalidate>
+                <p class="form-title"><svg><use href="#i-plus"/></svg>New API key</p>
+                <div class="field">
+                  <label for="sa-key-name">Key name</label>
+                  <input id="sa-key-name" name="keyName" required maxlength="100" placeholder="ci-pipeline" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="sa-key-days">Expires in (days)</label>
+                  <input id="sa-key-days" name="expiresInDays" type="number" min="1" max="365" step="1" value="90" inputmode="numeric" required aria-describedby="sa-key-days-hint">
+                  <small id="sa-key-days-hint">1–365 days; at most 2 active keys per account.</small>
+                </div>
+                <button type="submit" class="btn btn-primary">Create key</button>
+                <p id="sa-key-form-error" class="form-error" role="alert"></p>
+              </form>
+            </div>
+            <form id="sa-form" class="org-form sa-form" novalidate>
+              <p class="form-title"><svg><use href="#i-plus"/></svg>New service account</p>
+              <div class="field">
+                <label for="sa-name">Name</label>
+                <input id="sa-name" name="saName" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="deploy-bot" autocomplete="off" autocapitalize="none" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="sa-role">Role</label>
+                <select id="sa-role" name="saRole">
+                  <option value="VIEWER">Viewer: read only</option>
+                  <option value="MEMBER" selected>Member: create and delete resources</option>
+                  <option value="ADMIN">Admin: also policy and audit log</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sa-description">Description (optional)</label>
+                <input id="sa-description" name="saDescription" maxlength="500" placeholder="Deploys from CI" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary">Create service account</button>
+              <p id="sa-form-error" class="form-error" role="alert"></p>
+            </form>
+          </div>
+        </section>
+
         <section class="block" aria-labelledby="roadmap-title">
           <div class="block-head">
             <div><h2 id="roadmap-title">Build roadmap</h2><p>Capabilities are enabled in safe, testable increments.</p></div>
