@@ -26,3 +26,8 @@ updates:
     target-branch: new
     schedule:
       interval: weekly
+  - package-ecosystem: docker-compose
+    directory: /ops/oracle
+    target-branch: new
+    schedule:
+      interval: weekly

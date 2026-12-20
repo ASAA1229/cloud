@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EcosystemRegistryContractTest {
 
     static final Path CONTRACTS = Path.of("contracts", "asaa-ecosystem", "v1");
-    static final Set<String> PROJECTS = Set.of("ASAA", "JARVIS", "TEMPLATES", "PORTFOLIO", "CONFIGURATION", "CLOUD");
+    static final Set<String> PROJECTS = Set.of("ASAA", "JARVIS", "TEMPLATES", "CONFIGURATION", "CLOUD");
     private static final Pattern SERVICE_ID = Pattern.compile("^[a-z][a-z0-9-]{1,39}$");
     private static final Pattern BASE_URL = Pattern.compile("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$");
     private static final JsonMapper JSON = JsonMapper.builder().build();

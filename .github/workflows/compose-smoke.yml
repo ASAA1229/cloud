@@ -51,3 +51,47 @@ jobs:
           name: observability-smoke-log
           path: observability-smoke.log
           if-no-files-found: warn
+
+  edge-smoke:
+    # Oracle edge kit (ops/oracle): shellcheck, rendering, firewall rules edit, compose config, caddy validate,
+    # and Caddy in front of stand-in apps on the asaa-edge network.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Run edge kit validation
+        shell: bash
+        run: |
+          bash scripts/edge-smoke.sh 2>&1 | tee edge-smoke.log
+          grep -q '^== PASS:' edge-smoke.log
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: edge-smoke-log
+          path: edge-smoke.log
+          if-no-files-found: warn
+
+  backup-restore-drill:
+    # PLT-09: seed -> backup -> destroy the volume -> restore -> the app starts on the restored data; plus refusal
+    # of a tampered dump and of a restore over a non-empty database.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Shellcheck the backup scripts
+        run: shellcheck scripts/db-backup.sh scripts/db-restore.sh scripts/backup-restore-drill.sh
+      - name: Run the backup and restore drill
+        shell: bash
+        run: |
+          bash scripts/backup-restore-drill.sh 2>&1 | tee backup-restore-drill.log
+          grep -q '^== PASS:' backup-restore-drill.log
+      - name: Upload drill log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backup-restore-drill-log
+          path: backup-restore-drill.log
+          if-no-files-found: warn
