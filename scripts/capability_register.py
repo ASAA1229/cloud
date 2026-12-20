@@ -80,7 +80,7 @@ CAPABILITIES = [
     ("CLD-GOV-03", "Append-only audit trail incl. denied attempts", "CloudTrail", "Activity log", "OCI Audit",
      "Control-plane", ["SEC-01"], "Sign-in events from the identity provider are not merged in"),
     ("CLD-GOV-04", "Audit log export for SIEM and retention", "CloudTrail trails to S3", "Diagnostic settings export",
-     "Audit to Logging/Object Storage", "Missing", [], "Only a capped JSON list API exists"),
+     "Audit to Logging/Object Storage", "Control-plane", ["SEC-15"], "Pull-based CSV/NDJSON pages; no push delivery or tamper-evident signing"),
     ("CLD-GOV-05", "Quotas and service limits", "Service Quotas", "Subscription quotas", "Service limits, quotas",
      "Control-plane", ["BIL-02"], "Overrides set in the database; no operator UI"),
 

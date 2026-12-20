@@ -180,6 +180,9 @@ ROWS = [
      "No secrets in code; local-only defaults via environment", "Secrets store (OpenBao, RP-4)"),
     ("SEC-12", "SEC", "Threat model", "Implemented", "`docs/THREAT-MODEL.md` (draft)", "Needs a human review to count as validated"),
     ("SEC-13", "SEC", "Security testing (DAST, penetration test)", "Planned", "-", "-"),
+    ("SEC-15", "SEC", "Audit log export for SIEM ingestion and external retention", "Tested",
+     "`GET /api/v1/organizations/{id}/audit-events/export` (`src/main/java/com/asaa/cloud/tenancy/AuditExportController.java`): CSV or NDJSON, oldest first, resumable `afterId` cursor with `X-Next-After-Id`, window up to 366 days, ADMIN+, CSV formula neutralisation, every export audited; `AuditExportIT` (pagination mutation-checked), `AuditExportCsvTest`",
+     "Pull only: no push to a SIEM, no signed/hash-chained export, no retention policy or archive (STO-04)"),
     ("SEC-14", "SEC", "Zero-trust service-to-service authentication (mTLS)", "Planned", "-", "When there is more than one service"),
 
     ("PLT-01", "PLT", "CI: build, unit and integration tests on every PR and push", "Tested", "`.github/workflows/ci.yml`", "-"),
