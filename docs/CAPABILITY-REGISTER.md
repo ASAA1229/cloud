@@ -16,7 +16,7 @@ A capability is **verified** only when its label is Real or Control-plane and ev
 
 ## Summary
 
-**Verified: 19 of 73 capabilities (26%)**. 0 Real, 23 Control-plane, 2 Simulated, 3 Prototype, 45 Missing.
+**Verified: 21 of 74 capabilities (28%)**. 0 Real, 25 Control-plane, 3 Simulated, 3 Prototype, 43 Missing.
 
 No capability is Real: ASAA Cloud does not yet provision any infrastructure for customers. Everything verified is control-plane foundation (identity, tenancy, policy, audit, provisioning engine, API/CLI/SDK).
 
@@ -26,15 +26,15 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | Identity and access (IAM) | 7 | 0 | 3 | 0 | 1 | 3 | 3 (43%) |
 | Governance, policy and audit (GOV) | 5 | 0 | 5 | 0 | 0 | 0 | 5 (100%) |
 | Compute and provisioning engine (CMP) | 8 | 0 | 2 | 1 | 0 | 5 | 2 (25%) |
-| Storage (STO) | 4 | 0 | 0 | 1 | 0 | 3 | 0 (0%) |
-| Networking (NET) | 6 | 0 | 0 | 0 | 1 | 5 | 0 (0%) |
+| Storage (STO) | 4 | 0 | 1 | 0 | 0 | 3 | 1 (25%) |
+| Networking (NET) | 6 | 0 | 0 | 2 | 1 | 3 | 0 (0%) |
 | Managed databases (DB) | 3 | 0 | 0 | 0 | 0 | 3 | 0 (0%) |
 | Containers and Kubernetes (CTR) | 4 | 0 | 1 | 0 | 0 | 3 | 1 (25%) |
 | Serverless, app hosting and developer tools (APP) | 6 | 0 | 2 | 0 | 0 | 4 | 1 (17%) |
 | AI and GPU (AI) | 4 | 0 | 0 | 0 | 0 | 4 | 0 (0%) |
 | Marketplace and service catalogue (MKT) | 2 | 0 | 1 | 0 | 0 | 1 | 1 (50%) |
 | Metering, billing and cost (BIL) | 3 | 0 | 1 | 0 | 0 | 2 | 1 (33%) |
-| Monitoring and operations (OBS) | 7 | 0 | 3 | 0 | 0 | 4 | 2 (29%) |
+| Monitoring and operations (OBS) | 8 | 0 | 4 | 0 | 0 | 4 | 3 (38%) |
 | Backup and disaster recovery (BDR) | 3 | 0 | 0 | 0 | 1 | 2 | 0 (0%) |
 | Security services (SEC) | 6 | 0 | 2 | 0 | 0 | 4 | 1 (17%) |
 
@@ -56,7 +56,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 |---|---|---|---|---|---|---|---|---|
 | CLD-IAM-01 | Console sign-in with OIDC + PKCE, mandatory MFA, short-lived tokens | IAM Identity Center | Microsoft Entra ID | OCI IAM identity domains | Control-plane | IAM-01 (Tested), IAM-02 (Tested), IAM-03 (Tested), IAM-09 (Tested) | yes | Identity provider is Keycloak (local) or Auth0 dev tenant (preview) |
 | CLD-IAM-02 | Predefined roles, deny by default | AWS managed policies | Built-in RBAC roles | Policy verbs | Control-plane | RBAC-01 (Tested) | yes | OWNER/ADMIN/MEMBER/VIEWER |
-| CLD-IAM-03 | Custom roles and fine-grained, scoped, conditional policies | IAM policies, conditions | Custom roles, ABAC conditions | IAM policy language | Missing | RBAC-02 (Planned), RBAC-03 (Planned) | no | - |
+| CLD-IAM-03 | Custom roles and fine-grained, scoped, conditional policies | IAM policies, conditions | Custom roles, ABAC conditions | IAM policy language | Missing | RBAC-02 (In development), RBAC-03 (Planned) | no | A read-only permission catalogue and per-bucket read/write roles exist; no custom roles or conditions |
 | CLD-IAM-04 | Service accounts and API keys for automation | IAM roles/users, access keys | Service principals, managed identities | API signing keys, dynamic groups | Control-plane | IAM-10 (Tested) | yes | No key rotation helper or workload identity federation |
 | CLD-IAM-05 | Enterprise SSO federation (customer SAML/OIDC) | IAM Identity Center federation | Entra external identities | Identity domain federation | Missing | IAM-06 (Planned) | no | - |
 | CLD-IAM-06 | Passkeys / WebAuthn and platform biometrics | Passkey MFA | Passkeys (FIDO2) | FIDO authenticators | Prototype | IAM-04 (In development), IAM-05 (Planned) | no | Realm enables WebAuthn actions; not in the login flow, no test |
@@ -76,9 +76,9 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-CMP-01 | Virtual machines | EC2 | Virtual Machines | Compute instances | Simulated | CMP-01 (Planned), PRV-02 (Tested) | no | Type `compute.vm` exists only in the local simulator; it creates nothing |
-| CLD-CMP-02 | Machine images and snapshots | AMIs, EBS snapshots | Images, snapshots | Custom images, boot volume backups | Missing | CMP-01 (Planned) | no | - |
-| CLD-CMP-03 | Autoscaling groups | EC2 Auto Scaling | VM scale sets | Instance pools + autoscaling | Missing | CMP-01 (Planned) | no | - |
+| CLD-CMP-01 | Virtual machines | EC2 | Virtual Machines | Compute instances | Simulated | CMP-01 (In development), PRV-02 (Tested) | no | Type `compute.vm` (create, start, stop, restart, delete) exists only in the local simulator; it creates nothing |
+| CLD-CMP-02 | Machine images and snapshots | AMIs, EBS snapshots | Images, snapshots | Custom images, boot volume backups | Missing | CMP-01 (In development) | no | - |
+| CLD-CMP-03 | Autoscaling groups | EC2 Auto Scaling | VM scale sets | Instance pools + autoscaling | Missing | CMP-01 (In development) | no | - |
 | CLD-CMP-04 | Dedicated hosts and bare metal | Dedicated Hosts, metal instances | Dedicated Host | Bare metal, dedicated VM hosts | Missing | CMP-02 (Planned) | no | - |
 | CLD-CMP-05 | ASAA-owned hypervisor adapter (KVM/libvirt) | Nitro | Azure hypervisor | OCI hypervisor | Missing | PRV-03 (Planned) | no | Needs a host (owner decision; no paid infrastructure) |
 | CLD-CMP-06 | Async, idempotent, retried, audited provisioning operations | CloudFormation/Cloud Control API | Azure Resource Manager | Resource Manager, work requests | Control-plane | RES-02 (Tested), RES-03 (Tested), RES-04 (Tested), RES-05 (Tested) | yes | Exercised end to end only through the simulator |
@@ -89,7 +89,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-STO-01 | Object storage buckets | S3 | Blob Storage | Object Storage | Simulated | STO-01 (Planned), PRV-02 (Tested) | no | Type `storage.bucket` exists only in the local simulator; no data path |
+| CLD-STO-01 | Object storage buckets | S3 | Blob Storage | Object Storage | Control-plane | STO-01 (Tested) | yes | Objects stored persistently in the control-plane PostgreSQL (small objects, free-tier limits); no S3 API; S3 backend not implemented |
 | CLD-STO-02 | Block volumes | EBS | Managed Disks | Block Volume | Missing | STO-02 (Planned) | no | - |
 | CLD-STO-03 | Shared file storage | EFS, FSx | Azure Files | File Storage | Missing | STO-03 (Planned) | no | - |
 | CLD-STO-04 | Archive tier | S3 Glacier | Archive tier | Archive Storage | Missing | STO-04 (Planned) | no | - |
@@ -98,8 +98,8 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-NET-01 | Virtual networks, subnets, routing | VPC | Virtual Network | VCN | Missing | NET-01 (Planned) | no | - |
-| CLD-NET-02 | Firewall rules / security groups | Security groups, NACLs | NSGs | Security lists, NSGs | Missing | NET-02 (Planned) | no | - |
+| CLD-NET-01 | Virtual networks, subnets, routing | VPC | Virtual Network | VCN | Simulated | NET-01 (In development), PRV-02 (Tested) | no | Networks, subnets and public IPs exist only in the local simulator; CIDR rules are validated, nothing is created |
+| CLD-NET-02 | Firewall rules / security groups | Security groups, NACLs | NSGs | Security lists, NSGs | Simulated | NET-02 (In development), PRV-02 (Tested) | no | Rules are validated and stored; nothing enforces them |
 | CLD-NET-03 | DNS | Route 53 | Azure DNS | OCI DNS | Missing | NET-03 (Planned) | no | - |
 | CLD-NET-04 | Load balancing | Elastic Load Balancing | Load Balancer, App Gateway | Load Balancer | Missing | NET-03 (Planned) | no | - |
 | CLD-NET-05 | CDN and edge | CloudFront | Front Door | (partner CDN) | Missing | NET-04 (Planned) | no | - |
@@ -129,7 +129,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | CLD-APP-01 | Serverless functions | Lambda | Azure Functions | OCI Functions | Missing | CMP-04 (Planned) | no | - |
 | CLD-APP-02 | Managed application hosting | App Runner, Elastic Beanstalk | App Service | (Container Instances) | Missing | APP-01 (Planned) | no | - |
 | CLD-APP-03 | Versioned API with contract, CLI and SDKs | AWS APIs, CLI, SDKs | ARM REST, az CLI, SDKs | OCI APIs, oci CLI, SDKs | Control-plane | DEV-01 (Tested), DEV-02 (Tested), DEV-05 (Tested), DEV-06 (Tested) | yes | Java and TypeScript SDKs |
-| CLD-APP-04 | Web console | AWS Management Console | Azure portal | OCI Console | Control-plane | DEV-03 (In development) | no | Vanilla JS; only sign-in and service-account views have browser tests |
+| CLD-APP-04 | Web console | AWS Management Console | Azure portal | OCI Console | Control-plane | DEV-03 (In development) | no | Vanilla JS with a page per service; browser tests cover sign-in, service accounts, monitoring, roles, settings and object storage |
 | CLD-APP-05 | Infrastructure as code | CloudFormation, CDK | Bicep/ARM | Resource Manager (Terraform) | Missing | DEV-07 (Planned) | no | - |
 | CLD-APP-06 | CI/CD and artifact services | CodePipeline, CodeArtifact | Azure DevOps, Artifacts | OCI DevOps, Artifact Registry | Missing | DEV-08 (Planned) | no | - |
 
@@ -147,7 +147,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
 | CLD-MKT-01 | Marketplace (third-party, paid, private offers) | AWS Marketplace | Azure Marketplace | OCI Marketplace | Missing | MKT-01 (Planned) | no | - |
-| CLD-MKT-02 | Curated service catalogue of resource types | Service Catalog | Managed applications | Service Catalog | Control-plane | RES-01 (Tested) | yes | Two types, both simulated |
+| CLD-MKT-02 | Curated service catalogue of resource types | Service Catalog | Managed applications | Service Catalog | Control-plane | RES-01 (Tested) | yes | Six types: `storage.bucket` on the object-store provider; `compute.vm` and four network types simulated |
 
 ### Metering, billing and cost (BIL)
 
@@ -164,6 +164,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | CLD-OBS-01 | Control-plane health probes | Health checks | Resource health | Health checks | Control-plane | OBS-01 (Tested) | yes | - |
 | CLD-OBS-02 | Control-plane metrics and dashboards | CloudWatch metrics/dashboards | Azure Monitor metrics/workbooks | Monitoring, dashboards | Control-plane | OBS-03 (Tested) | yes | ASAA's own control plane; local Compose profile |
 | CLD-OBS-03 | Request correlation ids | X-Amzn-RequestId | x-ms-request-id | opc-request-id | Control-plane | OBS-02 (Implemented) | no | Log propagation not tested |
+| CLD-OBS-08 | Per-service health status from live checks and an API metrics summary | Health Dashboard, CloudWatch metrics | Resource Health, Azure Monitor metrics | Status, Monitoring | Control-plane | OBS-08 (Tested) | yes | Control plane's own services; computed per request, no history |
 | CLD-OBS-04 | Customer-resource monitoring | CloudWatch | Azure Monitor | OCI Monitoring | Missing | - | no | No requirement row yet; needs real resources |
 | CLD-OBS-05 | Central logs and delivered alerts | CloudWatch Logs, alarms + SNS | Log Analytics, alerts | Logging, alarms + Notifications | Missing | OBS-05 (Planned) | no | - |
 | CLD-OBS-06 | Distributed tracing | X-Ray | Application Insights | APM | Missing | OBS-04 (Planned) | no | - |
