@@ -24,8 +24,11 @@ export ASAA_CLOUD_PORT="$APP_PORT" ASAA_PROMETHEUS_PORT="$PROM_PORT" ASAA_GRAFAN
 
 compose() { docker compose -p "$PROJECT" --profile observability "$@"; }
 log() { printf '\n== %s\n' "$*"; }
-fail() { printf '\nFAIL: %s\n' "$*" >&2; compose logs --no-color --tail 150 >&2 || true; exit 1; }
+fail() { printf '\nFAIL: %s\n' "$*" >&2; compose logs --no-color --tail 150 >&2 || true; LOGS_SHOWN=1; exit 1; }
 cleanup() {
+  # Failures outside fail() (set -e, e.g. a container exiting during "compose up") still show the container logs.
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ -z "${LOGS_SHOWN:-}" ]; then compose logs --no-color --tail 150 >&2 || true; fi
   log "Cleanup: removing the smoke project's containers, network and volumes"
   compose down -v --remove-orphans >/dev/null 2>&1 || true
 }

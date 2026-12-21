@@ -72,7 +72,7 @@ public class SecurityConfig {
                 // ASAA ecosystem service manifest (contracts/asaa-ecosystem/v1): public, secret-free, read-only
                 .requestMatchers(HttpMethod.GET, "/.well-known/asaa-service").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
-                // OpenAPI contract of the API (DEV-02): public, read-only, contains no secrets
+                // OpenAPI contract of the API (DEV-02): off by default (springdoc.api-docs.enabled); public when enabled
                 .requestMatchers(HttpMethod.GET, "/v3/api-docs").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())

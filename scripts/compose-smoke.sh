@@ -17,9 +17,13 @@ cd "$(dirname "$0")/.."
 
 compose() { docker compose -p "$PROJECT" "$@"; }
 log() { printf '\n== %s\n' "$*"; }
-fail() { printf '\nFAIL: %s\n' "$*" >&2; compose logs --no-color --tail 200 >&2 || true; exit 1; }
+fail() { printf '\nFAIL: %s\n' "$*" >&2; compose logs --no-color --tail 200 >&2 || true; LOGS_SHOWN=1; exit 1; }
 
 cleanup() {
+  # A command that fails under "set -e" (for example a container that exits during "compose up") skips fail():
+  # show the container logs anyway, so the root cause is in the CI log.
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ -z "${LOGS_SHOWN:-}" ]; then compose logs --no-color --tail 200 >&2 || true; fi
   log "Cleanup: removing smoke project containers, network and volume"
   ASAA_CLOUD_PORT="$PORT" compose down -v --remove-orphans >/dev/null 2>&1 || true
 }

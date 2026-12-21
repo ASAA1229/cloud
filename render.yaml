@@ -14,10 +14,12 @@ services:
     dockerContext: .
     healthCheckPath: /actuator/health/readiness
     envVars:
+      # The app listens on PORT (application.yml server.port: ${PORT:8080}), the port the Dockerfile EXPOSEs.
       - key: PORT
         value: "8080"
       - key: JAVA_TOOL_OPTIONS
-        value: "-XX:MaxRAMPercentage=75 -XX:+UseSerialGC -Xss512k"
+        # TieredStopAtLevel=1 (C1 JIT only) shortens the cold start on the free tier's fraction of a CPU.
+        value: "-XX:MaxRAMPercentage=75 -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1"
       - key: SPRING_DATASOURCE_URL
         sync: false
       - key: SPRING_DATASOURCE_USERNAME

@@ -36,6 +36,17 @@ the repository), and delete old copies according to your retention policy.
 3. Start the application against the restored database. Flyway validates the migration checksums and Hibernate
    validates the schema, so the application starts only on a consistent restore. Then check `/actuator/health`.
 
+## Upgrading the local lab from PostgreSQL 16
+
+The Compose lab runs PostgreSQL 19. PostgreSQL 18+ images keep their data under `/var/lib/postgresql/<major>/docker`, so
+the volumes were renamed (`cloud-postgres-data`, `keycloak-postgres-data`) and the old PostgreSQL 16 volumes
+(`<project>_cloud-postgres`, `<project>_keycloak-postgres`) are left as they were. To carry data over:
+
+1. On the previous checkout (PostgreSQL 16 image), take a backup: `COMPOSE_PROJECT=asaa-cloud scripts/db-backup.sh backups/`.
+2. On the current checkout, start only the database (`docker compose up -d postgres`), restore with
+   `COMPOSE_PROJECT=asaa-cloud scripts/db-restore.sh backups/asaa-cloud-<stamp>.dump`, then start the app.
+3. Remove the old volumes only after the restored data checks out.
+
 ## What is proven, and what is not
 
 Proven in CI on every PR and push: the `backup-restore-drill` job in `compose-smoke.yml` runs
