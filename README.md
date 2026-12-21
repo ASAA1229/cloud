@@ -32,13 +32,13 @@ Checks startup, health, restart, persistence and port binding (localhost by defa
 
 - Admin console: http://localhost:8081/admin (user `admin`; set `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` in your local `.env`, which Git ignores; the default password is for local development only).
 - Self-registration is on. Every new user must set up an authenticator app (TOTP) at first login; passkeys (WebAuthn) can be added. Password reset by email needs an SMTP server and is off for now.
-- The realm file is imported only when the realm does not exist yet. To re-import after changing it, remove the `keycloak-postgres` volume.
+- The realm file is imported only when the realm does not exist yet. To re-import after changing it, remove the `keycloak-postgres-data` volume.
 - In the console (http://localhost:8080) choose **Sign in**, register or log in on the Keycloak page (first login asks you to set up an authenticator app), and you return signed in with your organizations listed. Tokens are kept only in the page's memory; a reload resumes your Keycloak session without a password.
 - Phone/LAN preview: sign-in only works on the laptop itself, because tokens name `localhost` as issuer, Keycloak stays localhost-only, and browsers allow the PKCE crypto API only on `localhost` or HTTPS.
 
 ### API (Stages 1-2, in progress)
 
-Public: the console, `GET /api/v1/platform/overview`, `GET /api/v1/platform/console-config`, `GET /.well-known/asaa-service`, `/actuator/health`, `/actuator/info`. Everything else needs a bearer token from the OIDC provider set in `ASAA_CLOUD_OIDC_ISSUER_URI` (audience `ASAA_CLOUD_OIDC_AUDIENCE`, default `asaa-cloud-api`). With no provider configured, every token is rejected. For providers that do not use the Keycloak URL layout (for example Auth0), set `ASAA_CLOUD_OIDC_AUTHORIZATION_ENDPOINT`, `ASAA_CLOUD_OIDC_TOKEN_ENDPOINT` and `ASAA_CLOUD_OIDC_END_SESSION_ENDPOINT`; `ASAA_CLOUD_CONSOLE_CLIENT_ID` sets the console's public client.
+Public: the console, `GET /api/v1/platform/overview`, `GET /api/v1/platform/console-config`, `GET /.well-known/asaa-service`, `/actuator/health`, `/actuator/info`. The generated OpenAPI document (`/v3/api-docs`) is off by default, so the hosted preview does not publish it; the reviewed contract is `contracts/asaa-cloud-api/v1/openapi.json`, and `ASAA_CLOUD_API_DOCS_ENABLED=true` serves it locally. There is no Swagger UI. The app listens on `PORT` when set (Render), otherwise 8080. Everything else needs a bearer token from the OIDC provider set in `ASAA_CLOUD_OIDC_ISSUER_URI` (audience `ASAA_CLOUD_OIDC_AUDIENCE`, default `asaa-cloud-api`). With no provider configured, every token is rejected. For providers that do not use the Keycloak URL layout (for example Auth0), set `ASAA_CLOUD_OIDC_AUTHORIZATION_ENDPOINT`, `ASAA_CLOUD_OIDC_TOKEN_ENDPOINT` and `ASAA_CLOUD_OIDC_END_SESSION_ENDPOINT`; `ASAA_CLOUD_CONSOLE_CLIENT_ID` sets the console's public client.
 
 | Endpoint | Minimum role |
 |---|---|

@@ -63,6 +63,10 @@ asaa:
       client-id: ${ASAA_CLOUD_CONSOLE_CLIENT_ID:asaa-cloud-console}
 springdoc:
   api-docs:
+    # Off by default, so production does not publish the API description. The reviewed contract is the committed file
+    # contracts/asaa-cloud-api/v1/openapi.json; OpenApiContractIT turns this on to check the code against it.
+    # Set ASAA_CLOUD_API_DOCS_ENABLED=true to serve it locally. There is no Swagger UI (springdoc webmvc-api only).
+    enabled: ${ASAA_CLOUD_API_DOCS_ENABLED:false}
     path: /v3/api-docs
     version: openapi_3_1
   # Only the versioned API and the ecosystem manifest belong to the contract.
@@ -96,4 +100,5 @@ logging:
     level: "%5p [requestId=%X{requestId:-}]"
 server:
   address: 0.0.0.0
-  port: 8080
+  # Hosting platforms (Render) pass the port to listen on in PORT; 8080 otherwise (the Dockerfile EXPOSEs 8080).
+  port: ${PORT:8080}
