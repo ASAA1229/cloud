@@ -124,7 +124,7 @@ ROWS = [
     ("DEV-01", "DEV", "Versioned REST API with one error model (RFC 9457) and request ids", "Tested",
      "`TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`, `CloudApplicationIT`", "Grows with each service"),
     ("DEV-02", "DEV", "OpenAPI contract and contract tests", "Tested",
-     "OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` "
+     "OpenAPI 3.1 at `/v3/api-docs` (off by default, so not published in production; `CloudApplicationIT`), committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` "
      "(drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest`",
      "Request-body validation"),
     ("DEV-03", "DEV", "Web console", "In development",

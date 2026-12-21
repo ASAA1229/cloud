@@ -36,7 +36,7 @@ import tools.jackson.databind.node.ObjectNode;
  * unreviewed. To accept an intended change, regenerate the committed file and review its diff:
  * {@code mvnw verify -Dit.test=OpenApiContractIT -Dasaa.contract.update=true}.
  */
-@SpringBootTest
+@SpringBootTest(properties = "springdoc.api-docs.enabled=true")
 @AutoConfigureMockMvc
 class OpenApiContractIT {
 
@@ -161,7 +161,7 @@ class OpenApiContractIT {
     }
 
     @Test
-    void contractIsPublicAndNeedsNoToken() throws Exception {
+    void contractIsPublicAndNeedsNoTokenWhenEnabled() throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
     }
 }

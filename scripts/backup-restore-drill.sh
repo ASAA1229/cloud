@@ -16,8 +16,13 @@ WORK="$(mktemp -d)"
 
 compose() { ASAA_CLOUD_PORT="$PORT" docker compose -p "$PROJECT" "$@"; }
 log() { printf '\n== %s\n' "$*"; }
-fail() { printf '\nFAIL: %s\n' "$*" >&2; compose logs --no-color --tail 150 app postgres >&2 || true; exit 1; }
-cleanup() { compose down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+fail() { printf '\nFAIL: %s\n' "$*" >&2; compose logs --no-color --tail 150 app postgres >&2 || true; LOGS_SHOWN=1; exit 1; }
+cleanup() {
+  # Failures outside fail() (set -e, e.g. a container exiting during "compose up") still show the container logs.
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ -z "${LOGS_SHOWN:-}" ]; then compose logs --no-color --tail 150 app postgres >&2 || true; fi
+  compose down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "$WORK"
+}
 trap cleanup EXIT
 
 psql_q() { compose exec -T postgres psql -v ON_ERROR_STOP=1 -U asaa -d asaacloud -Atqc "$1"; }

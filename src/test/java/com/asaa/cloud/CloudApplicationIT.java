@@ -78,6 +78,15 @@ class CloudApplicationIT {
     }
 
     @Test
+    void apiDescriptionIsNotPublishedByDefault() throws Exception {
+        // Production runs with the default configuration: no generated OpenAPI document and no Swagger UI.
+        assertThat(get("/v3/api-docs").statusCode()).isEqualTo(404);
+        assertThat(get("/v3/api-docs.yaml").statusCode()).isIn(401, 404);
+        assertThat(get("/swagger-ui.html").statusCode()).isIn(401, 404);
+        assertThat(get("/swagger-ui/index.html").statusCode()).isIn(401, 404);
+    }
+
+    @Test
     void sensitiveActuatorEndpointsAreNotExposed() throws Exception {
         assertThat(get("/actuator/env").statusCode()).isIn(401, 404);
         assertThat(get("/actuator/beans").statusCode()).isIn(401, 404);

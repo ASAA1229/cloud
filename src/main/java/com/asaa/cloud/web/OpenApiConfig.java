@@ -24,7 +24,8 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 
 /**
- * The OpenAPI contract of the versioned API (DEV-02), generated from the controllers and served at /v3/api-docs.
+ * The OpenAPI contract of the versioned API (DEV-02), generated from the controllers and served at /v3/api-docs only
+ * when springdoc.api-docs.enabled is true (ASAA_CLOUD_API_DOCS_ENABLED; off by default, so production does not publish it).
  * The reviewed copy is committed as contracts/asaa-cloud-api/v1/openapi.json; OpenApiContractIT fails when the two
  * differ, and every integration test checks real responses against the committed copy.
  * This class adds what annotations cannot express once for all operations: the bearer-token scheme, the RFC 9457

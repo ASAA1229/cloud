@@ -165,7 +165,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
 | DEV-01 | Versioned REST API with one error model (RFC 9457) and request ids | Tested | `TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`, `CloudApplicationIT` | Grows with each service |
-| DEV-02 | OpenAPI contract and contract tests | Tested | OpenAPI 3.1 at `/v3/api-docs`, committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` (drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest` | Request-body validation |
+| DEV-02 | OpenAPI contract and contract tests | Tested | OpenAPI 3.1 at `/v3/api-docs` (off by default, so not published in production; `CloudApplicationIT`), committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` (drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest` | Request-body validation |
 | DEV-03 | Web console | In development | Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`) | Browser tests cover sign-in (`ConsoleSignInE2EIT`) and service accounts (`ServiceAccountConsoleE2EIT`) only; organizations/projects/resources views untested; move to React + TypeScript + Vite |
 | DEV-04 | Mobile app (React Native) | Planned | - | Stage 5 |
 | DEV-05 | CLI | Tested | `cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT` | Covers orgs/projects/resources/operations/approvals/audit/usage; no service-account or policy commands yet; no installer |
