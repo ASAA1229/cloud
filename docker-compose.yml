@@ -5,8 +5,11 @@ services:
       POSTGRES_DB: asaacloud
       POSTGRES_USER: asaa
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+    # PostgreSQL 18+ images keep the data in a per-major-version directory (PGDATA=/var/lib/postgresql/<major>/docker)
+    # and refuse to start with a volume mounted at the old /var/lib/postgresql/data. Mount the parent directory.
+    # The volume name is new so a PostgreSQL 16 volume from an older checkout is left untouched (see README: upgrade).
     volumes:
-      - cloud-postgres:/var/lib/postgresql/data
+      - cloud-postgres-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U asaa -d asaacloud"]
       interval: 5s
@@ -22,7 +25,7 @@ services:
       POSTGRES_USER: keycloak
       POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-local-dev-only}
     volumes:
-      - keycloak-postgres:/var/lib/postgresql/data
+      - keycloak-postgres-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
       interval: 5s
@@ -110,7 +113,7 @@ services:
     ports:
       - "127.0.0.1:${ASAA_GRAFANA_PORT:-3001}:3000"
 volumes:
-  cloud-postgres:
-  keycloak-postgres:
+  cloud-postgres-data:
+  keycloak-postgres-data:
   prometheus-data:
   grafana-data:
