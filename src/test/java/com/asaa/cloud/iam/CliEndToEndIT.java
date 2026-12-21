@@ -87,7 +87,7 @@ class CliEndToEndIT {
         assertThat(cli("providers", "list").out()).contains("local-simulator").contains("true");
 
         Result created = cli("resources", "create", "--org", orgSlug, "--project", "web", "--type", "storage.bucket",
-            "--name", "assets", "--set", "versioning=true", "--idempotency-key", "cli-e2e-" + orgSlug, "--wait");
+            "--name", "assets", "--set", "writeRole=ADMIN", "--idempotency-key", "cli-e2e-" + orgSlug, "--wait");
         assertThat(created.code()).as(created.err()).isZero();
         assertThat(created.out()).contains("CREATE").contains("SUCCEEDED");
 
@@ -97,12 +97,14 @@ class CliEndToEndIT {
         assertThat(resources).hasSize(1);
         Map<?, ?> bucket = (Map<?, ?>) resources.get(0);
         assertThat(bucket.get("state")).isEqualTo("ACTIVE");
-        assertThat(bucket.get("simulated")).isEqualTo(true);
-        assertThat(((Map<?, ?>) bucket.get("spec")).get("versioning")).isEqualTo(true);
+        // Buckets come from the object store provider: real storage, not the simulator.
+        assertThat(bucket.get("simulated")).isEqualTo(false);
+        assertThat(bucket.get("provider")).isEqualTo("object-store");
+        assertThat(((Map<?, ?>) bucket.get("spec")).get("writeRole")).isEqualTo("ADMIN");
 
         // Replaying the same Idempotency-Key does not create a second resource.
         Result replay = cli("resources", "create", "--org", orgSlug, "--project", "web", "--type", "storage.bucket",
-            "--name", "assets", "--set", "versioning=true", "--idempotency-key", "cli-e2e-" + orgSlug);
+            "--name", "assets", "--set", "writeRole=ADMIN", "--idempotency-key", "cli-e2e-" + orgSlug);
         assertThat(replay.code()).as(replay.err()).isZero();
         assertThat(cli("resources", "list", "--org", orgSlug, "--project", "web").out().lines().count()).isEqualTo(2);
 

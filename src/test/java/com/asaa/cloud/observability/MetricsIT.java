@@ -39,6 +39,7 @@ import com.asaa.cloud.tenancy.TenancyService;
     "asaa.cloud.metrics.scrape-token=" + MetricsIT.TOKEN,
     // Its own provider, so no worker of another (cached) test context finishes this test's operations.
     "asaa.cloud.provisioning.local-simulator.enabled=false",
+    "asaa.cloud.storage.object-store.enabled=false",
     "asaa.cloud.provisioning.operations.poll-interval=PT0.1S"})
 @Import(MetricsIT.Providers.class)
 class MetricsIT {

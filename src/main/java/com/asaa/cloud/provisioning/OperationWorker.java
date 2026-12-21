@@ -147,9 +147,14 @@ class OperationWorker {
         if (attempt.kind() == OperationKind.DELETE && attempt.providerResourceId() == null) {
             return ProviderAdapter.Outcome.ok(null); // never created at the provider: nothing to remove
         }
-        Future<ProviderAdapter.Outcome> future = calls.submit(() -> attempt.kind() == OperationKind.CREATE
-            ? provider.provision(attempt.request())
-            : provider.deprovision(attempt.providerResourceId(), attempt.type()));
+        if (attempt.kind().isPowerAction() && attempt.providerResourceId() == null) {
+            return ProviderAdapter.Outcome.failed("The resource does not exist at the provider");
+        }
+        Future<ProviderAdapter.Outcome> future = calls.submit(() -> switch (attempt.kind()) {
+            case CREATE -> provider.provision(attempt.request());
+            case DELETE -> provider.deprovision(attempt.providerResourceId(), attempt.type());
+            case START, STOP, RESTART -> provider.power(attempt.providerResourceId(), attempt.type(), attempt.kind());
+        });
         try {
             ProviderAdapter.Outcome outcome = future.get(settings.callTimeout.toMillis(), TimeUnit.MILLISECONDS);
             return outcome == null ? ProviderAdapter.Outcome.retryLater("Provider returned no result") : outcome;
@@ -183,6 +188,17 @@ class OperationWorker {
         }
         if (decision.action() == RetryPolicy.Action.SUCCEED) {
             // Metering (BIL-01) is written in this transaction, so usage and resource state always agree.
+            if (op.getKind().isPowerAction()) {
+                resource.setPowerState(op.getKind() == OperationKind.STOP ? PowerState.STOPPED : PowerState.RUNNING);
+                op.finish(OperationState.SUCCEEDED, decision.reason());
+                metrics.operationFinished(op.getKind().name(), "SUCCEEDED", op.getCreatedAt(), op.getFinishedAt());
+                audit.success(null, op.getOrganizationId(), "resource." + switch (op.getKind()) {
+                    case STOP -> "stopped";
+                    case RESTART -> "restarted";
+                    default -> "started";
+                }, "resource", resource.getId());
+                return;
+            }
             if (op.getKind() == OperationKind.CREATE) {
                 resource.markActive(outcome.providerResourceId());
                 usage.start(resource.getOrganizationId(), resource.getProjectId(), resource.getId(), resource.getType(),
@@ -201,11 +217,14 @@ class OperationWorker {
         settle(op, resource, decision.action(), decision.reason());
     }
 
-    /** Ends an operation as FAILED or CANCELLED; the resource becomes FAILED with the reason. */
+    /**
+     * Ends an operation as FAILED or CANCELLED; the resource becomes FAILED with the reason. A failed power action
+     * leaves the resource as it was (ACTIVE, previous power state): the operation carries the error.
+     */
     private void settle(ResourceOperation op, CloudResource resource, RetryPolicy.Action action, String reason) {
         op.finish(action == RetryPolicy.Action.CANCEL ? OperationState.CANCELLED : OperationState.FAILED, reason);
         metrics.operationFinished(op.getKind().name(), op.getState().name(), op.getCreatedAt(), op.getFinishedAt());
-        if (resource.getState().canTransitionTo(ResourceState.FAILED)) {
+        if (!op.getKind().isPowerAction() && resource.getState().canTransitionTo(ResourceState.FAILED)) {
             resource.markFailed(reason);
         }
         audit.success(null, op.getOrganizationId(),
