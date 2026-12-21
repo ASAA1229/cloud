@@ -18,31 +18,31 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 44%** of 96 requirements (46 planned, 7 in development, 5 implemented, 38 tested).
+**Overall: 47%** of 97 requirements (41 planned, 11 in development, 5 implemented, 40 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **52%** (62 requirements)
-- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **29%** (34 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **53%** (63 requirements)
+- Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **35%** (34 requirements)
 
-The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, networking, databases, AI) exists yet, which is what the second figure shows.
+The overall figure is mostly control-plane foundation. The only customer-facing data service is small-object storage kept in the control-plane PostgreSQL; compute and networking run only in the simulator, and databases and AI do not exist yet, which is what the second figure shows.
 
 | Module | Requirements | Tested | Progress |
 |---|---|---|---|
 | Identity and access management (IAM) | 11 | 5 | 50% |
 | Customer and organization management (ORG) | 4 | 2 | 50% |
 | Tenant, hierarchy and project management (TEN) | 4 | 2 | 56% |
-| Authorization (RBAC) (RBAC) | 3 | 1 | 33% |
+| Authorization (RBAC) (RBAC) | 3 | 1 | 42% |
 | Resource catalogue and provisioning (RES) | 6 | 6 | 100% |
 | Infrastructure provider adapters (PRV) | 4 | 2 | 50% |
-| Compute (CMP) | 5 | 0 | 0% |
-| Storage (STO) | 4 | 0 | 0% |
-| Networking (NET) | 4 | 0 | 0% |
+| Compute (CMP) | 5 | 0 | 5% |
+| Storage (STO) | 4 | 1 | 25% |
+| Networking (NET) | 4 | 0 | 12% |
 | Database services (DB) | 3 | 0 | 0% |
 | Application deployment (APP) | 1 | 0 | 0% |
 | AI infrastructure (AI) | 3 | 0 | 0% |
 | Developer platform and clients (DEV) | 8 | 4 | 53% |
 | Marketplace (MKT) | 1 | 0 | 0% |
 | Billing, metering and quotas (BIL) | 3 | 2 | 67% |
-| Monitoring, observability and operations (OBS) | 7 | 2 | 36% |
+| Monitoring, observability and operations (OBS) | 8 | 3 | 44% |
 | Security and audit (SEC) | 15 | 8 | 63% |
 | Platform engineering, delivery and resilience (PLT) | 10 | 4 | 52% |
 
@@ -87,7 +87,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
 | RBAC-01 | Predefined roles OWNER/ADMIN/MEMBER/VIEWER, deny by default (non-member 404, low role 403) | Tested | `TenancyIsolationIT`, `CloudApplicationIT` `tenancyApiRequiresBearerToken` | - |
-| RBAC-02 | Custom roles with fine-grained permissions | Planned | - | Permission catalogue; roles become permission sets |
+| RBAC-02 | Custom roles with fine-grained permissions | In development | Read-only permission catalogue `GET /api/v1/iam/roles` (`PermissionCatalogue`: every action with its minimum role, people-only flag and scope; `PermissionCatalogueTest` checks it against the code); per-bucket read/write roles | Custom roles; roles become permission sets |
 | RBAC-03 | Role scope per department/team/project; conditional policies | Planned | - | Depends on TEN-01 |
 
 ### Resource catalogue and provisioning (RES)
@@ -114,7 +114,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| CMP-01 | Virtual machines | Planned | - | Stage 3 |
+| CMP-01 | Virtual machines | In development | Control plane only: `compute.vm` create/delete plus start/stop/restart operations (`POST .../resources/{id}/actions/{action}`, power state in V7 migration, MEMBER+, audited) run through `LocalSimulatedProvider`, which creates nothing; Compute status is computed as Configuration Required while only the simulator exists; `PlatformServicesIT` | Needs a real compute adapter (PRV-03) on a host the owner authorizes; no images, consoles or sizing |
 | CMP-02 | Dedicated servers | Planned | - | - |
 | CMP-03 | Containers | Planned | - | Stage 4 |
 | CMP-04 | Serverless functions | Planned | - | - |
@@ -124,7 +124,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| STO-01 | Object storage | Planned | - | Stage 3; licence review RP-2 |
+| STO-01 | Object storage | Tested | `src/main/java/com/asaa/cloud/storage/`: buckets provisioned by the real `object-store` provider (not simulated); objects stored persistently in PostgreSQL behind a `StorageBackend` interface (V7 migration); upload with size, key and content-type checks, download, list, delete; per-bucket read/write roles; organization byte limit; HMAC-signed expiring download links; usage per organization; console Object Storage pages (upload, share link, delete tested in a real browser by `ServiceAccountConsoleE2EIT`); `ObjectStorageIT` (bucket isolation, ACL, limits, link expiry and tampering), `StorageValidationTest` | Small objects only (5 MiB default, 100 MiB per organization) because the hosted database is Neon free tier; S3-compatible backend is a stub that reports Configuration Required; no versioning, multipart or lifecycle rules |
 | STO-02 | Block storage | Planned | - | - |
 | STO-03 | File storage | Planned | - | - |
 | STO-04 | Backup and archival storage | Planned | - | - |
@@ -133,8 +133,8 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| NET-01 | Virtual networks, subnets, routing | Planned | - | Stage 4 |
-| NET-02 | Firewall / security groups | Planned | - | Stage 4 |
+| NET-01 | Virtual networks, subnets, routing | In development | Control plane only: `network.vpc`, `network.subnet`, `network.public-ip` types with CIDR validation (canonical blocks, subnet inside its network, parent must be ACTIVE, network with dependents cannot be deleted; `NetworkRules`); provisioned only by `LocalSimulatedProvider`, which creates nothing; `NetworkRulesTest`, `PlatformServicesIT` | Needs a real network adapter (Linux bridges/VXLAN or a cloud VCN) the owner authorizes; no routing tables |
+| NET-02 | Firewall / security groups | In development | Control plane only: `network.firewall-rule` (direction, protocol, port range, source CIDR, action) validated and stored; simulated provider only; `PlatformServicesIT` | Rules are not enforced anywhere until a real network adapter exists |
 | NET-03 | DNS and load balancing | Planned | - | Stage 4 |
 | NET-04 | Edge locations / CDN | Planned | - | - |
 
@@ -166,7 +166,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 |---|---|---|---|---|
 | DEV-01 | Versioned REST API with one error model (RFC 9457) and request ids | Tested | `TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`, `CloudApplicationIT` | Grows with each service |
 | DEV-02 | OpenAPI contract and contract tests | Tested | OpenAPI 3.1 at `/v3/api-docs` (off by default, so not published in production; `CloudApplicationIT`), committed as `contracts/asaa-cloud-api/v1/openapi.json`; `OpenApiContractIT` (drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest` | Request-body validation |
-| DEV-03 | Web console | In development | Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`) | Browser tests cover sign-in (`ConsoleSignInE2EIT`) and service accounts (`ServiceAccountConsoleE2EIT`) only; organizations/projects/resources views untested; move to React + TypeScript + Vite |
+| DEV-03 | Web console | In development | Vanilla-JS console (`src/main/resources/static`) with hash-routed pages: Overview, Identity & Access (overview, users, roles & permissions, service accounts, API keys, access policies, audit logs), Compute, Object Storage (buckets, object browser, usage), Networking, Monitoring, Settings | Browser tests (`ConsoleSignInE2EIT`, `ServiceAccountConsoleE2EIT`) cover sign-in, service accounts, Monitoring, Roles & permissions, Settings and the object upload/share/delete flow; users, policies, audit, compute power and networking pages are not browser-tested; move to React + TypeScript + Vite |
 | DEV-04 | Mobile app (React Native) | Planned | - | Stage 5 |
 | DEV-05 | CLI | Tested | `cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT` | Covers orgs/projects/resources/operations/approvals/audit/usage; no service-account or policy commands yet; no installer |
 | DEV-06 | SDKs | Tested | Java and TypeScript SDKs generated from the committed contract (`sdk/`); `SdkClientIT` drives the running service through both | Publish to package registries; more languages on demand |
@@ -194,6 +194,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 | OBS-01 | Health and readiness probes | Tested | `CloudApplicationIT` `healthIsUp`; Compose smoke workflow | - |
 | OBS-02 | Request correlation ids in responses and logs | Implemented | `src/main/java/com/asaa/cloud/web/RequestIdFilter.java`; `X-Request-Id` response header asserted in `CloudApplicationIT`; log pattern in `application.yml` | Test that the id reaches the logs; propagate to traces |
 | OBS-03 | Metrics (Prometheus) and dashboards (Grafana) | Tested | `src/main/java/com/asaa/cloud/observability/` (token-protected /actuator/prometheus, provisioning + API-key metrics); `ops/` Compose profile with Prometheus, alert rules, Grafana dashboard; `MetricsIT`, `MetricsSecurityTest`, CI `observability-smoke`; docs/OBSERVABILITY.md | Local Compose stack only; alerts evaluated but not delivered (OBS-05) |
+| OBS-08 | Platform service status computed from live checks, with a monitoring API | Tested | `src/main/java/com/asaa/cloud/platform/` `ServiceStatus` (Operational / Degraded / Unavailable / Configuration Required / Planned; Operational only when every check passes), `ServiceStatusService` (database, identity provider reachability, provider kind, storage backend and signing key checks), `GET /api/v1/platform/monitoring` (request counts, error rates and latency from Micrometer; operation, runtime and storage figures; unrecorded values are null); console Monitoring page and per-service status in the navigation; `ServiceStatusTest`, `PlatformServicesIT`, `PlatformOverviewControllerTest` | Single instance view; no history, alerting (OBS-05) or SLOs (OBS-07) |
 | OBS-04 | Distributed tracing (OpenTelemetry) | Planned | - | - |
 | OBS-05 | Centralized logging and alerting | Planned | - | - |
 | OBS-06 | Support and administration (operator console) | Planned | - | - |
@@ -225,7 +226,7 @@ The overall figure is mostly control-plane foundation. No customer-facing cloud 
 |---|---|---|---|---|
 | PLT-01 | CI: build, unit and integration tests on every PR and push | Tested | `.github/workflows/ci.yml` | - |
 | PLT-02 | Local lab: app + PostgreSQL + Keycloak in Docker Compose; health, restart, persistence, safe binding | Tested | `scripts/compose-smoke.sh` via `.github/workflows/compose-smoke.yml` | Phone LAN test (manual) |
-| PLT-03 | Database migrations (Flyway) applied and validated | Tested | Every `*IT` applies all migrations (V1..V6) to an empty database; JPA `ddl-auto: validate` | Upgrade-path test with data from an older schema |
+| PLT-03 | Database migrations (Flyway) applied and validated | Tested | Every `*IT` applies all migrations (V1..V7) to an empty database; JPA `ddl-auto: validate` | Upgrade-path test with data from an older schema |
 | PLT-04 | Promotion flow new > dev > main | Implemented | `dev` and `main` exist; promotions via PRs #31/#32 and #34/#36; CI runs on all three branches | Not enforced: branches unprotected, no required checks or owner-authorization gate (issue #26) |
 | PLT-05 | Performance and load testing | Planned | - | - |
 | PLT-06 | Failure and recovery testing | In development | Compose smoke: container restart and data persistence | Fault injection in provisioning |

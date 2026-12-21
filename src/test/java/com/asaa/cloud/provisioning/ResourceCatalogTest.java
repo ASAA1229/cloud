@@ -48,7 +48,10 @@ class ResourceCatalogTest {
 
     @Test
     void capabilityDiscoveryOffersOnlySupportedTypes() {
-        assertEquals(List.of("compute.vm", "storage.bucket"), catalog.availableTypes().stream().map(ResourceTypeSpec::type).toList());
+        // The simulator covers compute and networking; buckets come from the (real) object store provider.
+        assertEquals(List.of("compute.vm", "network.vpc", "network.subnet", "network.firewall-rule", "network.public-ip"),
+            catalog.availableTypes().stream().map(ResourceTypeSpec::type).toList());
+        assertTrue(catalog.providerFor("storage.bucket").isEmpty());
         assertTrue(catalog.providerFor("compute.vm").orElseThrow().simulated());
         ResourceCatalog empty = new ResourceCatalog(List.of());
         assertTrue(empty.availableTypes().isEmpty());

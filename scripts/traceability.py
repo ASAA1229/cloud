@@ -81,7 +81,8 @@ ROWS = [
 
     ("RBAC-01", "RBAC", "Predefined roles OWNER/ADMIN/MEMBER/VIEWER, deny by default (non-member 404, low role 403)", "Tested",
      "`TenancyIsolationIT`, `CloudApplicationIT` `tenancyApiRequiresBearerToken`", "-"),
-    ("RBAC-02", "RBAC", "Custom roles with fine-grained permissions", "Planned", "-", "Permission catalogue; roles become permission sets"),
+    ("RBAC-02", "RBAC", "Custom roles with fine-grained permissions", "In development",
+     "Read-only permission catalogue `GET /api/v1/iam/roles` (`PermissionCatalogue`: every action with its minimum role, people-only flag and scope; `PermissionCatalogueTest` checks it against the code); per-bucket read/write roles", "Custom roles; roles become permission sets"),
     ("RBAC-03", "RBAC", "Role scope per department/team/project; conditional policies", "Planned", "-", "Depends on TEN-01"),
 
     ("RES-01", "RES", "Resource catalogue with typed metadata", "Tested", "`src/main/java/com/asaa/cloud/provisioning/ResourceCatalog.java`; `ResourceCatalogTest`; `ProvisioningIT` `discoveryListsTheSimulatedProviderAndItsTypes`", "More types arrive with real adapters"),
@@ -96,19 +97,27 @@ ROWS = [
     ("PRV-03", "PRV", "ASAA-owned infrastructure adapter (Linux + KVM/libvirt)", "Planned", "-", "Stage 3; needs a host"),
     ("PRV-04", "PRV", "Third-party infrastructure adapters (hybrid/private cloud)", "Planned", "-", "After PRV-03"),
 
-    ("CMP-01", "CMP", "Virtual machines", "Planned", "-", "Stage 3"),
+    ("CMP-01", "CMP", "Virtual machines", "In development",
+     "Control plane only: `compute.vm` create/delete plus start/stop/restart operations (`POST .../resources/{id}/actions/{action}`, power state in V7 migration, MEMBER+, audited) run through `LocalSimulatedProvider`, which creates nothing; Compute status is computed as Configuration Required while only the simulator exists; `PlatformServicesIT`",
+     "Needs a real compute adapter (PRV-03) on a host the owner authorizes; no images, consoles or sizing"),
     ("CMP-02", "CMP", "Dedicated servers", "Planned", "-", "-"),
     ("CMP-03", "CMP", "Containers", "Planned", "-", "Stage 4"),
     ("CMP-04", "CMP", "Serverless functions", "Planned", "-", "-"),
     ("CMP-05", "CMP", "GPU compute", "Planned", "-", "Needs hardware approval"),
 
-    ("STO-01", "STO", "Object storage", "Planned", "-", "Stage 3; licence review RP-2"),
+    ("STO-01", "STO", "Object storage", "Tested",
+     "`src/main/java/com/asaa/cloud/storage/`: buckets provisioned by the real `object-store` provider (not simulated); objects stored persistently in PostgreSQL behind a `StorageBackend` interface (V7 migration); upload with size, key and content-type checks, download, list, delete; per-bucket read/write roles; organization byte limit; HMAC-signed expiring download links; usage per organization; console Object Storage pages (upload, share link, delete tested in a real browser by `ServiceAccountConsoleE2EIT`); `ObjectStorageIT` (bucket isolation, ACL, limits, link expiry and tampering), `StorageValidationTest`",
+     "Small objects only (5 MiB default, 100 MiB per organization) because the hosted database is Neon free tier; S3-compatible backend is a stub that reports Configuration Required; no versioning, multipart or lifecycle rules"),
     ("STO-02", "STO", "Block storage", "Planned", "-", "-"),
     ("STO-03", "STO", "File storage", "Planned", "-", "-"),
     ("STO-04", "STO", "Backup and archival storage", "Planned", "-", "-"),
 
-    ("NET-01", "NET", "Virtual networks, subnets, routing", "Planned", "-", "Stage 4"),
-    ("NET-02", "NET", "Firewall / security groups", "Planned", "-", "Stage 4"),
+    ("NET-01", "NET", "Virtual networks, subnets, routing", "In development",
+     "Control plane only: `network.vpc`, `network.subnet`, `network.public-ip` types with CIDR validation (canonical blocks, subnet inside its network, parent must be ACTIVE, network with dependents cannot be deleted; `NetworkRules`); provisioned only by `LocalSimulatedProvider`, which creates nothing; `NetworkRulesTest`, `PlatformServicesIT`",
+     "Needs a real network adapter (Linux bridges/VXLAN or a cloud VCN) the owner authorizes; no routing tables"),
+    ("NET-02", "NET", "Firewall / security groups", "In development",
+     "Control plane only: `network.firewall-rule` (direction, protocol, port range, source CIDR, action) validated and stored; simulated provider only; `PlatformServicesIT`",
+     "Rules are not enforced anywhere until a real network adapter exists"),
     ("NET-03", "NET", "DNS and load balancing", "Planned", "-", "Stage 4"),
     ("NET-04", "NET", "Edge locations / CDN", "Planned", "-", "-"),
 
@@ -128,7 +137,8 @@ ROWS = [
      "(drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest`",
      "Request-body validation"),
     ("DEV-03", "DEV", "Web console", "In development",
-     "Vanilla-JS console: sign-in, organizations, projects and resources workspace (`src/main/resources/static`)", "Browser tests cover sign-in (`ConsoleSignInE2EIT`) and service accounts (`ServiceAccountConsoleE2EIT`) only; organizations/projects/resources views untested; move to React + TypeScript + Vite"),
+     "Vanilla-JS console (`src/main/resources/static`) with hash-routed pages: Overview, Identity & Access (overview, users, roles & permissions, service accounts, API keys, access policies, audit logs), Compute, Object Storage (buckets, object browser, usage), Networking, Monitoring, Settings",
+     "Browser tests (`ConsoleSignInE2EIT`, `ServiceAccountConsoleE2EIT`) cover sign-in, service accounts, Monitoring, Roles & permissions, Settings and the object upload/share/delete flow; users, policies, audit, compute power and networking pages are not browser-tested; move to React + TypeScript + Vite"),
     ("DEV-04", "DEV", "Mobile app (React Native)", "Planned", "-", "Stage 5"),
     ("DEV-05", "DEV", "CLI", "Tested",
      "`cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT`",
@@ -153,6 +163,9 @@ ROWS = [
     ("OBS-03", "OBS", "Metrics (Prometheus) and dashboards (Grafana)", "Tested",
      "`src/main/java/com/asaa/cloud/observability/` (token-protected /actuator/prometheus, provisioning + API-key metrics); `ops/` Compose profile with Prometheus, alert rules, Grafana dashboard; `MetricsIT`, `MetricsSecurityTest`, CI `observability-smoke`; docs/OBSERVABILITY.md",
      "Local Compose stack only; alerts evaluated but not delivered (OBS-05)"),
+    ("OBS-08", "OBS", "Platform service status computed from live checks, with a monitoring API", "Tested",
+     "`src/main/java/com/asaa/cloud/platform/` `ServiceStatus` (Operational / Degraded / Unavailable / Configuration Required / Planned; Operational only when every check passes), `ServiceStatusService` (database, identity provider reachability, provider kind, storage backend and signing key checks), `GET /api/v1/platform/monitoring` (request counts, error rates and latency from Micrometer; operation, runtime and storage figures; unrecorded values are null); console Monitoring page and per-service status in the navigation; `ServiceStatusTest`, `PlatformServicesIT`, `PlatformOverviewControllerTest`",
+     "Single instance view; no history, alerting (OBS-05) or SLOs (OBS-07)"),
     ("OBS-04", "OBS", "Distributed tracing (OpenTelemetry)", "Planned", "-", "-"),
     ("OBS-05", "OBS", "Centralized logging and alerting", "Planned", "-", "-"),
     ("OBS-06", "OBS", "Support and administration (operator console)", "Planned", "-", "-"),
@@ -189,7 +202,7 @@ ROWS = [
     ("PLT-02", "PLT", "Local lab: app + PostgreSQL + Keycloak in Docker Compose; health, restart, persistence, safe binding", "Tested",
      "`scripts/compose-smoke.sh` via `.github/workflows/compose-smoke.yml`", "Phone LAN test (manual)"),
     ("PLT-03", "PLT", "Database migrations (Flyway) applied and validated", "Tested",
-     "Every `*IT` applies all migrations (V1..V6) to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test with data from an older schema"),
+     "Every `*IT` applies all migrations (V1..V7) to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test with data from an older schema"),
     ("PLT-04", "PLT", "Promotion flow new > dev > main", "Implemented", "`dev` and `main` exist; promotions via PRs #31/#32 and #34/#36; CI runs on all three branches", "Not enforced: branches unprotected, no required checks or owner-authorization gate (issue #26)"),
     ("PLT-05", "PLT", "Performance and load testing", "Planned", "-", "-"),
     ("PLT-06", "PLT", "Failure and recovery testing", "In development",
@@ -246,8 +259,9 @@ def main(out):
         rows = [r for r in ROWS if r[1] in keys]
         w(f"- {name}: **{pct(sum(CREDIT[r[3]] for r in rows) / len(rows))}** ({len(rows)} requirements)")
     w("")
-    w("The overall figure is mostly control-plane foundation. No customer-facing cloud service (compute, storage, "
-      "networking, databases, AI) exists yet, which is what the second figure shows.")
+    w("The overall figure is mostly control-plane foundation. The only customer-facing data service is small-object "
+      "storage kept in the control-plane PostgreSQL; compute and networking run only in the simulator, and databases "
+      "and AI do not exist yet, which is what the second figure shows.")
     w("")
     w("| Module | Requirements | Tested | Progress |")
     w("|---|---|---|---|")

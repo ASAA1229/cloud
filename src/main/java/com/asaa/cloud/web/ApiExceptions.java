@@ -47,4 +47,25 @@ public final class ApiExceptions {
             super(message);
         }
     }
+
+    /** 413: the request body is larger than allowed (object uploads). */
+    public static class PayloadTooLarge extends RuntimeException {
+        public PayloadTooLarge(String message) {
+            super(message);
+        }
+    }
+
+    /** 410: the thing existed but is no longer valid (an expired signed link). */
+    public static class Gone extends RuntimeException {
+        public Gone(String message) {
+            super(message);
+        }
+    }
+
+    /** 503: the feature depends on a backend that is not available or not implemented in this deployment. */
+    public static class Unavailable extends RuntimeException {
+        public Unavailable(String message) {
+            super(message);
+        }
+    }
 }

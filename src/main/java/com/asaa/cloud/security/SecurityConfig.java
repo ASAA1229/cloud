@@ -38,7 +38,7 @@ import com.asaa.cloud.iam.ApiKeySecret;
 
 /**
  * Deny by default. Only the console's static files, the public platform overview, the ecosystem service manifest,
- * the OpenAPI contract and health/info are open;
+ * signed object download links, the OpenAPI contract and health/info are open;
  * every other request needs a valid bearer token: a JWT from the configured OIDC provider, or a service-account
  * API key (IAM-10).
  * The API is stateless: no sessions, no cookies, so CSRF protection is not applicable.
@@ -71,6 +71,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/platform/overview", "/api/v1/platform/console-config").permitAll()
                 // ASAA ecosystem service manifest (contracts/asaa-ecosystem/v1): public, secret-free, read-only
                 .requestMatchers(HttpMethod.GET, "/.well-known/asaa-service").permitAll()
+                // Signed object download links: the HMAC signature in the link is the authorization (StorageService)
+                .requestMatchers(HttpMethod.GET, "/api/v1/storage/signed/*").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 // OpenAPI contract of the API (DEV-02): off by default (springdoc.api-docs.enabled); public when enabled
                 .requestMatchers(HttpMethod.GET, "/v3/api-docs").permitAll()

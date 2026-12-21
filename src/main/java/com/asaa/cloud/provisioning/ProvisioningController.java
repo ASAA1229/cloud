@@ -81,12 +81,13 @@ public class ProvisioningController {
     public record ResourceView(UUID id, UUID organizationId, UUID projectId, String type, String name, String provider,
                                boolean simulated, ResourceState state, Map<String, Object> spec, String providerResourceId,
                                String failureReason, UUID createdBy, Instant createdAt, Instant updatedAt,
-                               OperationView activeOperation, ApprovalService.ApprovalView pendingApproval) {
+                               OperationView activeOperation, ApprovalService.ApprovalView pendingApproval,
+                               PowerState powerState) {
         static ResourceView of(CloudResource r, ResourceOperation active, ApprovalRequest approval) {
             return new ResourceView(r.getId(), r.getOrganizationId(), r.getProjectId(), r.getType(), r.getName(),
                 r.getProviderId(), r.isSimulated(), r.getState(), ProvisioningService.specOf(r), r.getProviderResourceId(),
                 r.getFailureReason(), r.getCreatedBy(), r.getCreatedAt(), r.getUpdatedAt(), OperationView.of(active),
-                ApprovalService.ApprovalView.of(approval, r));
+                ApprovalService.ApprovalView.of(approval, r), r.getPowerState());
         }
 
         static ResourceView of(ProvisioningService.Tracked t) {
@@ -180,6 +181,24 @@ public class ProvisioningController {
         return ResponseEntity.accepted()
             .location(URI.create(operationPath(organizationId, deleted.operation().getId())))
             .body(ResourceView.of(deleted));
+    }
+
+    /** 202 with the queued START, STOP or RESTART operation (Location: the operation). */
+    @Operation(operationId = "resourceAction",
+        summary = "Start, stop or restart a compute resource (MEMBER+); with the simulated provider only the recorded state changes")
+    @ApiResponses({
+        @ApiResponse(responseCode = "202", description = "Accepted: the operation was queued; Location points at it")
+    })
+    @PostMapping("/organizations/{organizationId}/projects/{projectId}/resources/{resourceId}/actions/{action}")
+    ResponseEntity<ResourceView> action(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
+                                        @PathVariable UUID projectId, @PathVariable UUID resourceId,
+                                        @PathVariable @Pattern(regexp = "start|stop|restart", message = "must be start, stop or restart")
+                                        String action) {
+        var tracked = provisioning.power(currentUser.resolve(jwt), organizationId, projectId, resourceId,
+            OperationKind.valueOf(action.toUpperCase(java.util.Locale.ROOT)));
+        return ResponseEntity.accepted()
+            .location(URI.create(operationPath(organizationId, tracked.operation().getId())))
+            .body(ResourceView.of(tracked));
     }
 
     @Operation(operationId = "listResourceOperations", summary = "Operation history of a resource (VIEWER+)")

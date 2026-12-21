@@ -65,6 +65,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Conflict", e.getMessage());
     }
 
+    @ExceptionHandler(ApiExceptions.PayloadTooLarge.class)
+    ProblemDetail payloadTooLarge(ApiExceptions.PayloadTooLarge e) {
+        return problem(HttpStatus.CONTENT_TOO_LARGE, "Content too large", e.getMessage());
+    }
+
+    @ExceptionHandler(ApiExceptions.Gone.class)
+    ProblemDetail gone(ApiExceptions.Gone e) {
+        return problem(HttpStatus.GONE, "Gone", e.getMessage());
+    }
+
+    @ExceptionHandler(ApiExceptions.Unavailable.class)
+    ProblemDetail unavailable(ApiExceptions.Unavailable e) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable", e.getMessage());
+    }
+
     private static ProblemDetail problem(HttpStatus status, String title, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(title);

@@ -15,28 +15,80 @@ function setText(id, value) {
   if (element) element.textContent = value;
 }
 
+// Status values come from the server (ServiceStatusService); the console only renders them.
+const STATUS_LABELS = {
+  operational: "Operational", degraded: "Degraded", unavailable: "Unavailable",
+  configuration_required: "Configuration required", planned: "Planned"
+};
+const SERVICE_ROUTES = { identity: "#/iam", compute: "#/compute", storage: "#/storage", network: "#/network", observability: "#/monitoring" };
+
+function statusPill(status) {
+  const pill = document.createElement("span");
+  pill.className = "pill status status-" + status;
+  pill.textContent = STATUS_LABELS[status] || status;
+  return pill;
+}
+
+function checkList(checks) {
+  const list = document.createElement("ul");
+  list.className = "checks";
+  (checks || []).forEach(check => {
+    const item = document.createElement("li");
+    item.className = check.passed ? "pass" : (check.kind === "ADVISORY" ? "advisory" : "fail");
+    const name = document.createElement("strong");
+    name.textContent = (check.passed ? "Pass" : (check.kind === "ADVISORY" ? "Note" : "Fail")) + ": " + check.name;
+    const detail = document.createElement("span");
+    detail.textContent = check.detail;
+    item.append(name, detail);
+    list.append(item);
+  });
+  return list;
+}
+
 function serviceCard(service) {
-  const live = service.status !== "planned";
+  const live = service.status === "operational";
   const card = document.createElement("article");
   card.className = "card service-card" + (live ? " is-live" : "");
+  card.dataset.serviceId = service.id;
   const top = document.createElement("div");
   top.className = "service-top";
   const badge = document.createElement("span");
   badge.className = "service-icon";
   badge.append(icon(SERVICE_ICONS[service.id] || "i-overview"));
-  const title = document.createElement("h3");
-  title.textContent = service.name;
-  const status = document.createElement("span");
-  status.className = "pill status" + (live ? " pill-accent" : "");
-  status.textContent = service.status;
-  top.append(badge, status);
+  top.append(badge, statusPill(service.status));
   const body = document.createElement("div");
   body.className = "service-body";
+  const title = document.createElement("h3");
+  const link = document.createElement("a");
+  link.href = SERVICE_ROUTES[service.id] || "#/";
+  link.textContent = service.name;
+  title.append(link);
   const detail = document.createElement("p");
-  detail.textContent = live ? "Foundation endpoint available" : "Not enabled in this release";
+  detail.textContent = service.summary || "";
   body.append(title, detail);
-  card.append(top, body);
+  if (service.simulated) {
+    const sim = document.createElement("span");
+    sim.className = "sim";
+    sim.textContent = "Simulated";
+    sim.title = "Only the local simulator provides this service: nothing real runs";
+    body.append(sim);
+  }
+  const more = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "Checks";
+  more.append(summary, checkList(service.checks));
+  card.append(top, body, more);
   return card;
+}
+
+function renderNavStatuses(services) {
+  services.forEach(service => {
+    const badge = document.querySelector("[data-status-for='" + service.id + "']");
+    if (!badge) return;
+    badge.textContent = service.simulated ? "Simulated" : (STATUS_LABELS[service.status] || service.status);
+    badge.className = "nav-status status-" + service.status;
+    badge.hidden = false;
+  });
 }
 
 async function loadOverview() {
@@ -55,7 +107,8 @@ async function loadOverview() {
     } else {
       target.replaceChildren(...services.map(serviceCard));
     }
-    const available = services.filter(service => service.status !== "planned").length;
+    renderNavStatuses(services);
+    const available = services.filter(service => service.status === "operational").length;
     setText("stat-total", String(services.length));
     setText("stat-available", String(available));
     setText("stat-planned", String(services.length - available));
@@ -232,10 +285,13 @@ function signedOutLocally(message) {
   sessionStorage.removeItem(SIGNED_IN_KEY);
   document.getElementById("org-section").hidden = true;
   document.getElementById("workspace-section").hidden = true;
+  document.getElementById("context-section").hidden = true;
   clearTimeout(workspace.pollTimer);
   resetServiceAccounts();
+  hidePageSections();
   renderAccount(null);
   showAuthError(message);
+  applyRoute();
 }
 
 function button(label, onClick, secondary) {
@@ -307,7 +363,7 @@ function renderOrganizations(organizations) {
 /* ---------- Projects & resources ---------- */
 
 const ROLE_RANK = { VIEWER: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
-const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null, pollTimer: null, me: null, members: {} };
+const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null, pollTimer: null, me: null, members: {}, typeFilter: null };
 const IN_FLIGHT = ["REQUESTED", "PROVISIONING", "DELETING"];
 const QUOTA_LABELS = {
   "compute.vm.count": ["VMs", ""], "compute.vcpus": ["vCPUs", ""], "compute.memory-gb": ["Memory", " GiB"],
@@ -353,6 +409,7 @@ async function renderWorkspace(organizations) {
   workspace.organizations = organizations;
   const section = document.getElementById("workspace-section");
   section.hidden = organizations.length === 0;
+  document.getElementById("context-section").hidden = organizations.length === 0;
   if (organizations.length === 0) {
     resetServiceAccounts();
     return;
@@ -393,14 +450,25 @@ function specSummary(spec) {
   return Object.entries(spec || {}).map(([k, v]) => k + " " + v).join(" · ");
 }
 
-function renderResources(resources) {
+/** The provider that would create a type (the server picks the first enabled one by id). */
+function providerForType(type) {
+  return (workspace.providers || []).find(p => (p.supportedTypes || []).includes(type));
+}
+
+function inFilter(type) {
+  return !workspace.typeFilter || workspace.typeFilter.includes(type);
+}
+
+function renderResources(allResources) {
   const list = document.getElementById("resource-list");
+  const resources = allResources.filter(r => inFilter(r.type));
+  const offered = (workspace.types || []).filter(t => inFilter(t.type));
   document.getElementById("simulated-note").hidden = !resources.some(r => r.simulated)
-    && !(workspace.providers || []).some(p => p.simulated);
+    && !offered.some(t => (providerForType(t.type) || {}).simulated);
   if (resources.length === 0) {
     const empty = document.createElement("li");
     empty.className = "muted";
-    empty.textContent = "No resources in this project yet.";
+    empty.textContent = workspace.typeFilter ? "No resources of this kind in this project yet." : "No resources in this project yet.";
     list.replaceChildren(empty);
     return;
   }
@@ -423,7 +491,8 @@ function renderResources(resources) {
         + (op.cancelRequested ? ", cancel requested" : "")
         + (op.lastError ? ": " + op.lastError : "");
     }
-    meta.textContent = (type ? type.displayName : r.type) + " · " + specSummary(r.spec) + progress
+    meta.textContent = (type ? type.displayName : r.type) + " · " + specSummary(r.spec)
+      + (r.powerState ? " · " + r.powerState.toLowerCase() : "") + progress
       + (r.failureReason ? " · " + r.failureReason : "");
     name.append(title, meta);
     const state = document.createElement("span");
@@ -446,13 +515,60 @@ function renderResources(resources) {
       const cancel = button("Cancel", () => cancelOperation(op), true);
       cancel.setAttribute("aria-label", "Cancel creating " + r.name);
       item.append(cancel);
-    } else if (canWrite() && !op && (r.state === "ACTIVE" || r.state === "FAILED")) {
-      const remove = button("Delete", () => deleteResource(r), true);
-      remove.setAttribute("aria-label", "Delete " + r.name);
-      item.append(remove);
+    } else {
+      const actions = document.createElement("span");
+      actions.className = "actions";
+      if (r.type === "compute.vm" && r.state !== "DELETED") {
+        actions.append(routeLink("Details", "#/compute/instance/" + r.id, "Details of " + r.name));
+      }
+      if (r.type === "storage.bucket" && r.state === "ACTIVE" && !r.simulated) {
+        actions.append(routeLink("Open", "#/storage/bucket/" + r.id, "Open bucket " + r.name));
+      }
+      if (canWrite() && !op && r.type === "compute.vm" && r.state === "ACTIVE") {
+        powerActions(r).forEach(b => actions.append(b));
+      }
+      if (canWrite() && !op && (r.state === "ACTIVE" || r.state === "FAILED")) {
+        const remove = button("Delete", () => deleteResource(r), true);
+        remove.setAttribute("aria-label", "Delete " + r.name);
+        actions.append(remove);
+      }
+      if (actions.childElementCount > 0) item.append(actions);
     }
     return item;
   }));
+}
+
+function routeLink(label, href, ariaLabel) {
+  const a = document.createElement("a");
+  a.className = "link-btn";
+  a.href = href;
+  a.textContent = label;
+  if (ariaLabel) a.setAttribute("aria-label", ariaLabel);
+  return a;
+}
+
+/** Start for a stopped instance; stop and restart for a running one. Stop and restart ask first. */
+function powerActions(resource, after) {
+  const done = after || loadResources;
+  const make = (label, action, ask) => {
+    const b = button(label, async () => {
+      if (ask && !window.confirm(ask)) return;
+      const response = await apiFetch(resourcesPath() + "/" + resource.id + "/actions/" + action, { method: "POST" });
+      if (!response.ok) {
+        const box = document.getElementById(after ? "instance-error" : "resource-form-error");
+        box.textContent = await problemText(response);
+      }
+      await done();
+    }, true);
+    b.classList.add("neutral");
+    b.setAttribute("aria-label", label + " " + resource.name);
+    return b;
+  };
+  if (resource.powerState === "STOPPED") return [make("Start", "start", null)];
+  return [
+    make("Stop", "stop", "Stop " + resource.name + "?" + (resource.simulated ? " (simulated: only the recorded state changes)" : "")),
+    make("Restart", "restart", "Restart " + resource.name + "?" + (resource.simulated ? " (simulated: only the recorded state changes)" : ""))
+  ];
 }
 
 function renderPolicy(view) {
@@ -565,7 +681,7 @@ async function loadResources() {
   if (!workspace.projectId) return;
   const projectAtStart = workspace.projectId;
   await loadCatalogue();
-  document.getElementById("resource-form").hidden = !canWrite() || (workspace.types || []).length === 0;
+  document.getElementById("resource-form").hidden = !canWrite() || (workspace.types || []).filter(t => inFilter(t.type)).length === 0;
   const response = await apiFetch(resourcesPath());
   if (!response.ok) {
     const failed = document.createElement("li");
@@ -584,9 +700,13 @@ async function loadResources() {
   if (policy.ok) renderPolicy(await policy.json());
   if (approvals.ok) renderApprovals(await approvals.json());
   // Create and delete run in the background: refresh until nothing is in flight.
-  if (resources.some(r => IN_FLIGHT.includes(r.state) || r.activeOperation)) {
+  const inFlight = resources.some(r => IN_FLIGHT.includes(r.state) || r.activeOperation);
+  if (inFlight) {
     workspace.pollTimer = setTimeout(loadResources, 1500);
+  } else if (workspace.hadInFlight && currentRoute && currentRoute.key === "storage") {
+    loadStorage(); // a bucket was just created or deleted: refresh the bucket list too
   }
+  workspace.hadInFlight = inFlight;
 }
 
 async function cancelOperation(op) {
@@ -602,8 +722,17 @@ async function loadCatalogue() {
   const [types, providers] = await Promise.all([apiFetch("/api/v1/resource-types"), apiFetch("/api/v1/providers")]);
   workspace.types = types.ok ? await types.json() : [];
   workspace.providers = providers.ok ? await providers.json() : [];
+  renderTypeOptions();
+}
+
+/** The create form offers only the types of the current page (all of them on the overview). */
+function renderTypeOptions() {
   const select = document.getElementById("resource-type");
-  select.replaceChildren(...workspace.types.map(t => option(t.type, t.displayName)));
+  const offered = (workspace.types || []).filter(t => inFilter(t.type));
+  select.replaceChildren(...offered.map(t => {
+    const provider = providerForType(t.type);
+    return option(t.type, t.displayName + (provider && provider.simulated ? " (simulated)" : ""));
+  }));
   renderTypeFields();
 }
 
@@ -632,6 +761,14 @@ function renderTypeFields() {
       input = document.createElement("input");
       input.type = "checkbox";
       input.checked = !!f.defaultValue;
+    } else if (f.kind === "TEXT") {
+      input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 100;
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      if (f.pattern) input.pattern = f.pattern.replace(/^\^/, "").replace(/\$$/, "");
+      if (f.defaultValue != null) input.value = f.defaultValue;
     } else {
       input = document.createElement("input");
       input.type = "number";
@@ -738,15 +875,16 @@ async function createProject(event) {
 }
 
 function bindWorkspace() {
-  document.getElementById("ws-org").addEventListener("change", event => {
+  document.getElementById("ws-org").addEventListener("change", async event => {
     workspace.orgId = event.target.value;
     workspace.projectId = null;
-    loadProjects();
-    loadServiceAccounts();
+    await Promise.all([loadProjects(), loadServiceAccounts()]);
+    loadPage(parseRoute());
   });
-  document.getElementById("ws-project").addEventListener("change", event => {
+  document.getElementById("ws-project").addEventListener("change", async event => {
     workspace.projectId = event.target.value;
-    loadResources();
+    await loadResources();
+    loadPage(parseRoute());
   });
   document.getElementById("project-form").addEventListener("submit", createProject);
   document.getElementById("resource-form").addEventListener("submit", createResource);
@@ -1029,6 +1167,7 @@ async function loadSignedInView() {
   renderOrganizations(me.organizations);
   document.getElementById("org-section").hidden = false;
   await renderWorkspace(me.organizations);
+  await applyRoute();
 }
 
 async function createOrganization(event) {
@@ -1109,6 +1248,8 @@ async function initAuth() {
   auth.config = config;
   if (!auth.config.authEnabled) {
     renderAccount(null);
+    setText("signin-needed-text", "Sign-in is not configured on this server, so these pages are not available.");
+    applyRoute();
     return;
   }
   document.getElementById("org-form").addEventListener("submit", createOrganization);
@@ -1121,11 +1262,808 @@ async function initAuth() {
       await startSignIn(true);
     } else {
       renderAccount(null);
+      applyRoute();
     }
   } catch (error) {
     console.error(error);
     signedOutLocally("Sign-in failed. Please try again.");
   }
 }
+
+/* ---------- Navigation: one page per platform service (hash routes, so tokens stay in memory) ---------- */
+
+const PAGES = ["overview", "iam", "compute", "storage", "network", "monitoring", "settings"];
+const PAGE_TITLES = {
+  overview: "Platform overview", iam: "Identity & Access", compute: "Compute", storage: "Object Storage",
+  network: "Networking", monitoring: "Monitoring", settings: "Settings"
+};
+const NETWORK_TYPES = ["network.vpc", "network.subnet", "network.firewall-rule", "network.public-ip"];
+const WORKSPACE_VIEWS = {
+  overview: [null, "Projects & resources", "Choose an organization and a project, then create resources in it."],
+  compute: [["compute.vm"], "Instances", "Virtual machines of the selected project: create, start, stop, restart and delete them."],
+  network: [NETWORK_TYPES, "Networks, subnets, firewall rules and public IPs", "Networking resources of the selected project. A subnet, rule or IP needs an ACTIVE network first."],
+  storage: [["storage.bucket"], "Buckets", "Create and delete buckets of the selected project. Who may read and write is fixed when a bucket is created."]
+};
+
+function parseRoute() {
+  const parts = window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const page = PAGES.includes(parts[0]) ? parts[0] : "overview";
+  const sub = page === parts[0] ? (parts[1] || null) : null;
+  return { page, sub, id: parts[2] || null, key: sub ? page + "/" + sub : page };
+}
+
+function routeMatches(tokens, route) {
+  return tokens.split(/\s+/).some(t => t === route.key || (t.endsWith("/*") && t.slice(0, -2) === route.page));
+}
+
+function signedIn() {
+  return !!auth.accessToken;
+}
+
+/** Sections loaded per page; hidden until their data arrives (and on sign-out). */
+const PAGE_SECTIONS = ["storage-section", "bucket-section", "instance-section", "iam-overview", "iam-users", "iam-roles",
+  "iam-policies", "iam-audit", "monitoring-section", "settings-section", "iam-admin-note"];
+
+function hidePageSections() {
+  PAGE_SECTIONS.forEach(id => { document.getElementById(id).hidden = true; });
+}
+
+let currentRoute = null;
+
+async function applyRoute() {
+  const route = parseRoute();
+  const changed = !currentRoute || currentRoute.key !== route.key || currentRoute.id !== route.id;
+  currentRoute = route;
+  document.querySelectorAll("[data-pages]").forEach(el => el.classList.toggle("off-route", !routeMatches(el.dataset.pages, route)));
+  document.querySelectorAll("#main-nav .nav-item").forEach(a => {
+    const on = a.dataset.page === route.page;
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  document.querySelectorAll("#iam-tabs a").forEach(a => {
+    if (a.dataset.key === route.key) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  setText("page-eyebrow", "Console / " + PAGE_TITLES[route.page]);
+  setText("page-title", PAGE_TITLES[route.page]);
+  document.title = PAGE_TITLES[route.page] + " · ASAA Cloud Console";
+  if (document.body.classList.contains("nav-open")) setNavigation(false);
+  document.getElementById("signin-needed").hidden = signedIn() || !auth.config;
+  if (changed && route.page !== "overview") document.getElementById("page-title").focus({ preventScroll: true });
+  if (!signedIn()) return;
+  await loadPage(route);
+}
+
+async function loadPage(route) {
+  const view = WORKSPACE_VIEWS[route.page];
+  if (view) {
+    const filterChanged = workspace.typeFilter !== view[0];
+    workspace.typeFilter = view[0];
+    setText("ws-title", view[1]);
+    setText("ws-desc", view[2]);
+    if (filterChanged) {
+      renderTypeOptions();
+      await loadResources();
+    }
+  }
+  hidePageSections();
+  try {
+    if (route.key === "storage") await loadStorage();
+    else if (route.key === "storage/bucket" && route.id) await loadBucket(route.id);
+    else if (route.key === "compute/instance" && route.id) await loadInstance(route.id);
+    else if (route.page === "iam") await loadIam(route);
+    else if (route.page === "monitoring") await loadMonitoring();
+    else if (route.page === "settings") await loadSettings();
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+window.addEventListener("hashchange", applyRoute);
+
+function currentOrg() {
+  return workspace.organizations.find(o => o.id === workspace.orgId) || null;
+}
+
+function myRole() {
+  const org = currentOrg();
+  return org ? org.role : null;
+}
+
+function roleAtLeast(role) {
+  const mine = myRole();
+  return !!mine && ROLE_RANK[mine] >= ROLE_RANK[role];
+}
+
+function orgPath() {
+  return "/api/v1/organizations/" + workspace.orgId;
+}
+
+function cell(text, className) {
+  const td = document.createElement("td");
+  td.textContent = text == null ? "–" : String(text);
+  if (className) td.className = className;
+  return td;
+}
+
+function row(...cells) {
+  const tr = document.createElement("tr");
+  tr.append(...cells);
+  return tr;
+}
+
+function statTile(label, value) {
+  const wrap = document.createElement("div");
+  wrap.className = "stat";
+  const dt = document.createElement("dt");
+  dt.textContent = label;
+  const dd = document.createElement("dd");
+  dd.textContent = value == null ? "–" : String(value);
+  wrap.append(dt, dd);
+  return wrap;
+}
+
+function kv(label, value) {
+  const frag = document.createDocumentFragment();
+  const dt = document.createElement("dt");
+  dt.textContent = label;
+  const dd = document.createElement("dd");
+  dd.textContent = value == null || value === "" ? "–" : String(value);
+  frag.append(dt, dd);
+  return frag;
+}
+
+function formatBytes(n) {
+  if (n == null) return "–";
+  if (n < 1024) return n + " B";
+  const units = ["KiB", "MiB", "GiB", "TiB"];
+  let value = n / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return value.toFixed(value < 10 ? 1 : 0) + " " + units[unit];
+}
+
+function formatMs(ms) {
+  return ms == null ? "–" : (ms < 10 ? ms.toFixed(1) : Math.round(ms)) + " ms";
+}
+
+function dateTime(value) {
+  return value ? new Date(value).toLocaleString() : "–";
+}
+
+/* ---------- Object storage ---------- */
+
+const storage = { usage: null, bucket: null, prefix: "" };
+
+function bucketsPath() {
+  return projectsPath() + "/" + workspace.projectId + "/buckets";
+}
+
+async function loadStorage() {
+  const section = document.getElementById("storage-section");
+  section.hidden = false;
+  const usageResponse = await apiFetch(orgPath() + "/storage/usage");
+  storage.usage = usageResponse.ok ? await usageResponse.json() : null;
+  const line = document.getElementById("storage-usage-line");
+  if (storage.usage) {
+    const u = storage.usage;
+    line.textContent = "Organization storage: " + formatBytes(u.usedBytes) + " of " + formatBytes(u.limitBytes)
+      + " in " + u.objectCount + " object" + (u.objectCount === 1 ? "" : "s") + " · at most " + formatBytes(u.maxObjectBytes)
+      + " per object · backend: " + u.backend + (u.persistent ? " (persistent)" : " (not persistent)");
+    line.classList.toggle("full", u.usedBytes >= u.limitBytes);
+  } else {
+    line.textContent = await problemText(usageResponse);
+  }
+  const list = document.getElementById("bucket-list");
+  if (!workspace.projectId) {
+    list.replaceChildren(mutedItem("Choose or create a project first."));
+    return;
+  }
+  const response = await apiFetch(bucketsPath());
+  if (!response.ok) {
+    list.replaceChildren(mutedItem(await problemText(response)));
+    return;
+  }
+  const buckets = await response.json();
+  if (buckets.length === 0) {
+    list.replaceChildren(mutedItem("No buckets in this project yet. Create one with the form above."));
+    return;
+  }
+  list.replaceChildren(...buckets.map(b => {
+    const item = document.createElement("li");
+    item.dataset.bucketId = b.id;
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = b.name;
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    meta.textContent = b.objectCount + " object" + (b.objectCount === 1 ? "" : "s") + " · " + formatBytes(b.sizeBytes)
+      + " · read: " + b.readRole + "+ · write: " + b.writeRole + "+";
+    name.append(title, meta);
+    item.append(name, stateChip(b.state));
+    if (b.state === "ACTIVE") item.append(routeLink("Open", "#/storage/bucket/" + b.id, "Open bucket " + b.name));
+    return item;
+  }));
+}
+
+async function loadBucket(bucketId) {
+  const section = document.getElementById("bucket-section");
+  const response = await apiFetch(bucketsPath() + "/" + bucketId);
+  section.hidden = false;
+  document.getElementById("object-error").textContent = "";
+  if (!response.ok) {
+    storage.bucket = null;
+    setText("bucket-title", "Bucket");
+    setText("bucket-meta", await problemText(response));
+    document.getElementById("upload-form").hidden = true;
+    document.getElementById("object-list").replaceChildren();
+    return;
+  }
+  const bucket = await response.json();
+  storage.bucket = bucket;
+  setText("bucket-title", bucket.name);
+  setText("bucket-meta", bucket.objectCount + " object" + (bucket.objectCount === 1 ? "" : "s") + " · "
+    + formatBytes(bucket.sizeBytes) + " · read: " + bucket.readRole + "+ · write: " + bucket.writeRole + "+");
+  const canUpload = roleAtLeast(bucket.writeRole) && bucket.state === "ACTIVE";
+  document.getElementById("upload-form").hidden = !canUpload;
+  if (!storage.usage) {
+    const usage = await apiFetch(orgPath() + "/storage/usage");
+    storage.usage = usage.ok ? await usage.json() : null;
+  }
+  setText("upload-limit", storage.usage ? "At most " + formatBytes(storage.usage.maxObjectBytes) + " per object." : "");
+  await loadObjects();
+}
+
+async function loadObjects() {
+  const bucket = storage.bucket;
+  const list = document.getElementById("object-list");
+  if (!bucket) return;
+  if (!roleAtLeast(bucket.readRole)) {
+    list.replaceChildren(mutedItem("Your role cannot list this bucket's objects (it needs " + bucket.readRole + " or higher)."));
+    return;
+  }
+  const params = new URLSearchParams({ limit: "200" });
+  if (storage.prefix) params.set("prefix", storage.prefix);
+  const response = await apiFetch(bucketsPath() + "/" + bucket.id + "/objects?" + params.toString());
+  if (!response.ok) {
+    list.replaceChildren(mutedItem(await problemText(response)));
+    return;
+  }
+  const objects = await response.json();
+  if (objects.length === 0) {
+    list.replaceChildren(mutedItem(storage.prefix ? "No objects start with that prefix." : "This bucket is empty."));
+    return;
+  }
+  const canWriteBucket = roleAtLeast(bucket.writeRole);
+  list.replaceChildren(...objects.map(o => {
+    const item = document.createElement("li");
+    item.dataset.objectId = o.id;
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = o.key;
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    meta.textContent = formatBytes(o.sizeBytes) + " · " + o.contentType + " · updated " + dateTime(o.updatedAt)
+      + " · sha256 " + o.sha256.slice(0, 12) + "…";
+    name.append(title, meta);
+    const actions = document.createElement("span");
+    actions.className = "actions";
+    const download = button("Download", () => downloadObject(o), true);
+    download.classList.add("neutral");
+    download.setAttribute("aria-label", "Download " + o.key);
+    const share = button("Share link", () => shareObject(o), true);
+    share.classList.add("neutral");
+    share.setAttribute("aria-label", "Create a share link for " + o.key);
+    actions.append(download, share);
+    if (canWriteBucket) {
+      const remove = button("Delete", () => deleteObject(o), true);
+      remove.setAttribute("aria-label", "Delete " + o.key);
+      actions.append(remove);
+    }
+    item.append(name, actions);
+    return item;
+  }));
+}
+
+async function signedLink(object, seconds) {
+  const response = await apiFetch(bucketsPath() + "/" + storage.bucket.id + "/objects/" + object.id + "/signed-url", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expiresInSeconds: seconds })
+  });
+  if (!response.ok) {
+    document.getElementById("object-error").textContent = await problemText(response);
+    return null;
+  }
+  return response.json();
+}
+
+/** Downloads through a one-minute signed link: the browser saves the attachment without leaving the page. */
+async function downloadObject(object) {
+  const link = await signedLink(object, 60);
+  if (!link) return;
+  const a = document.createElement("a");
+  a.href = link.url;
+  a.rel = "noopener";
+  a.download = object.key.split("/").pop();
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+async function shareObject(object) {
+  const link = await signedLink(object, 3600);
+  if (!link) return;
+  document.getElementById("link-value").textContent = new URL(link.url, window.location.origin).toString();
+  setText("link-expiry", dateTime(link.expiresAt));
+  document.getElementById("link-copy").textContent = "Copy";
+  document.getElementById("link-box").hidden = false;
+}
+
+async function deleteObject(object) {
+  if (!window.confirm("Delete " + object.key + "? This cannot be undone, and share links to it stop working.")) return;
+  const response = await apiFetch(bucketsPath() + "/" + storage.bucket.id + "/objects/" + object.id, { method: "DELETE" });
+  if (!response.ok) document.getElementById("object-error").textContent = await problemText(response);
+  await loadBucket(storage.bucket.id);
+}
+
+async function uploadObject(event) {
+  event.preventDefault();
+  const form = event.target;
+  const errorBox = document.getElementById("upload-error");
+  errorBox.textContent = "";
+  const file = form.elements.namedItem("file").files[0];
+  if (!file) {
+    errorBox.textContent = "Choose a file first.";
+    return;
+  }
+  if (storage.usage && file.size > storage.usage.maxObjectBytes) {
+    errorBox.textContent = "This file is larger than the limit of " + formatBytes(storage.usage.maxObjectBytes) + ".";
+    return;
+  }
+  const prefix = form.elements.namedItem("prefix").value.trim().replace(/^\/+|\/+$/g, "");
+  const key = (prefix ? prefix + "/" : "") + file.name;
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    const response = await apiFetch(bucketsPath() + "/" + storage.bucket.id + "/objects?key=" + encodeURIComponent(key), {
+      method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file
+    });
+    if (!response.ok) {
+      errorBox.textContent = await problemText(response);
+      return;
+    }
+    form.reset();
+    storage.usage = null;
+    await loadBucket(storage.bucket.id);
+  } catch (error) {
+    errorBox.textContent = "Network error: the upload did not finish. Try again.";
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+function bindStorage() {
+  document.getElementById("upload-form").addEventListener("submit", uploadObject);
+  document.getElementById("object-filter").addEventListener("submit", event => {
+    event.preventDefault();
+    storage.prefix = event.target.elements.namedItem("prefix").value.trim();
+    loadObjects();
+  });
+  document.getElementById("link-done").addEventListener("click", () => {
+    document.getElementById("link-box").hidden = true;
+    document.getElementById("link-value").textContent = "";
+  });
+  document.getElementById("link-copy").addEventListener("click", async () => {
+    const value = document.getElementById("link-value").textContent;
+    try {
+      await navigator.clipboard.writeText(value);
+      document.getElementById("link-copy").textContent = "Copied";
+    } catch (error) {
+      window.getSelection().selectAllChildren(document.getElementById("link-value"));
+      document.getElementById("link-copy").textContent = "Selected: copy it by hand";
+    }
+  });
+}
+
+/* ---------- Compute instance details ---------- */
+
+async function loadInstance(resourceId) {
+  const section = document.getElementById("instance-section");
+  section.hidden = false;
+  document.getElementById("instance-error").textContent = "";
+  const response = await apiFetch(resourcesPath() + "/" + resourceId);
+  const facts = document.getElementById("instance-facts");
+  const actions = document.getElementById("instance-actions");
+  if (!response.ok) {
+    setText("instance-title", "Instance");
+    setText("instance-meta", await problemText(response));
+    facts.replaceChildren();
+    actions.replaceChildren();
+    document.getElementById("instance-ops").replaceChildren();
+    return;
+  }
+  const r = await response.json();
+  setText("instance-title", r.name);
+  setText("instance-meta", "Created " + dateTime(r.createdAt) + " by " + memberLabel(r.createdBy));
+  document.getElementById("instance-sim").hidden = !r.simulated;
+  facts.replaceChildren(kv("State", r.state), kv("Power", r.powerState), kv("Provider", r.provider + (r.simulated ? " (simulated)" : "")),
+    kv("Image", r.spec.image), kv("vCPUs", r.spec.vcpus), kv("Memory", r.spec.memoryGb + " GiB"), kv("Boot disk", r.spec.diskGb + " GiB"),
+    kv("Provider id", r.providerResourceId), kv("Last error", r.failureReason));
+  const reload = () => loadInstance(resourceId);
+  const buttons = [];
+  if (canWrite() && !r.activeOperation && r.state === "ACTIVE") buttons.push(...powerActions(r, reload));
+  if (canWrite() && !r.activeOperation && (r.state === "ACTIVE" || r.state === "FAILED")) {
+    const remove = button("Delete", async () => {
+      if (!window.confirm("Delete " + r.name + "? This cannot be undone.")) return;
+      const del = await apiFetch(resourcesPath() + "/" + r.id, { method: "DELETE" });
+      if (!del.ok) {
+        document.getElementById("instance-error").textContent = await problemText(del);
+        return;
+      }
+      window.location.hash = "#/compute";
+    }, true);
+    remove.setAttribute("aria-label", "Delete " + r.name);
+    buttons.push(remove);
+  }
+  actions.replaceChildren(...buttons);
+  const ops = await apiFetch(resourcesPath() + "/" + r.id + "/operations");
+  const opList = document.getElementById("instance-ops");
+  if (ops.ok) {
+    const history = (await ops.json()).slice().reverse();
+    opList.replaceChildren(...history.map(o => {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "org-name";
+      const title = document.createElement("span");
+      title.textContent = o.kind;
+      const meta = document.createElement("span");
+      meta.className = "slug";
+      meta.textContent = dateTime(o.createdAt) + " · attempts " + o.attempts + (o.lastError ? " · " + o.lastError : "");
+      name.append(title, meta);
+      item.append(name, stateChip(o.state));
+      return item;
+    }));
+  }
+  if (r.activeOperation && parseRoute().id === resourceId) {
+    setTimeout(() => { if (parseRoute().id === resourceId) loadInstance(resourceId); }, 1500);
+  }
+}
+
+/* ---------- Identity & Access ---------- */
+
+async function loadIam(route) {
+  if (!currentOrg()) return;
+  const admin = roleAtLeast("ADMIN");
+  if (route.key === "iam") {
+    document.getElementById("iam-overview").hidden = false;
+    setText("iam-role", myRole());
+    const members = await apiFetch(orgPath() + "/members");
+    setText("iam-members", members.ok ? String((await members.json()).length) : "–");
+    if (admin) {
+      const accounts = await apiFetch(orgPath() + "/service-accounts");
+      setText("iam-sa", accounts.ok ? String((await accounts.json()).length) : "–");
+    } else {
+      setText("iam-sa", "Admins only");
+    }
+    setText("iam-provider", auth.config && auth.config.issuer ? new URL(auth.config.issuer).host : "–");
+  } else if (route.key === "iam/users") {
+    await loadMembersPage();
+  } else if (route.key === "iam/roles") {
+    await loadRoles();
+  } else if (route.key === "iam/service-accounts" || route.key === "iam/api-keys") {
+    document.getElementById("iam-admin-note").hidden = admin;
+    await loadServiceAccounts();
+  } else if (route.key === "iam/policies") {
+    await loadPolicyPage();
+  } else if (route.key === "iam/audit") {
+    document.getElementById("iam-admin-note").hidden = admin;
+    if (admin) await loadAudit();
+  }
+}
+
+async function loadMembersPage() {
+  document.getElementById("iam-users").hidden = false;
+  const admin = roleAtLeast("ADMIN");
+  document.getElementById("member-form").hidden = !admin;
+  const list = document.getElementById("member-list");
+  const response = await apiFetch(orgPath() + "/members");
+  if (!response.ok) {
+    list.replaceChildren(mutedItem(await problemText(response)));
+    return;
+  }
+  const members = await response.json();
+  list.replaceChildren(...members.map(m => {
+    const item = document.createElement("li");
+    item.dataset.userId = m.userId;
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = (m.displayName || m.email || m.userId) + (workspace.me && m.userId === workspace.me.id ? " (you)" : "");
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    meta.textContent = [m.email, m.userId].filter(Boolean).join(" · ");
+    name.append(title, meta);
+    item.append(name);
+    const self = workspace.me && m.userId === workspace.me.id;
+    const ownerOnly = m.role === "OWNER" && myRole() !== "OWNER";
+    if (admin && !self && !ownerOnly) {
+      const select = document.createElement("select");
+      select.className = "inline-select";
+      select.setAttribute("aria-label", "Role of " + (m.email || m.userId));
+      ["VIEWER", "MEMBER", "ADMIN", "OWNER"].forEach(role => {
+        if (role === "OWNER" && myRole() !== "OWNER") return;
+        select.append(option(role, role));
+      });
+      select.value = m.role;
+      select.addEventListener("change", () => setMemberRole(m.userId, select.value, m.role));
+      item.append(select);
+    } else {
+      const role = document.createElement("span");
+      role.className = "role";
+      role.textContent = m.role;
+      item.append(role);
+    }
+    return item;
+  }));
+}
+
+async function setMemberRole(userId, role, previous) {
+  const errorBox = document.getElementById("member-form-error");
+  errorBox.textContent = "";
+  if (role !== previous && !window.confirm("Change this member's role from " + previous + " to " + role + "?")) {
+    await loadMembersPage();
+    return;
+  }
+  const response = await apiFetch(orgPath() + "/members/" + encodeURIComponent(userId), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role })
+  });
+  if (!response.ok) errorBox.textContent = await problemText(response);
+  await loadMembersPage();
+}
+
+async function addMember(event) {
+  event.preventDefault();
+  const form = event.target;
+  const userId = form.elements.namedItem("userId").value.trim();
+  const errorBox = document.getElementById("member-form-error");
+  if (!/^[0-9a-fA-F-]{36}$/.test(userId)) {
+    errorBox.textContent = "Enter the person's user id (shown under Settings once they have signed in).";
+    return;
+  }
+  errorBox.textContent = "";
+  const response = await apiFetch(orgPath() + "/members/" + encodeURIComponent(userId), {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role: form.elements.namedItem("role").value })
+  });
+  if (!response.ok) {
+    errorBox.textContent = await problemText(response);
+    return;
+  }
+  form.reset();
+  await loadMembersPage();
+}
+
+async function loadRoles() {
+  document.getElementById("iam-roles").hidden = false;
+  const response = await apiFetch("/api/v1/iam/roles");
+  if (!response.ok) {
+    document.getElementById("role-list").replaceChildren(mutedItem(await problemText(response)));
+    return;
+  }
+  const model = await response.json();
+  document.getElementById("role-list").replaceChildren(...model.roles.map(r => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = r.role;
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    meta.textContent = r.description;
+    name.append(title, meta);
+    item.append(name);
+    if (r.role === myRole()) {
+      const mine = document.createElement("span");
+      mine.className = "role";
+      mine.textContent = "Your role";
+      item.append(mine);
+    }
+    return item;
+  }));
+  document.querySelector("#permission-table tbody").replaceChildren(...model.permissions.map(p => row(
+    cell(p.action, "mono"), cell(p.service), cell(p.minimumRole),
+    cell([p.description, p.peopleOnly ? "people only, not service accounts" : null,
+      p.scope === "BUCKET" ? "also the bucket's own rule" : null].filter(Boolean).join(" · ")))));
+}
+
+async function loadPolicyPage() {
+  document.getElementById("iam-policies").hidden = false;
+  const response = await apiFetch(orgPath() + "/policy");
+  const summary = document.getElementById("policy-summary");
+  const form = document.getElementById("policy-form");
+  if (!response.ok) {
+    summary.textContent = await problemText(response);
+    form.hidden = true;
+    return;
+  }
+  const view = await response.json();
+  summary.textContent = (view.isDefault ? "The default policy applies: every type is allowed and nothing needs an approval."
+    : "Custom policy, last changed " + dateTime(view.updatedAt) + " by " + memberLabel(view.updatedBy) + ".")
+    + (roleAtLeast("ADMIN") ? "" : " Only admins can change it.");
+  form.hidden = !roleAtLeast("ADMIN");
+  const compact = Object.fromEntries(Object.entries(view.policy || {}).filter(([, v]) => v !== null));
+  document.getElementById("policy-json").value = JSON.stringify(compact, null, 2);
+}
+
+async function savePolicy(event) {
+  event.preventDefault();
+  const errorBox = document.getElementById("policy-error");
+  errorBox.textContent = "";
+  let body;
+  try {
+    body = JSON.parse(document.getElementById("policy-json").value || "{}");
+  } catch (error) {
+    errorBox.textContent = "This is not valid JSON.";
+    return;
+  }
+  if (!window.confirm("Replace the organization's provisioning policy?")) return;
+  const response = await apiFetch(orgPath() + "/policy", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  if (!response.ok) {
+    errorBox.textContent = await problemText(response);
+    return;
+  }
+  await loadPolicyPage();
+}
+
+async function loadAudit() {
+  document.getElementById("iam-audit").hidden = false;
+  const errorBox = document.getElementById("audit-error");
+  errorBox.textContent = "";
+  const response = await apiFetch(orgPath() + "/audit-events?limit=100");
+  const body = document.querySelector("#audit-table tbody");
+  if (!response.ok) {
+    body.replaceChildren();
+    errorBox.textContent = await problemText(response);
+    return;
+  }
+  const events = await response.json();
+  body.replaceChildren(...events.map(e => row(cell(dateTime(e.occurredAt)), cell(e.actorUserId ? memberLabel(e.actorUserId) : "system"),
+    cell(e.action, "mono"), cell([e.targetType, e.targetId].filter(Boolean).join(" ")),
+    cell(e.outcome + (e.detail ? ": " + e.detail : ""), e.outcome === "DENIED" ? "denied" : null))));
+}
+
+async function exportAudit() {
+  const response = await apiFetch(orgPath() + "/audit-events/export?format=csv", { headers: { Accept: "text/csv" } });
+  if (!response.ok) {
+    document.getElementById("audit-error").textContent = await problemText(response);
+    return;
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "audit-" + (currentOrg() ? currentOrg().slug : "org") + ".csv";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* ---------- Monitoring ---------- */
+
+async function loadMonitoring() {
+  const section = document.getElementById("monitoring-section");
+  section.hidden = false;
+  const response = await apiFetch("/api/v1/platform/monitoring");
+  const health = document.querySelector("#health-table tbody");
+  if (!response.ok) {
+    health.replaceChildren(row(cell(await problemText(response))));
+    return;
+  }
+  const m = await response.json();
+  renderNavStatuses(m.services);
+  health.replaceChildren(...m.services.map(s => {
+    const status = document.createElement("td");
+    status.append(statusPill(s.status));
+    if (s.simulated) {
+      const sim = document.createElement("span");
+      sim.className = "sim";
+      sim.textContent = "Simulated";
+      status.append(" ", sim);
+    }
+    const checks = document.createElement("td");
+    checks.append(checkList(s.checks));
+    const name = document.createElement("td");
+    const link = document.createElement("a");
+    link.href = SERVICE_ROUTES[s.id] || "#/";
+    link.textContent = s.name;
+    name.append(link);
+    return row(name, status, checks);
+  }));
+  const h = m.http;
+  document.getElementById("http-stats").replaceChildren(
+    statTile("API requests", h ? h.requests : null),
+    statTile("Server error rate", h && h.serverErrorRate != null ? (h.serverErrorRate * 100).toFixed(2) + " %" : null),
+    statTile("Client errors (4xx)", h ? h.clientErrors : null),
+    statTile("Mean latency", h ? formatMs(h.meanMs) : null),
+    statTile("Max latency (recent)", h ? formatMs(h.maxMs) : null));
+  document.querySelector("#endpoint-table tbody").replaceChildren(...(m.endpoints || []).map(e => row(
+    cell(e.method + " " + e.uri, "mono"), cell(e.requests), cell(e.serverErrors), cell(formatMs(e.meanMs)), cell(formatMs(e.maxMs)))));
+  const r = m.resources || {};
+  const o = m.operations || {};
+  document.getElementById("runtime-stats").replaceChildren(
+    statTile("Uptime", r.uptimeSeconds != null ? Math.floor(r.uptimeSeconds / 3600) + " h " + Math.floor((r.uptimeSeconds % 3600) / 60) + " min" : null),
+    statTile("DB connections", r.databaseConnectionsActive != null ? r.databaseConnectionsActive + " / " + r.databaseConnectionsMax : null),
+    statTile("Heap in use", r.heapUsedBytes != null ? formatBytes(r.heapUsedBytes) : null),
+    statTile("Operations queued", o.pending),
+    statTile("Operations running", o.running),
+    statTile("Provider retries", o.retries));
+}
+
+/* ---------- Settings ---------- */
+
+async function loadSettings() {
+  document.getElementById("settings-section").hidden = false;
+  const me = workspace.me || {};
+  const config = auth.config || {};
+  document.getElementById("settings-facts").replaceChildren(
+    kv("Signed in as", me.email || me.displayName),
+    kv("Your user id", me.id),
+    kv("Identity provider", config.issuer),
+    kv("Console client", config.clientId),
+    kv("Organization", currentOrg() ? currentOrg().name + " (" + currentOrg().role + ")" : null));
+  const list = document.getElementById("settings-quotas");
+  if (!currentOrg()) {
+    list.replaceChildren(mutedItem("Create or join an organization first."));
+    return;
+  }
+  const [quotas, usage] = await Promise.all([apiFetch(orgPath() + "/quotas"), apiFetch(orgPath() + "/storage/usage")]);
+  const items = [];
+  if (quotas.ok) {
+    (await quotas.json()).forEach(q => {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "org-name";
+      const title = document.createElement("span");
+      title.textContent = q.description;
+      const meta = document.createElement("span");
+      meta.className = "slug";
+      meta.textContent = q.used + " of " + q.limit + " used";
+      name.append(title, meta);
+      item.append(name);
+      items.push(item);
+    });
+  }
+  if (usage.ok) {
+    const u = await usage.json();
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = "Object storage";
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    meta.textContent = formatBytes(u.usedBytes) + " of " + formatBytes(u.limitBytes) + " used · at most " + formatBytes(u.maxObjectBytes) + " per object";
+    name.append(title, meta);
+    item.append(name);
+    items.push(item);
+  }
+  list.replaceChildren(...(items.length ? items : [mutedItem("Limits could not be loaded.")]));
+}
+
+function bindPages() {
+  bindStorage();
+  document.getElementById("member-form").addEventListener("submit", addMember);
+  document.getElementById("policy-form").addEventListener("submit", savePolicy);
+  document.getElementById("audit-export").addEventListener("click", exportAudit);
+  document.getElementById("monitoring-refresh").addEventListener("click", loadMonitoring);
+}
+
+bindPages();
+applyRoute();
 
 initAuth();
