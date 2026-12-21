@@ -44,6 +44,9 @@ public class CloudResource {
     private UUID createdBy;
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "power_state")
+    private PowerState powerState;
 
     protected CloudResource() {
     }
@@ -74,6 +77,14 @@ public class CloudResource {
         moveTo(ResourceState.ACTIVE);
         this.providerResourceId = providerResourceId;
         this.failureReason = null;
+        if (ResourceCatalog.COMPUTE_VM.equals(type)) {
+            this.powerState = PowerState.RUNNING;
+        }
+    }
+
+    void setPowerState(PowerState powerState) {
+        this.powerState = powerState;
+        this.updatedAt = Instant.now();
     }
 
     void markFailed(String reason) {
@@ -95,4 +106,5 @@ public class CloudResource {
     public Instant getCreatedAt() { return createdAt; }
     public UUID getCreatedBy() { return createdBy; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public PowerState getPowerState() { return powerState; }
 }

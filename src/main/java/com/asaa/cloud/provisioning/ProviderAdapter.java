@@ -32,6 +32,22 @@ public interface ProviderAdapter {
     /** Remove the resource identified by the id {@link #provision} returned. */
     Outcome deprovision(String providerResourceId, String type);
 
+    /**
+     * Start, stop or restart a compute resource ({@code action} is a power action). Like the other calls it may be
+     * repeated, so it must be idempotent. Adapters without power control refuse permanently.
+     */
+    default Outcome power(String providerResourceId, String type, OperationKind action) {
+        return Outcome.failed("Provider '" + id() + "' does not support power actions");
+    }
+
+    /**
+     * Called inside the delete request's transaction, before a DELETE operation is queued. Returns a reason when the
+     * resource must not be deleted now (for example a bucket that still holds objects), or null to allow it.
+     */
+    default String deletionBlocker(java.util.UUID resourceId, String type) {
+        return null;
+    }
+
     record Request(UUID resourceId, UUID organizationId, UUID projectId, String type, String name, Map<String, Object> spec) {
     }
 

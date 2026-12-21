@@ -43,6 +43,7 @@ import com.asaa.cloud.contract.ContractValidation;
  */
 @SpringBootTest(properties = {
     "asaa.cloud.provisioning.local-simulator.enabled=false",
+    "asaa.cloud.storage.object-store.enabled=false",
     "asaa.cloud.provisioning.operations.poll-interval=PT0.05S",
     "asaa.cloud.provisioning.operations.max-attempts=3",
     "asaa.cloud.provisioning.operations.call-timeout=PT3S",

@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.asaa.cloud.security.SecurityConfig;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -18,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(PlatformOverviewController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, ServiceStatusService.class})
 class PlatformOverviewControllerTest {
 
     @Autowired
@@ -37,11 +38,20 @@ class PlatformOverviewControllerTest {
             .andExpect(jsonPath("$.services[0].id").value("identity"));
     }
 
+    /**
+     * This web slice has no database, no provisioning catalogue and no storage backend, so the computed statuses must say
+     * so: nothing may be reported as operational without its checks passing.
+     */
     @Test
-    void overviewNeverClaimsAServiceBeyondPlannedOrFoundation() throws Exception {
+    void statusesAreComputedFromChecksNotLabels() throws Exception {
         mockMvc.perform(get("/api/v1/platform/overview"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.services[?(@.status != 'planned' && @.status != 'foundation')]", hasSize(0)));
+            .andExpect(jsonPath("$.services[?(@.status == 'operational')]", hasSize(0)))
+            .andExpect(jsonPath("$.services[?(@.id == 'identity')].status").value(hasItem("unavailable")))
+            .andExpect(jsonPath("$.services[?(@.id == 'storage')].status").value(hasItem("planned")))
+            .andExpect(jsonPath("$.services[?(@.id == 'compute')].checks[*].name").value(hasItem("Database reachable")))
+            .andExpect(jsonPath("$.services[0].checks[0].kind").value("IMPLEMENTATION"))
+            .andExpect(jsonPath("$.services[0].summary").isString());
     }
 
     @Test
