@@ -36,7 +36,8 @@ public class OpenApiConfig {
 
     /** Operations anyone may call without a token. Must match SecurityConfig. */
     public static final Set<String> PUBLIC_PATHS = Set.of(
-        "/api/v1/platform/overview", "/api/v1/platform/console-config", "/.well-known/asaa-service");
+        "/api/v1/platform/overview", "/api/v1/platform/console-config", "/.well-known/asaa-service",
+        "/api/v1/storage/signed/{objectId}");
 
     private static final String PROBLEM_REF = "#/components/schemas/Problem";
 
@@ -46,9 +47,10 @@ public class OpenApiConfig {
             .info(new Info()
                 .title("ASAA Cloud API")
                 .version("v1")
-                .description("Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies and approvals. "
-                    + "Every error is an RFC 9457 problem (application/problem+json). Resources are currently created by a "
-                    + "local simulator only: no real infrastructure exists behind this API yet."))
+                .description("Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies, approvals and "
+                    + "object storage. Every error is an RFC 9457 problem (application/problem+json). Storage buckets are "
+                    + "real (objects are kept in the platform database); compute and networking resources are created by a "
+                    + "local simulator only (simulated: true): no real servers or networks exist behind them."))
             .components(new Components()
                 .addSecuritySchemes("bearer", new SecurityScheme()
                     .type(SecurityScheme.Type.HTTP).scheme("bearer")

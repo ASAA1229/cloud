@@ -12,25 +12,32 @@ import java.util.TreeMap;
  */
 public record ResourceTypeSpec(String type, String displayName, String description, List<Field> fields) {
 
-    public enum Kind { INTEGER, BOOLEAN, CHOICE }
+    public enum Kind { INTEGER, BOOLEAN, CHOICE, TEXT }
 
     /**
      * One setting. For INTEGER, {@code min}/{@code max} bound the value; for CHOICE, {@code choices} lists the
-     * allowed values. A field without a default is required.
+     * allowed values; for TEXT, the value must match {@code pattern} (and be at most 100 characters).
+     * A field without a default is required.
      */
     public record Field(String name, Kind kind, String description, Integer min, Integer max, List<String> choices,
-                        Object defaultValue) {
+                        Object defaultValue, String pattern) {
+
+        static final int MAX_TEXT = 100;
 
         static Field integer(String name, String description, int min, int max, Integer defaultValue) {
-            return new Field(name, Kind.INTEGER, description, min, max, List.of(), defaultValue);
+            return new Field(name, Kind.INTEGER, description, min, max, List.of(), defaultValue, null);
         }
 
         static Field bool(String name, String description, boolean defaultValue) {
-            return new Field(name, Kind.BOOLEAN, description, null, null, List.of(), defaultValue);
+            return new Field(name, Kind.BOOLEAN, description, null, null, List.of(), defaultValue, null);
         }
 
         static Field choice(String name, String description, List<String> choices, String defaultValue) {
-            return new Field(name, Kind.CHOICE, description, null, null, List.copyOf(choices), defaultValue);
+            return new Field(name, Kind.CHOICE, description, null, null, List.copyOf(choices), defaultValue, null);
+        }
+
+        static Field text(String name, String description, String pattern, String defaultValue) {
+            return new Field(name, Kind.TEXT, description, null, null, List.of(), defaultValue, pattern);
         }
 
         public boolean required() {
@@ -58,6 +65,12 @@ public record ResourceTypeSpec(String type, String displayName, String descripti
                 case CHOICE -> {
                     if (!(value instanceof String s) || !choices.contains(s)) {
                         throw new InvalidSpecException("'" + name + "' must be one of " + choices);
+                    }
+                    return s;
+                }
+                case TEXT -> {
+                    if (!(value instanceof String s) || s.length() > MAX_TEXT || !s.matches(pattern)) {
+                        throw new InvalidSpecException("'" + name + "' is not valid: " + description);
                     }
                     return s;
                 }

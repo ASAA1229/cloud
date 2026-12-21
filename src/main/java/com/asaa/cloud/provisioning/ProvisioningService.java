@@ -139,6 +139,11 @@ public class ProvisioningService {
         Map<String, Object> spec;
         try {
             spec = typeSpec.normalize(requestedSpec);
+            NetworkRules.validate(type, spec);
+            if (NetworkRules.ATTACHED.contains(type)) {
+                CloudResource network = activeNetwork(organizationId, project.getId(), (String) spec.get("network"));
+                NetworkRules.validateAgainstNetwork(type, spec, specOf(network));
+            }
         } catch (ResourceTypeSpec.InvalidSpecException e) {
             throw new ApiExceptions.BadRequest(e.getMessage());
         }
@@ -217,6 +222,11 @@ public class ProvisioningService {
         if (!resource.getState().canTransitionTo(ResourceState.DELETING)) {
             throw new ApiExceptions.Conflict("A resource in state " + resource.getState() + " cannot be deleted yet");
         }
+        String blocker = deletionBlocker(resource);
+        if (blocker != null) {
+            audit.denied(user.getId(), organizationId, "resource.delete", "resource", resource.getId(), blocker);
+            throw new ApiExceptions.Conflict(blocker);
+        }
         resource.moveTo(ResourceState.DELETING);
         ResourceOperation operation = null;
         if (resource.getProviderResourceId() == null) {
@@ -246,8 +256,8 @@ public class ProvisioningService {
         if (op.getState().isFinished()) {
             throw new ApiExceptions.Conflict("The operation already finished (" + op.getState() + ")");
         }
-        if (op.getKind() == OperationKind.DELETE) {
-            throw new ApiExceptions.Conflict("Delete operations cannot be cancelled");
+        if (op.getKind() != OperationKind.CREATE) {
+            throw new ApiExceptions.Conflict(op.getKind() + " operations cannot be cancelled; only CREATE can");
         }
         if (op.getState() == OperationState.PENDING) {
             op.finish(OperationState.CANCELLED, "Cancelled by request before the provider finished");
@@ -259,6 +269,74 @@ public class ProvisioningService {
         }
         audit.success(user.getId(), organizationId, "operation.cancel", "operation", op.getId());
         return op;
+    }
+
+    /**
+     * Queues a power action (START, STOP or RESTART) on an ACTIVE compute resource (MEMBER+). START needs a STOPPED
+     * resource, STOP and RESTART a RUNNING one; only one operation may run on a resource at a time.
+     */
+    @Transactional
+    public Tracked power(AppUser user, UUID organizationId, UUID projectId, UUID resourceId, OperationKind action) {
+        String auditAction = "resource." + action.name().toLowerCase(java.util.Locale.ROOT);
+        access.require(user, organizationId, Role.MEMBER, "resource.power");
+        CloudResource resource = find(organizationId, tenancy.project(user, organizationId, projectId).getId(), resourceId);
+        if (!action.isPowerAction()) {
+            throw new ApiExceptions.BadRequest("Unknown action " + action);
+        }
+        if (!ResourceCatalog.COMPUTE_VM.equals(resource.getType())) {
+            throw new ApiExceptions.Conflict("Only compute resources can be started, stopped or restarted");
+        }
+        if (resource.getState() != ResourceState.ACTIVE) {
+            throw new ApiExceptions.Conflict("The resource is " + resource.getState() + "; it must be ACTIVE");
+        }
+        ResourceOperation running = activeOperation(resource.getId());
+        if (running != null) {
+            throw new ApiExceptions.Conflict("Operation " + running.getId() + " (" + running.getKind()
+                + ") is still in progress on this resource; wait for it to finish");
+        }
+        PowerState current = resource.getPowerState() == null ? PowerState.RUNNING : resource.getPowerState();
+        PowerState required = action == OperationKind.START ? PowerState.STOPPED : PowerState.RUNNING;
+        if (current != required) {
+            throw new ApiExceptions.Conflict("The resource is " + current + "; " + action + " needs it " + required);
+        }
+        if (catalog.provider(resource.getProviderId()).isEmpty()) {
+            throw new ApiExceptions.Conflict("Provider '" + resource.getProviderId() + "' is not enabled");
+        }
+        ResourceOperation operation = operations.saveAndFlush(
+            new ResourceOperation(resource, action, settings.maxAttempts, settings.deadline, user.getId()));
+        audit.success(user.getId(), organizationId, auditAction, "resource", resource.getId());
+        return new Tracked(resource, operation, null);
+    }
+
+    private CloudResource activeNetwork(UUID organizationId, UUID projectId, String name) {
+        return resources.findByOrganizationIdAndProjectIdAndStateNotOrderByCreatedAt(organizationId, projectId, ResourceState.DELETED)
+            .stream()
+            .filter(r -> ResourceCatalog.NETWORK_VPC.equals(r.getType()) && r.getName().equals(name)
+                && r.getState() == ResourceState.ACTIVE)
+            .findFirst()
+            .orElseThrow(() -> new ResourceTypeSpec.InvalidSpecException(
+                "No ACTIVE virtual network named '" + name + "' in this project"));
+    }
+
+    /** Why the resource cannot be deleted now (dependents, or the provider's own rule), or null. */
+    private String deletionBlocker(CloudResource resource) {
+        if (ResourceCatalog.NETWORK_VPC.equals(resource.getType())) {
+            List<String> dependents = resources.findByOrganizationIdAndProjectIdAndStateNotOrderByCreatedAt(
+                    resource.getOrganizationId(), resource.getProjectId(), ResourceState.DELETED).stream()
+                .filter(r -> NetworkRules.ATTACHED.contains(r.getType())
+                    && resource.getName().equals(specOf(r).get("network")))
+                .map(CloudResource::getName).toList();
+            if (!dependents.isEmpty()) {
+                return "Network " + resource.getName() + " is still used by " + String.join(", ", dependents)
+                    + "; delete them first";
+            }
+        }
+        if (resource.getProviderResourceId() == null) {
+            return null;
+        }
+        return catalog.provider(resource.getProviderId())
+            .map(p -> p.deletionBlocker(resource.getId(), resource.getType()))
+            .orElse(null);
     }
 
     public static Map<String, Object> specOf(CloudResource resource) {

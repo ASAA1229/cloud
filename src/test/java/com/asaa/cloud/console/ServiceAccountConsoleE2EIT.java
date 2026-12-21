@@ -83,6 +83,9 @@ class ServiceAccountConsoleE2EIT {
             String orgId = createOrganization(page);
 
             Locator section = page.locator("#sa-section");
+            // Service accounts live on their own Identity & Access page.
+            PlaywrightAssertions.assertThat(section).isHidden();
+            openServiceAccounts(page);
             PlaywrightAssertions.assertThat(section).isVisible();
             PlaywrightAssertions.assertThat(page.locator("#sa-org-name")).hasText("SA Org");
             PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("No service accounts yet");
@@ -186,14 +189,107 @@ class ServiceAccountConsoleE2EIT {
             memberPage.evaluate("() => loadSignedInView()");
             PlaywrightAssertions.assertThat(memberPage.locator("#workspace-section")).isVisible();
             PlaywrightAssertions.assertThat(memberPage.locator("#org-list")).containsText("MEMBER");
+            openServiceAccounts(memberPage);
+            openServiceAccounts(ownerPage);
             PlaywrightAssertions.assertThat(memberPage.locator("#sa-section")).isHidden();
             PlaywrightAssertions.assertThat(ownerPage.locator("#sa-section")).isVisible();
+        }
+    }
+
+    @Test
+    void servicePagesRenderAndObjectsUploadAndShare() throws Exception {
+        try (BrowserContext context = browser.newContext()) {
+            Page page = context.newPage();
+            List<String> cspViolations = watchCsp(page);
+            List<String> scriptErrors = new ArrayList<>();
+            page.onPageError(scriptErrors::add);
+            signIn(page, user("pages"));
+            createOrganization(page);
+            Object project = page.evaluate("""
+                async () => {
+                  const org = workspace.orgId;
+                  const r = await apiFetch('/api/v1/organizations/' + org + '/projects', { method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slug: 'web-' + Date.now(), name: 'Web' }) });
+                  await loadSignedInView();
+                  return r.status;
+                }""");
+            assertThat(project).isEqualTo(201);
+
+            // Every service has its own page; statuses come from the API (no simulator for buckets, so not "Planned").
+            Locator nav = page.locator("#main-nav");
+            nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Monitoring")).click();
+            PlaywrightAssertions.assertThat(page.locator("#page-title")).hasText("Monitoring");
+            PlaywrightAssertions.assertThat(page.locator("#health-table")).containsText("Object Storage");
+            PlaywrightAssertions.assertThat(page.locator("#health-table")).containsText("Configuration required");
+            PlaywrightAssertions.assertThat(page.locator("#http-stats")).containsText("API requests");
+            // The compute badge says the service is simulated, styled as Configuration Required.
+            PlaywrightAssertions.assertThat(nav.locator("[data-status-for=compute]")).hasText("Simulated");
+            PlaywrightAssertions.assertThat(nav.locator("[data-status-for=compute]"))
+                .hasClass(java.util.regex.Pattern.compile("status-configuration_required"));
+
+            nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Identity & Access")).click();
+            page.locator("#iam-tabs").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Roles & permissions")).click();
+            PlaywrightAssertions.assertThat(page.locator("#role-list")).containsText("OWNER");
+            PlaywrightAssertions.assertThat(page.locator("#permission-table")).containsText("storage.object.put");
+
+            nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Settings")).click();
+            PlaywrightAssertions.assertThat(page.locator("#settings-facts")).containsText("Signed in as");
+
+            nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Compute")).click();
+            PlaywrightAssertions.assertThat(page.locator("#ws-title")).hasText("Instances");
+
+            // A bucket created through the API appears on the storage page once the worker has provisioned it.
+            nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Object Storage")).click();
+            PlaywrightAssertions.assertThat(page.locator("#storage-section")).isVisible();
+            Object bucket = page.evaluate("""
+                async () => (await apiFetch(bucketsPath().replace(/\\/buckets$/, '/resources'), { method: 'POST',
+                  headers: { 'Content-Type': 'application/json', 'Idempotency-Key': 'e2e-' + Date.now() },
+                  body: JSON.stringify({ type: 'storage.bucket', name: 'web-files', settings: {} }) })).status""");
+            assertThat(bucket).isEqualTo(202);
+            page.evaluate("() => loadResources()");
+            Locator open = page.locator("#bucket-list").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Open bucket web-files"));
+            PlaywrightAssertions.assertThat(open).isVisible(new com.microsoft.playwright.assertions.LocatorAssertions.IsVisibleOptions().setTimeout(30_000));
+            open.click();
+            PlaywrightAssertions.assertThat(page.locator("#bucket-title")).containsText("web-files");
+            PlaywrightAssertions.assertThat(page.locator("#object-list")).containsText("This bucket is empty");
+
+            page.setInputFiles("#upload-file", new com.microsoft.playwright.options.FilePayload("notes.txt", "text/plain",
+                "hello from the console".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            page.fill("#upload-prefix", "docs");
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Upload")).click();
+            PlaywrightAssertions.assertThat(page.locator("#object-list")).containsText("docs/notes.txt");
+            PlaywrightAssertions.assertThat(page.locator("#upload-error")).isEmpty();
+
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create a share link for docs/notes.txt")).click();
+            PlaywrightAssertions.assertThat(page.locator("#link-box")).isVisible();
+            String link = page.locator("#link-value").textContent();
+            HttpResponse<String> shared = HTTP.send(HttpRequest.newBuilder(URI.create(link)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertThat(shared.statusCode()).as("signed link works without signing in").isEqualTo(200);
+            assertThat(shared.body()).isEqualTo("hello from the console");
+
+            page.onceDialog(dialog -> dialog.accept());
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Delete docs/notes.txt")).click();
+            PlaywrightAssertions.assertThat(page.locator("#object-list")).containsText("This bucket is empty");
+            assertThat(HTTP.send(HttpRequest.newBuilder(URI.create(link)).GET().build(), HttpResponse.BodyHandlers.ofString())
+                .statusCode()).as("link ends with the object").isIn(403, 404);
+
+            assertThat(scriptErrors).as("uncaught script errors").isEmpty();
+            assertThat(cspViolations).as("Content Security Policy violations").isEmpty();
         }
     }
 
     private static FakeOidcProvider.User user(String prefix) {
         String id = prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
         return new FakeOidcProvider.User(id, id + "@example.test", "SA " + prefix);
+    }
+
+    /** Follows the navigation to Identity & Access, then its Service accounts tab (hash routes, no reload). */
+    private static void openServiceAccounts(Page page) {
+        page.locator("#main-nav").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Identity & Access")).click();
+        page.locator("#iam-tabs").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Service accounts")).click();
+        PlaywrightAssertions.assertThat(page.locator("#page-title")).hasText("Identity & Access");
     }
 
     private void signIn(Page page, FakeOidcProvider.User user) {

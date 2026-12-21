@@ -154,6 +154,91 @@
         },
         "type" : "object"
       },
+      "Bucket" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "objectCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "organizationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "projectId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "readRole" : {
+            "enum" : [ "VIEWER", "MEMBER", "ADMIN", "OWNER" ],
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "writeRole" : {
+            "enum" : [ "VIEWER", "MEMBER", "ADMIN", "OWNER" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "BucketUsage" : {
+        "properties" : {
+          "bucketId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "objectCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "projectId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Check" : {
+        "properties" : {
+          "detail" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "IMPLEMENTATION", "DEPENDENCY", "CONFIGURATION", "HEALTH", "ADVISORY" ],
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "passed" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
       "CommentRequest" : {
         "properties" : {
           "comment" : {
@@ -247,6 +332,33 @@
         },
         "type" : "object"
       },
+      "EndpointStats" : {
+        "properties" : {
+          "maxMs" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "meanMs" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "method" : {
+            "type" : "string"
+          },
+          "requests" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "serverErrors" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "uri" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Field" : {
         "properties" : {
           "choices" : {
@@ -260,7 +372,7 @@
             "type" : "string"
           },
           "kind" : {
-            "enum" : [ "INTEGER", "BOOLEAN", "CHOICE" ],
+            "enum" : [ "INTEGER", "BOOLEAN", "CHOICE", "TEXT" ],
             "type" : "string"
           },
           "max" : {
@@ -273,6 +385,38 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "pattern" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "HttpSummary" : {
+        "properties" : {
+          "clientErrors" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "maxMs" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "meanMs" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "requests" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "serverErrorRate" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "serverErrors" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -317,6 +461,60 @@
         },
         "type" : "object"
       },
+      "Monitoring" : {
+        "properties" : {
+          "endpoints" : {
+            "items" : {
+              "$ref" : "#/components/schemas/EndpointStats"
+            },
+            "type" : "array"
+          },
+          "generatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "http" : {
+            "$ref" : "#/components/schemas/HttpSummary"
+          },
+          "operations" : {
+            "$ref" : "#/components/schemas/OperationStats"
+          },
+          "resources" : {
+            "$ref" : "#/components/schemas/RuntimeResources"
+          },
+          "services" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ServiceView"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "OperationStats" : {
+        "properties" : {
+          "finished" : {
+            "additionalProperties" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "object"
+          },
+          "pending" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "retries" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "running" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "OperationView" : {
         "properties" : {
           "attempts" : {
@@ -343,7 +541,7 @@
             "type" : "string"
           },
           "kind" : {
-            "enum" : [ "CREATE", "DELETE" ],
+            "enum" : [ "CREATE", "DELETE", "START", "STOP", "RESTART" ],
             "type" : "string"
           },
           "lastError" : {
@@ -386,6 +584,31 @@
             "type" : "string"
           },
           "slug" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Permission" : {
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "minimumRole" : {
+            "enum" : [ "VIEWER", "MEMBER", "ADMIN", "OWNER" ],
+            "type" : "string"
+          },
+          "peopleOnly" : {
+            "type" : "boolean"
+          },
+          "scope" : {
+            "enum" : [ "ORGANIZATION", "BUCKET" ],
+            "type" : "string"
+          },
+          "service" : {
             "type" : "string"
           }
         },
@@ -570,6 +793,10 @@
           "pendingApproval" : {
             "$ref" : "#/components/schemas/ApprovalView"
           },
+          "powerState" : {
+            "enum" : [ "RUNNING", "STOPPED" ],
+            "type" : "string"
+          },
           "projectId" : {
             "format" : "uuid",
             "type" : "string"
@@ -601,6 +828,23 @@
         },
         "type" : "object"
       },
+      "RoleModel" : {
+        "properties" : {
+          "permissions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Permission"
+            },
+            "type" : "array"
+          },
+          "roles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RoleView"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "RoleRequest" : {
         "properties" : {
           "role" : {
@@ -609,6 +853,43 @@
           }
         },
         "required" : [ "role" ],
+        "type" : "object"
+      },
+      "RoleView" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "VIEWER", "MEMBER", "ADMIN", "OWNER" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "RuntimeResources" : {
+        "properties" : {
+          "databaseConnectionsActive" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "databaseConnectionsMax" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "heapMaxBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "heapUsedBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "uptimeSeconds" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "ServiceAccountView" : {
@@ -648,6 +929,131 @@
             "type" : "string"
           },
           "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ServiceView" : {
+        "properties" : {
+          "checks" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Check"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "simulated" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SignRequest" : {
+        "properties" : {
+          "expiresInSeconds" : {
+            "format" : "int64",
+            "maximum" : 604800,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "expiresInSeconds" ],
+        "type" : "object"
+      },
+      "SignedLink" : {
+        "properties" : {
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "StorageUsage" : {
+        "properties" : {
+          "backend" : {
+            "type" : "string"
+          },
+          "buckets" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BucketUsage"
+            },
+            "type" : "array"
+          },
+          "limitBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "maxObjectBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "objectCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "persistent" : {
+            "type" : "boolean"
+          },
+          "usedBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "StoredObject" : {
+        "properties" : {
+          "bucketId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "contentType" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "createdBy" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "updatedBy" : {
             "format" : "uuid",
             "type" : "string"
           }
@@ -757,7 +1163,7 @@
     }
   },
   "info" : {
-    "description" : "Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies and approvals. Every error is an RFC 9457 problem (application/problem+json). Resources are currently created by a local simulator only: no real infrastructure exists behind this API yet.",
+    "description" : "Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies, approvals and object storage. Every error is an RFC 9457 problem (application/problem+json). Storage buckets are real (objects are kept in the platform database); compute and networking resources are created by a local simulator only (simulated: true): no real servers or networks exist behind them.",
     "title" : "ASAA Cloud API",
     "version" : "v1"
   },
@@ -792,6 +1198,38 @@
         "security" : [ ],
         "summary" : "ASAA ecosystem service manifest (contracts/asaa-ecosystem/v1)",
         "tags" : [ "Platform" ]
+      }
+    },
+    "/api/v1/iam/roles" : {
+      "get" : {
+        "operationId" : "getRoleModel",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleModel"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Organization roles and the lowest role each action needs (any signed-in user)",
+        "tags" : [ "Identity and access" ]
       }
     },
     "/api/v1/me" : {
@@ -2406,6 +2844,861 @@
         "tags" : [ "Tenancy" ]
       }
     },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/buckets" : {
+      "get" : {
+        "operationId" : "listBuckets",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/Bucket"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Storage buckets of a project with their object count and size (VIEWER+)",
+        "tags" : [ "Object storage" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/buckets/{bucketId}" : {
+      "get" : {
+        "operationId" : "getBucket",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bucketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Bucket"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "One bucket (VIEWER+)",
+        "tags" : [ "Object storage" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/buckets/{bucketId}/objects" : {
+      "get" : {
+        "operationId" : "listObjects",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bucketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "prefix",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "after",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 100,
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/StoredObject"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Objects of a bucket in key order (the bucket's read role); page with after=<last key>",
+        "tags" : [ "Object storage" ]
+      },
+      "put" : {
+        "operationId" : "putObject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bucketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "key",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 512,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/octet-stream" : {
+              "schema" : {
+                "format" : "binary",
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoredObject"
+                }
+              }
+            },
+            "description" : "An object with this key was replaced"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoredObject"
+                }
+              }
+            },
+            "description" : "Created; Location points at the new object"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "413" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Larger than the per-object limit"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The organization's storage limit would be exceeded"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The storage backend is not available in this deployment"
+          }
+        },
+        "summary" : "Upload an object, replacing one with the same key (the bucket's write role)",
+        "tags" : [ "Object storage" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/buckets/{bucketId}/objects/{objectId}" : {
+      "delete" : {
+        "operationId" : "deleteObject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bucketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "objectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Delete an object (the bucket's write role)",
+        "tags" : [ "Object storage" ]
+      },
+      "get" : {
+        "operationId" : "getObject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bucketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "objectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoredObject"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Metadata of one object (the bucket's read role)",
+        "tags" : [ "Object storage" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/buckets/{bucketId}/objects/{objectId}/content" : {
+      "get" : {
+        "operationId" : "downloadObject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bucketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "objectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The object's bytes; X-Object-Content-Type carries its stored type"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The storage backend is not available in this deployment"
+          }
+        },
+        "summary" : "Download an object's bytes as an attachment (the bucket's read role)",
+        "tags" : [ "Object storage" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/buckets/{bucketId}/objects/{objectId}/signed-url" : {
+      "post" : {
+        "operationId" : "signObjectUrl",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "bucketId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "objectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SignedLink"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Create an expiring download link that needs no token (the bucket's read role)",
+        "tags" : [ "Object storage" ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/projects/{projectId}/resources" : {
       "get" : {
         "operationId" : "listResources",
@@ -2810,6 +4103,111 @@
           }
         },
         "summary" : "One resource with its active operation and pending approval (VIEWER+)",
+        "tags" : [ "Provisioning" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/resources/{resourceId}/actions/{action}" : {
+      "post" : {
+        "operationId" : "resourceAction",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "resourceId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "action",
+          "required" : true,
+          "schema" : {
+            "pattern" : "start|stop|restart",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ResourceView"
+                }
+              }
+            },
+            "description" : "Accepted: the operation was queued; Location points at it"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Start, stop or restart a compute resource (MEMBER+); with the simulated provider only the recorded state changes",
         "tags" : [ "Provisioning" ]
       }
     },
@@ -3582,6 +4980,77 @@
         "tags" : [ "Service accounts" ]
       }
     },
+    "/api/v1/organizations/{organizationId}/storage/usage" : {
+      "get" : {
+        "operationId" : "getStorageUsage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StorageUsage"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Bytes and objects stored by an organization, and its limits (VIEWER+)",
+        "tags" : [ "Object storage" ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/usage" : {
       "get" : {
         "description" : "Each resource counts from the moment it became ACTIVE until it was DELETED, clipped to the window. Defaults: from the start of the current UTC month to now; `to` is capped at now; at most 366 days. Lines from simulated providers are measured but never billable.",
@@ -3703,6 +5172,38 @@
         "tags" : [ "Platform" ]
       }
     },
+    "/api/v1/platform/monitoring" : {
+      "get" : {
+        "operationId" : "getMonitoring",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Monitoring"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Service statuses and live API, operation and resource metrics of this instance (any signed-in user)",
+        "tags" : [ "Platform" ]
+      }
+    },
     "/api/v1/platform/overview" : {
       "get" : {
         "operationId" : "getPlatformOverview",
@@ -3730,7 +5231,7 @@
           }
         },
         "security" : [ ],
-        "summary" : "Public overview of the platform and its services",
+        "summary" : "Public overview of the platform and the computed status of each service",
         "tags" : [ "Platform" ]
       }
     },
@@ -3802,6 +5303,93 @@
         },
         "summary" : "Resource types that can be created now, with their settings",
         "tags" : [ "Provisioning" ]
+      }
+    },
+    "/api/v1/storage/signed/{objectId}" : {
+      "get" : {
+        "operationId" : "redeemSignedUrl",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "objectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "expires",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "signature",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/octet-stream" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "The object's bytes"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Wrong signature, or the object changed or was deleted"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The link has expired"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Download an object through a signed link (no token)",
+        "tags" : [ "Object storage" ]
       }
     }
   },

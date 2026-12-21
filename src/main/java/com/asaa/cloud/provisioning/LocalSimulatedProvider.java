@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Local development adapter (PRV-02). It creates NO infrastructure: provisioning only records the request and
+ * Local development adapter (PRV-02) for compute and networking. It creates NO infrastructure: provisioning only records the request and
  * hands back a {@code sim-} identifier. Every resource it owns is shown with {@code simulated: true}.
  * Disable it with {@code asaa.cloud.provisioning.local-simulator.enabled=false} once a real adapter exists.
  */
@@ -33,7 +33,9 @@ class LocalSimulatedProvider implements ProviderAdapter {
 
     @Override
     public Set<String> supportedTypes() {
-        return Set.of(ResourceCatalog.COMPUTE_VM, ResourceCatalog.STORAGE_BUCKET);
+        // Object storage has a real backend (the object store provider); the simulator only covers compute and networking.
+        return Set.of(ResourceCatalog.COMPUTE_VM, ResourceCatalog.NETWORK_VPC, ResourceCatalog.NETWORK_SUBNET,
+            ResourceCatalog.NETWORK_FIREWALL_RULE, ResourceCatalog.NETWORK_PUBLIC_IP);
     }
 
     @Override
@@ -43,6 +45,12 @@ class LocalSimulatedProvider implements ProviderAdapter {
 
     @Override
     public Outcome deprovision(String providerResourceId, String type) {
+        return Outcome.ok(providerResourceId);
+    }
+
+    /** Records the requested power state only: no machine exists to start or stop. */
+    @Override
+    public Outcome power(String providerResourceId, String type, OperationKind action) {
         return Outcome.ok(providerResourceId);
     }
 }
