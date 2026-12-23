@@ -11,34 +11,34 @@ cloud is a long-term ASAA platform project. Current work is limited to a local c
 
 ## Progress
 
-**Current normalized requirements progress: 38.1%** across 86 registered requirements.
+**Current normalized requirements progress: 50.8%** across 97 registered requirements (current `new`-branch matrix; common evidence mapping).
 
-The existing requirements traceability matrix records 49 planned, 7 in development, 3 implemented and 27 tested. For this report, the common evidence states map as follows: planned → NOT STARTED (0); in development → PARTIALLY COMPLETE (0.50); implemented → IMPLEMENTED BUT NOT VERIFIED (0.75); tested → VERIFIED COMPLETE (1.00).
+The current `new`-branch requirements traceability matrix records 41 planned, 11 in development, 5 implemented and 40 tested across 97 rows. Common mapping: planned → NOT STARTED (0); in development → PARTIALLY COMPLETE (0.50); implemented → IMPLEMENTED BUT NOT VERIFIED (0.75); tested → VERIFIED COMPLETE (1.00).
 
-Calculation: (49 × 0 + 7 × 0.50 + 3 × 0.75 + 27 × 1.00) / 86 = 38.1%. The traceability file's legacy credit mapping remains preserved. No requirement is counted as security-validated, release-ready or production-ready.
+Calculation: (41 × 0 + 11 × 0.50 + 5 × 0.75 + 40 × 1.00) / 97 = 50.8%. The traceability file's legacy credit mapping remains preserved. No requirement is counted as security-validated, release-ready or production-ready.
 
 ## Component status
 
 | Module | Progress | State |
 |---|---:|---|
-| Identity and access management | 45.5% | PARTIALLY COMPLETE |
+| Identity and access management | 54.5% | PARTIALLY COMPLETE |
 | Customer and organization management | 50.0% | PARTIALLY COMPLETE |
 | Tenant, hierarchy and project management | 62.5% | PARTIALLY COMPLETE |
-| Authorization / RBAC | 33.3% | PARTIALLY COMPLETE |
-| Resource catalogue and provisioning | 91.7% | PARTIALLY COMPLETE |
+| Authorization / RBAC | 50.0% | PARTIALLY COMPLETE |
+| Resource catalogue and provisioning | 100.0% | VERIFIED COMPLETE |
 | Infrastructure provider adapters | 50.0% | PARTIALLY COMPLETE |
-| Compute | 0.0% | NOT STARTED |
-| Storage | 0.0% | NOT STARTED |
-| Networking | 0.0% | NOT STARTED |
+| Compute | 10.0% | PARTIALLY COMPLETE |
+| Storage | 25.0% | PARTIALLY COMPLETE |
+| Networking | 25.0% | PARTIALLY COMPLETE |
 | Database services | 0.0% | NOT STARTED |
 | Application deployment | 0.0% | NOT STARTED |
 | AI infrastructure | 0.0% | NOT STARTED |
-| Developer platform and clients | 18.8% | PARTIALLY COMPLETE |
+| Developer platform and clients | 56.3% | PARTIALLY COMPLETE |
 | Marketplace | 0.0% | NOT STARTED |
-| Billing, metering and quotas | 33.3% | PARTIALLY COMPLETE |
-| Monitoring, observability and operations | 25.0% | PARTIALLY COMPLETE |
-| Security and audit | 57.1% | PARTIALLY COMPLETE |
-| Platform engineering, delivery and resilience | 35.0% | PARTIALLY COMPLETE |
+| Billing, metering and quotas | 66.7% | PARTIALLY COMPLETE |
+| Monitoring, observability and operations | 46.9% | PARTIALLY COMPLETE |
+| Security and audit | 70.0% | PARTIALLY COMPLETE |
+| Platform engineering, delivery and resilience | 60.0% | PARTIALLY COMPLETE |
 
 ## Epic rollup
 
@@ -135,3 +135,13 @@ Branch `fix-docs-sync`. The documentation was checked against the code on `new` 
 - Changed rows: PLT-04 promotion flow (Planned → Implemented: `dev`/`main` exist, PRs #31/#32/#34/#36, not enforced); PLT-07 non-local deployment (Planned → Implemented: Render/Vercel free-tier preview, no automated check); SEC-09 TLS (Planned → In development: HTTPS terminated by Render/Vercel only). Evidence or gaps were updated for TEN-01, RES-06, DEV-03, OBS-02, SEC-06 and PLT-03.
 - The hosted API at `asaa-cloud.onrender.com` exists: `/actuator/health` returned `UP` and `/api/v1/platform/overview` returned 200 at 2026-12-18 22:30 UTC, and `/api/v1/platform/console-config` names an Auth0 development tenant as issuer. It runs `main`, which does not contain the provisioning work. Later checks at 2026-12-19 07:45-07:50 UTC got 502 and then timed out, so it is not reliably available (free-tier instances sleep, and nothing has been diagnosed). No automated check watches it.
 - README, ARCHITECTURE, ROADMAP, TECHNOLOGY-STACK, IMPLEMENTATION-REPORT, THREAT-MODEL (unmodelled items listed) and MASTER-BASELINE (dated superseded notes; RP-3 closed) were brought in line with the code. PR #38 (policies and approvals) is open and is not counted.
+
+## Monitoring addendum — 2026-12-23 (reporting window 2026-12-22)
+
+**Snapshot:** 2026-12-23 08:28 IST. Previous-day window: 2026-12-22 00:00–23:59 Asia/Kolkata.
+
+- **Git activity:** PR [#72](https://github.com/ASAA1229/cloud/pull/72) fix→new merged 00:59 IST (SHA `b05d70b49077c51da8f7633aaee431a5d035ced2`); PR [#73](https://github.com/ASAA1229/cloud/pull/73) new→dev merged 01:05 IST (SHA `1fb7e1f5bc8b355e5b5d91ab41ee1672b0d9decc`); PR [#74](https://github.com/ASAA1229/cloud/pull/74) dev→main merged 01:09 IST (SHA `12e59f7734c39589066f2d4c122046ecff0e96e6`). No release or paid infrastructure activation.
+- **CI/security:** main CI [50882846827](https://github.com/ASAA1229/cloud/actions/runs/50882846827), CodeQL [50882846829](https://github.com/ASAA1229/cloud/actions/runs/50882846829), image scan [50882846888](https://github.com/ASAA1229/cloud/actions/runs/50882846888) and Compose smoke [50882846897](https://github.com/ASAA1229/cloud/actions/runs/50882846897) passed. Dependency Review [50882155298](https://github.com/ASAA1229/cloud/actions/runs/50882155298) passed on dev. Issue [#26](https://github.com/ASAA1229/cloud/issues/26) closed Dec21 01:24 IST, but current branch protection flags remain false on every cloud branch; detailed enforcement NOT VERIFIED.
+- **Platform:** Vercel `cloud-dashboard` production READY on main `12e59f7734c3`; dev preview READY on `1fb7e1f5bc8b`. Render `asaa-cloud` is LIVE on main `12e59f7734c3`; health-check path `/actuator/health/readiness` is configured, but direct HTTP health, request/latency metrics and runtime acceptance NOT VERIFIED. No Postgres or Key Value resources exist in the connected Render workspace; no paid infrastructure was activated.
+- **Progress correction:** current `new`-branch `REQUIREMENTS-TRACEABILITY.md` has 97 rows (41 planned, 11 in development, 5 implemented, 40 tested). Under the common mapping (planned=0, in development=0.50, implemented=0.75, tested=1.00), progress is **50.8%**. The matrix's legacy headline is 47% using different credits; the prior 38.1%/86-row project header and 37.6%/95-row organization snapshot are stale/inconsistent. This is a source/method reconciliation, not a production-readiness claim.
+- **Progress state:** 40 VERIFIED COMPLETE requirement rows, 5 IMPLEMENTED BUT NOT VERIFIED, 11 PARTIALLY COMPLETE, 41 NOT STARTED. CLOUD-EPIC-01 remains VERIFIED COMPLETE for local foundation CI scope; CLOUD-EPIC-02/03/04/06 remain PARTIALLY COMPLETE; CLOUD-EPIC-05 remains NOT STARTED for real cloud-service expansion. Pending: branch governance, human threat-model review, production security/operations, release/rollback and exact-candidate approval. **Release readiness remains NO-GO; preserve the zero-paid-infrastructure constraint.**
