@@ -1,26 +1,27 @@
 # Release Readiness — cloud — ASAA Cloud Platform
 
-**Review date:** 2026-12-14  
-**Evidence head:** new / bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3  
-**Overall assessment:** **NO-GO — local foundation CI is green, but branch governance, Dependency Review, human security review and production operations remain open.**
+**Review date:** 2026-12-23  
+**Evidence head:** new / b05d70b49077c51da8f7633aaee431a5d035ced2
+**Documentation branch:** automation/daily-monitoring-2026-12-23  
+**Overall assessment:** **NO-GO — main CI/CodeQL/image scan/Compose smoke and one PR Dependency Review pass; branch protection, human security review, production operations and exact-candidate acceptance remain open.**
 
 | Gate | State | Evidence |
 |---|---|---|
-| Local platform foundation | VERIFIED COMPLETE for local CI scope | CI 49092291085 passed; Compose smoke 49092291143 passed. |
-| Code security scan | VERIFIED COMPLETE for current scan | CodeQL 49092291082 passed Java/Kotlin and JavaScript/TypeScript analysis. |
-| Dependency Review | BLOCKED | Current PR #28 run 49158088141 fails HTTP 403 Forbidden from GitHub Dependency Review API. |
-| Branch protection | BLOCKED | Issue #26 open; all five standard branches report protected=false. Detailed rules are NOT VERIFIED. |
+| Local platform foundation | VERIFIED COMPLETE for local CI scope | Main CI 50882846827 and Compose smoke 50882846897 passed on SHA `12e59f7734c3`. |
+| Code security scan | VERIFIED COMPLETE for current scan | CodeQL 50882846829 and image scan 50882846888 passed on main. |
+| Dependency Review | IMPLEMENTED BUT NOT VERIFIED | PR #73 run 50882155298 passed; persistent API access and owner/admin acceptance are not verified. |
+| Branch protection | BLOCKED | Issue #26 closed 2026-12-21 01:24 IST, but all cloud branch flags remain `protected=false`; detailed required reviews/status contexts/admin enforcement are NOT VERIFIED. |
 | Identity and tenancy | PARTIALLY COMPLETE | OIDC/PKCE/TOTP/JWT and tenancy test evidence exists; additional requirements remain. |
 | Threat model | IMPLEMENTED BUT NOT VERIFIED | Draft exists; human security review outstanding. |
 | Production security | NOT STARTED | Production TLS, secrets store, encryption at rest, image scanning and DAST not evidenced. |
-| Operations / recovery | PARTIALLY COMPLETE | Local health and Compose checks pass; production metrics, alerts, backup/DR and incident procedures remain. |
-| Cloud services | NOT STARTED | No compute, storage, networking, database or AI service is released. |
-| Release approval | NOT STARTED | No release tag, production environment or exact-candidate owner approval. |
+| Operations / recovery | PARTIALLY COMPLETE | Render `asaa-cloud` is LIVE; direct HTTP health, production metrics, alerts, backup/DR and incident procedures remain NOT VERIFIED. |
+| Cloud services | NOT STARTED | No real compute, storage, networking, database or AI service is released; no paid infrastructure is authorized. |
+| Release approval | NOT STARTED | No release tag, exact-candidate owner approval or rollback acceptance is recorded. |
 | Paid infrastructure | NOT STARTED by design | No paid infrastructure/service activation; no spend authorized. |
 
 ## Release decision
 
-Do not release or provision production infrastructure. Resolve owner-level branch protection and Dependency Review access, obtain threat-model approval, complete production security/operations and exact-candidate acceptance. Keep all future cloud services behind explicit owner approval and the zero-unnecessary-spend constraint.
+Do not release or provision production infrastructure. Dependency Review passed once on PR #73, but branch protection remains blocked; obtain owner/admin verification of branch rules, human threat-model approval, production security/operations and exact-candidate/rollback acceptance. Keep all future cloud services behind explicit owner approval and the zero-unnecessary-spend constraint.
 
 
 ## Monitoring addendum — 2026-12-15
@@ -40,3 +41,7 @@ Do not release or provision production infrastructure. Resolve owner-level branc
 ## Documentation sync — 2026-12-19
 
 The decision stays **NO-GO**. Correction to the 2026-12-19 addendum: the Render backend was created. The hosted API at `asaa-cloud.onrender.com` exists: `/actuator/health` returned `UP` and `/api/v1/platform/overview` returned 200 at 2026-12-18 22:30 UTC, and `/api/v1/platform/console-config` names an Auth0 development tenant as issuer. It runs `main`, which does not contain the provisioning work. Later checks at 2026-12-19 07:45-07:50 UTC got 502 and then timed out, so it is not reliably available (free-tier instances sleep, and nothing has been diagnosed). No automated check watches it. This is a free-tier preview, with no backups, monitoring or owned TLS. Progress is 37.6% normalized across 95 requirement rows (not 38.1% across 86); see PROJECT_STATUS.md.
+
+## Monitoring addendum — 2026-12-23 (reporting window 2026-12-22)
+
+Main CI, CodeQL, image scan and Compose smoke passed on main; Dependency Review passed on PR #73. Issue #26 is closed, but current cloud branch protection flags remain false and detailed enforcement is NOT VERIFIED. Vercel cloud-dashboard production is READY and Render asaa-cloud is LIVE, while direct HTTP health and production operations remain unverified. No release tag or paid infrastructure is present. **Decision remains NO-GO.**
