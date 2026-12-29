@@ -1,7 +1,10 @@
 package com.asaa.cloud.tenancy;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -12,16 +15,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.asaa.cloud.PostgresSupport;
@@ -45,6 +55,9 @@ class TenancyIsolationIT {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    JdbcClient jdbc;
 
     private static final String ISSUER = "https://idp.test/realms/asaa";
 
@@ -219,6 +232,82 @@ class TenancyIsolationIT {
         mvc.perform(get("/api/v1/organizations/" + orgId + "/audit-events").with(alice))
             .andExpect(jsonPath("$[?(@.outcome == 'SUCCESS')].action", hasItem("membership.remove")))
             .andExpect(jsonPath("$[?(@.outcome == 'DENIED')].action", hasItem("membership.remove")));
+    }
+
+    private int[] atOnce(Callable<Integer> first, Callable<Integer> second) throws Exception {
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> { start.await(); return first.call(); });
+            var b = pool.submit(() -> { start.await(); return second.call(); });
+            return new int[] {a.get(), b.get()};
+        }
+    }
+
+    private Callable<Integer> demote(RequestPostProcessor who, String orgId, String userId) {
+        return () -> mvc.perform(put("/api/v1/organizations/" + orgId + "/members/" + userId).with(who)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MEMBER\"}")).andReturn().getResponse().getStatus();
+    }
+
+    private Callable<Integer> removal(RequestPostProcessor who, String orgId, String userId) {
+        return () -> mvc.perform(delete("/api/v1/organizations/" + orgId + "/members/" + userId).with(who))
+            .andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void twoOwnersActingOnEachOtherAtOnceNeverLeaveNoOwner() throws Exception {
+        RequestPostProcessor alice = user(unique("alice"));
+        RequestPostProcessor olaf = user(unique("olaf"));
+        String aliceId = userId(alice);
+        String olafId = userId(olaf);
+        for (int round = 0; round < 24; round++) {
+            String orgId = createOrg(alice);
+            setRole(alice, orgId, olafId, "OWNER", 200);
+            int[] status = switch (round % 3) {
+                case 0 -> atOnce(demote(alice, orgId, olafId), demote(olaf, orgId, aliceId));
+                case 1 -> atOnce(removal(alice, orgId, olafId), removal(olaf, orgId, aliceId));
+                default -> atOnce(demote(alice, orgId, aliceId), demote(olaf, orgId, olafId));
+            };
+            Long owners = jdbc.sql("SELECT count(*) FROM organization_membership WHERE organization_id = :org AND role = 'OWNER'")
+                .param("org", UUID.fromString(orgId)).query(Long.class).single();
+            assertThat(owners).as("owners after round %d with statuses %s", round, Arrays.toString(status)).isEqualTo(1);
+            assertThat(Arrays.stream(status).filter(s -> s < 300).count()).as("exactly one succeeds: %s", Arrays.toString(status)).isEqualTo(1);
+        }
+    }
+
+    private ResultActions rename(RequestPostProcessor who, String path, String slug, String name) throws Exception {
+        return mvc.perform(put("/api/v1/organizations/" + path).with(who).contentType(MediaType.APPLICATION_JSON).content(body(slug, name)));
+    }
+
+    @Test
+    void organizationsAndProjectsCanBeRenamedByTheRightRoles() throws Exception {
+        RequestPostProcessor alice = user(unique("alice"));
+        RequestPostProcessor bob = user(unique("bob"));
+        RequestPostProcessor victor = user(unique("victor"));
+        String orgId = createOrg(alice);
+        setRole(alice, orgId, userId(bob), "MEMBER", 200);
+        setRole(alice, orgId, userId(victor), "VIEWER", 200);
+        String slug = unique("new");
+
+        rename(user(unique("mallory")), orgId, slug, "x").andExpect(status().isNotFound());
+        rename(bob, orgId, slug, "x").andExpect(status().isForbidden());
+        rename(alice, orgId, slug, "New name").andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(orgId)).andExpect(jsonPath("$.name").value("New name")).andExpect(jsonPath("$.role").value("OWNER"));
+        rename(alice, orgId, slug, "Same slug, other name").andExpect(status().isOk());
+        rename(alice, createOrg(alice), slug, "x").andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value("Organization slug '" + slug + "' is already taken"));
+        rename(alice, orgId, "Bad Slug", " ").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value(startsWith("name: must not be blank; slug: 3-40")));
+
+        String first = orgId + "/projects/" + createProject(alice, orgId);
+        String second = orgId + "/projects/" + createProject(alice, orgId);
+        rename(victor, first, "web-app", "Web").andExpect(status().isForbidden());
+        rename(bob, first, "web-app", "Web").andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("web-app"));
+        rename(bob, second, "web-app", "Web").andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value("Project slug 'web-app' already exists in this organization"));
+        String otherOrg = createOrg(alice);
+        rename(alice, otherOrg + "/" + first.substring(first.indexOf("projects")), "stolen", "x").andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/organizations/" + orgId + "/audit-events").with(alice))
+            .andExpect(jsonPath("$[?(@.outcome == 'SUCCESS')].action", hasItems("organization.rename", "project.rename")));
     }
 
     @Test

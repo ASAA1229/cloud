@@ -46,7 +46,7 @@ AREAS = [
 # (id, capability, AWS, Azure, OCI, label, requirement ids, note)
 CAPABILITIES = [
     ("CLD-ORG-01", "Organizations / accounts with members", "AWS Organizations, accounts", "Management groups, subscriptions",
-     "Tenancy", "Control-plane", ["ORG-01", "ORG-03"], "No rename, close or transfer"),
+     "Tenancy", "Control-plane", ["ORG-01", "ORG-03"], "No close or transfer"),
     ("CLD-ORG-02", "Resource hierarchy below the organization", "Organizational units", "Resource groups",
      "Compartments", "Control-plane", ["TEN-01", "TEN-02"], "Organization > Project > Resource; departments and teams missing"),
     ("CLD-ORG-03", "Tenant isolation in the API and database queries", "IAM account boundary", "Subscription boundary",
