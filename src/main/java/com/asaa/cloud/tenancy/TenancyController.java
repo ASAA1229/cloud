@@ -62,7 +62,7 @@ public class TenancyController {
         this.auditEvents = auditEvents;
     }
 
-    public record Me(UUID id, String email, String displayName, List<TenancyService.OrganizationView> organizations) {
+    public record Me(UUID id, String email, boolean emailVerified, String displayName, List<TenancyService.OrganizationView> organizations) {
     }
 
     public record CreateRequest(
@@ -103,7 +103,7 @@ public class TenancyController {
     }
 
     private Me me(AppUser user) {
-        return new Me(user.getId(), user.getEmail(), user.getDisplayName(), tenancy.myOrganizations(user));
+        return new Me(user.getId(), user.getEmail(), user.hasVerifiedEmail(), user.getDisplayName(), tenancy.myOrganizations(user));
     }
 
     @Operation(operationId = "createOrganization", summary = "Create an organization; the caller becomes its OWNER (people only, not service accounts)")
@@ -129,6 +129,13 @@ public class TenancyController {
     @GetMapping("/organizations/{organizationId}")
     TenancyService.OrganizationView organization(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
         return tenancy.getOrganization(currentUser.resolve(jwt), organizationId);
+    }
+
+    @Operation(operationId = "renameOrganization", summary = "Change an organization's slug and name (a person with ADMIN+); its id stays the same")
+    @PutMapping("/organizations/{organizationId}")
+    TenancyService.OrganizationView renameOrganization(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
+                                                       @Valid @RequestBody CreateRequest request) {
+        return tenancy.renameOrganization(currentUser.resolve(jwt), organizationId, request.slug(), request.name());
     }
 
     @Operation(operationId = "listMembers", summary = "Members of an organization and their roles (VIEWER+)")
@@ -177,6 +184,13 @@ public class TenancyController {
     @GetMapping("/organizations/{organizationId}/projects/{projectId}")
     ProjectView project(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId, @PathVariable UUID projectId) {
         return ProjectView.of(tenancy.project(currentUser.resolve(jwt), organizationId, projectId));
+    }
+
+    @Operation(operationId = "renameProject", summary = "Change a project's slug and name (MEMBER+); its id stays the same")
+    @PutMapping("/organizations/{organizationId}/projects/{projectId}")
+    ProjectView renameProject(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId, @PathVariable UUID projectId,
+                              @Valid @RequestBody CreateRequest request) {
+        return ProjectView.of(tenancy.renameProject(currentUser.resolve(jwt), organizationId, projectId, request.slug(), request.name()));
     }
 
     /** ADMIN or higher; newest first. */

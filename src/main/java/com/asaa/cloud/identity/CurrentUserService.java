@@ -2,6 +2,7 @@ package com.asaa.cloud.identity;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,10 +42,14 @@ public class CurrentUserService {
         }
         Timestamp now = Timestamp.from(Instant.now());
         return jdbc.sql("""
-                INSERT INTO app_user (id, issuer, subject, email, display_name, created_at, last_seen_at)
-                VALUES (:id, :issuer, :subject, :email, :name, :now, :now)
+                INSERT INTO app_user (id, issuer, subject, email, verified_email, display_name, created_at, last_seen_at)
+                VALUES (:id, :issuer, :subject, :email, :verified, :name, :now, :now)
                 ON CONFLICT (issuer, subject) DO UPDATE
                    SET email = COALESCE(EXCLUDED.email, app_user.email),
+                       verified_email = CASE
+                           WHEN EXCLUDED.verified_email IS NOT NULL THEN EXCLUDED.verified_email
+                           WHEN :unverified OR lower(EXCLUDED.email) <> app_user.verified_email THEN NULL
+                           ELSE app_user.verified_email END,
                        display_name = COALESCE(EXCLUDED.display_name, app_user.display_name),
                        last_seen_at = EXCLUDED.last_seen_at
                 RETURNING id
@@ -53,6 +58,8 @@ public class CurrentUserService {
             .param("issuer", issuer)
             .param("subject", subject)
             .param("email", jwt.getClaimAsString("email"))
+            .param("verified", verifiedEmail(jwt))
+            .param("unverified", Boolean.FALSE.equals(jwt.getClaimAsBoolean("email_verified")))
             .param("name", displayName(jwt))
             .param("now", now)
             .query(UUID.class)
@@ -67,12 +74,23 @@ public class CurrentUserService {
     public AppUser updateProfile(Jwt jwt, String idToken) {
         Jwt verified = idTokens.verify(jwt, idToken);
         UUID id = upsert(jwt);
-        jdbc.sql("UPDATE app_user SET email = COALESCE(:email, email), display_name = COALESCE(:name, display_name) WHERE id = :id")
-            .param("email", Boolean.TRUE.equals(verified.getClaimAsBoolean("email_verified")) ? verified.getClaimAsString("email") : null)
+        jdbc.sql("""
+                UPDATE app_user SET email = COALESCE(:email, email), display_name = COALESCE(:name, display_name),
+                       verified_email = CASE WHEN :unverified THEN NULL ELSE COALESCE(:verified, verified_email) END
+                 WHERE id = :id
+                """)
+            .param("email", verifiedEmail(verified) == null ? null : verified.getClaimAsString("email"))
+            .param("verified", verifiedEmail(verified))
+            .param("unverified", Boolean.FALSE.equals(verified.getClaimAsBoolean("email_verified")))
             .param("name", displayName(verified))
             .param("id", id)
             .update();
         return users.findById(id).orElseThrow();
+    }
+
+    private static String verifiedEmail(Jwt jwt) {
+        String email = jwt.getClaimAsString("email");
+        return email != null && Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified")) ? email.toLowerCase(Locale.ROOT) : null;
     }
 
     private static String displayName(Jwt jwt) {

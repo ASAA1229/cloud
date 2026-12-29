@@ -114,7 +114,8 @@ async function loadOverview() {
     setText("stat-planned", String(services.length - available));
     if (data.release) setText("release", data.release);
     if (data.environment) setText("environment", data.environment.replace(/-/g, " "));
-    updated.textContent = "Updated " + new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    updated.textContent = "Updated " + new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+    updated.title = utcText(data.generatedAt);
   } catch (error) {
     const empty = document.createElement("p");
     empty.className = "empty";
@@ -288,6 +289,7 @@ function signedOutLocally(message) {
   document.getElementById("org-section").hidden = true;
   document.getElementById("workspace-section").hidden = true;
   document.getElementById("context-section").hidden = true;
+  document.getElementById("my-invitations").hidden = true;
   clearTimeout(workspace.pollTimer);
   resetServiceAccounts();
   hidePageSections();
@@ -358,6 +360,12 @@ function renderOrganizations(organizations) {
     role.className = "role";
     role.textContent = org.role;
     item.append(avatar, name, role);
+    if (ROLE_RANK[org.role] >= ROLE_RANK.ADMIN) {
+      const rename = button("Rename", () => openRename("organization", org, "/api/v1/organizations/" + org.id), true);
+      rename.className = "btn btn-secondary";
+      rename.setAttribute("aria-label", "Rename organization " + org.name);
+      item.append(rename);
+    }
     return item;
   }));
 }
@@ -435,6 +443,8 @@ async function loadProjects(selectId) {
     return;
   }
   const projects = await response.json();
+  workspace.projects = projects;
+  document.getElementById("project-rename").hidden = projects.length === 0 || !canWrite();
   select.disabled = projects.length === 0;
   if (projects.length === 0) {
     select.replaceChildren(option("", canWrite() ? "No projects yet: create one below" : "No projects yet"));
@@ -612,8 +622,7 @@ function renderApprovals(requests) {
     title.textContent = (a.resourceName || "resource") + " · requested by " + memberLabel(a.requestedBy);
     const meta = document.createElement("span");
     meta.className = "slug";
-    meta.textContent = a.resourceType + " · " + specSummary(a.spec) + " · " + a.reasons.join("; ")
-      + " · expires " + new Date(a.expiresAt).toLocaleString();
+    fillMeta(meta, [a.resourceType, specSummary(a.spec), a.reasons.join("; "), ["expires ", timeNode(a.expiresAt)]]);
     name.append(title, meta);
     item.append(name);
     const mine = workspace.me && a.requestedBy === workspace.me.id;
@@ -879,7 +888,91 @@ async function createProject(event) {
   }
 }
 
+const rename = { path: null };
+
+function openRename(kind, current, path) {
+  rename.path = path;
+  setText("rename-title", "Rename " + kind + " " + current.name);
+  document.getElementById("rename-slug").value = current.slug;
+  document.getElementById("rename-name").value = current.name;
+  setText("rename-error", "");
+  document.getElementById("rename-dialog").showModal();
+}
+
+async function submitRename(event) {
+  event.preventDefault();
+  const form = event.target;
+  const submit = form.querySelector("button[type=submit]");
+  submit.disabled = true;
+  try {
+    const response = await apiFetch(rename.path, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: form.elements.namedItem("renameSlug").value.trim(), name: form.elements.namedItem("renameName").value.trim() })
+    });
+    if (!response.ok) {
+      setText("rename-error", await problemText(response));
+      return;
+    }
+    document.getElementById("rename-dialog").close();
+    await loadSignedInView();
+  } catch (error) {
+    // The page's own message would be hidden behind the dialog.
+    setText("rename-error", "The server could not be reached. Check your connection and try again.");
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+/* ---------- Invitations addressed to the signed-in person ---------- */
+
+async function loadMyInvitations() {
+  const response = await apiFetch("/api/v1/me/invitations");
+  const invitations = response.ok ? await response.json() : [];
+  if (!signedIn()) return;
+  document.getElementById("my-invitations").hidden = invitations.length === 0;
+  document.getElementById("my-invitation-list").replaceChildren(...invitations.map(i => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = i.organizationName;
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    fillMeta(meta, [i.organizationSlug, "role " + i.role, i.invitedBy ? "invited by " + i.invitedBy : null, ["expires ", timeNode(i.expiresAt)]]);
+    name.append(title, meta);
+    const actions = document.createElement("span");
+    actions.className = "actions";
+    const accept = button("Accept", () => answerInvitation(i, "accept"), true);
+    accept.classList.add("approve");
+    accept.setAttribute("aria-label", "Accept the invitation to " + i.organizationName);
+    const decline = button("Decline", () => answerInvitation(i, "decline"), true);
+    decline.setAttribute("aria-label", "Decline the invitation to " + i.organizationName);
+    actions.append(accept, decline);
+    item.append(name, actions);
+    return item;
+  }));
+}
+
+async function answerInvitation(invitation, action) {
+  if (action === "decline" && !window.confirm("Decline the invitation to " + invitation.organizationName + "?")) return;
+  const response = await apiFetch("/api/v1/me/invitations/" + invitation.id + "/" + action, { method: "POST" });
+  setText("my-invitation-error", response.ok ? "" : await problemText(response));
+  if (response.ok && action === "accept") {
+    workspace.orgId = (await response.json()).id;
+    workspace.projectId = null;
+    await loadSignedInView();
+  } else {
+    await loadMyInvitations();
+  }
+}
+
 function bindWorkspace() {
+  document.getElementById("rename-form").addEventListener("submit", submitRename);
+  document.getElementById("rename-cancel").addEventListener("click", () => document.getElementById("rename-dialog").close());
+  document.getElementById("project-rename").addEventListener("click", () => {
+    const project = (workspace.projects || []).find(p => p.id === workspace.projectId);
+    if (project) openRename("project", project, projectsPath() + "/" + project.id);
+  });
   document.getElementById("ws-org").addEventListener("change", async event => {
     workspace.orgId = event.target.value;
     workspace.projectId = null;
@@ -914,9 +1007,6 @@ function mutedItem(text) {
   return item;
 }
 
-function shortDate(value) {
-  return value ? new Date(value).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" }) : "";
-}
 
 function stateChip(state) {
   const chip = document.createElement("span");
@@ -990,8 +1080,8 @@ function renderServiceAccounts() {
     title.textContent = a.name;
     const meta = document.createElement("span");
     meta.className = "slug";
-    meta.textContent = [a.role || "no role", a.description, "created " + shortDate(a.createdAt),
-      a.disabledAt ? "disabled " + shortDate(a.disabledAt) : null].filter(Boolean).join(" · ");
+    fillMeta(meta, [a.role || "no role", a.description, ["created ", timeNode(a.createdAt)],
+      a.disabledAt ? ["disabled ", timeNode(a.disabledAt)] : null]);
     name.append(title, meta);
     item.append(name, stateChip(a.state));
     const actions = document.createElement("span");
@@ -1046,10 +1136,10 @@ async function loadApiKeys() {
     title.textContent = k.name;
     const meta = document.createElement("span");
     meta.className = "slug";
-    meta.textContent = ["created " + shortDate(k.createdAt),
-      (k.state === "EXPIRED" ? "expired " : "expires ") + shortDate(k.expiresAt),
-      k.lastUsedAt ? "last used " + shortDate(k.lastUsedAt) : "never used",
-      k.revokedAt ? "revoked " + shortDate(k.revokedAt) : null].filter(Boolean).join(" · ");
+    fillMeta(meta, [["created ", timeNode(k.createdAt)],
+      [k.state === "EXPIRED" ? "expired " : "expires ", timeNode(k.expiresAt)],
+      k.lastUsedAt ? ["last used ", timeNode(k.lastUsedAt)] : "never used",
+      k.revokedAt ? ["revoked ", timeNode(k.revokedAt)] : null]);
     name.append(title, meta);
     item.append(name, stateChip(k.state));
     if (k.state === "ACTIVE") {
@@ -1171,7 +1261,8 @@ async function syncProfile(me) {
   if (!auth.idToken || auth.profileSynced) return me;
   auth.profileSynced = true;
   const claims = decodeJwtPayload(auth.idToken);
-  const newEmail = claims.email && claims.email_verified === true && claims.email !== me.email;
+  const verified = claims.email_verified === true;
+  const newEmail = claims.email && (verified !== me.emailVerified || (verified && claims.email !== me.email));
   if (!newEmail && (!claims.name || claims.name === me.displayName)) return me;
   const response = await apiFetch("/api/v1/me/profile", {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: auth.idToken })
@@ -1187,7 +1278,7 @@ async function loadSignedInView() {
   renderAccount(me);
   renderOrganizations(me.organizations);
   document.getElementById("org-section").hidden = false;
-  await renderWorkspace(me.organizations);
+  await Promise.all([renderWorkspace(me.organizations), loadMyInvitations()]);
   await applyRoute();
 }
 
@@ -1351,7 +1442,12 @@ async function applyRoute(refresh) {
   document.getElementById("signin-needed").hidden = signedIn() || !auth.config;
   const orgNeeded = signedIn() && !!workspace.me && !currentOrg() && route.key !== "iam/roles";
   document.getElementById("org-needed").hidden = !orgNeeded;
-  if (orgNeeded) setText("org-needed-id", workspace.me.id);
+  if (orgNeeded) {
+    setText("org-needed-id", workspace.me.id);
+    setText("org-needed-invite", workspace.me.emailVerified ? "ask an admin of an existing one to invite " + workspace.me.email
+      + " (the invitation then appears here), or to add you with your user id:"
+      : "ask an admin of an existing one to add you with your user id (your sign-in provider has not verified an email address, so an invitation cannot reach you):");
+  }
   if (changed && route.page !== "overview") document.getElementById("page-title").focus({ preventScroll: true });
   if (!signedIn()) return;
   await loadPage(route, refresh);
@@ -1384,6 +1480,7 @@ async function loadPage(route, refresh) {
 window.addEventListener("hashchange", () => {
   showAuthError("");
   applyRoute(true);
+  if (signedIn()) loadMyInvitations();
 });
 
 // A request that never reached the server (fetch rejects with TypeError) must not leave a button silently dead.
@@ -1411,7 +1508,7 @@ function orgPath() {
 
 function cell(text, className) {
   const td = document.createElement("td");
-  td.textContent = text == null ? "–" : String(text);
+  td.append(text == null ? "–" : text instanceof Node ? text : String(text));
   if (className) td.className = className;
   return td;
 }
@@ -1460,8 +1557,26 @@ function formatMs(ms) {
   return ms == null ? "–" : (ms < 10 ? ms.toFixed(1) : Math.round(ms)) + " ms";
 }
 
-function dateTime(value) {
-  return value ? new Date(value).toLocaleString() : "–";
+// Times are shown in the browser's own time zone, with the zone named; the tooltip gives UTC, as the API and exports do.
+const DATE_TIME = new Intl.DateTimeFormat([], { year: "numeric", month: "short", day: "numeric",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short" });
+
+function utcText(value) {
+  return new Date(value).toISOString().slice(0, 19).replace("T", " ") + " UTC";
+}
+
+function timeNode(value) {
+  if (!value) return "–";
+  const time = document.createElement("time");
+  time.dateTime = new Date(value).toISOString();
+  time.title = utcText(value);
+  time.textContent = DATE_TIME.format(new Date(value));
+  return time;
+}
+
+/** Joins the parts that are present with a dot; a part is text or a list of texts and nodes. */
+function fillMeta(element, parts) {
+  element.replaceChildren(...parts.filter(Boolean).flatMap((part, i) => [i > 0 ? " · " : "", ...[].concat(part)]));
 }
 
 /* ---------- Object storage ---------- */
@@ -1579,8 +1694,7 @@ async function loadObjects() {
     title.textContent = o.key;
     const meta = document.createElement("span");
     meta.className = "slug";
-    meta.textContent = formatBytes(o.sizeBytes) + " · " + o.contentType + " · updated " + dateTime(o.updatedAt)
-      + " · sha256 " + o.sha256.slice(0, 12) + "…";
+    fillMeta(meta, [formatBytes(o.sizeBytes), o.contentType, ["updated ", timeNode(o.updatedAt)], "sha256 " + o.sha256.slice(0, 12) + "…"]);
     name.append(title, meta);
     const actions = document.createElement("span");
     actions.className = "actions";
@@ -1629,7 +1743,7 @@ async function shareObject(object) {
   const link = await signedLink(object, 3600);
   if (!link) return;
   document.getElementById("link-value").textContent = new URL(link.url, window.location.origin).toString();
-  setText("link-expiry", dateTime(link.expiresAt));
+  document.getElementById("link-expiry").replaceChildren(timeNode(link.expiresAt));
   document.getElementById("link-copy").textContent = "Copy";
   document.getElementById("link-box").hidden = false;
 }
@@ -1721,7 +1835,7 @@ async function loadInstance(resourceId) {
   }
   const r = await response.json();
   setText("instance-title", r.name);
-  setText("instance-meta", "Created " + dateTime(r.createdAt) + " by " + memberLabel(r.createdBy));
+  document.getElementById("instance-meta").replaceChildren("Created ", timeNode(r.createdAt), " by " + memberLabel(r.createdBy));
   document.getElementById("instance-sim").hidden = !r.simulated;
   facts.replaceChildren(kv("State", r.state), kv("Power", r.powerState), kv("Provider", r.provider + (r.simulated ? " (simulated)" : "")),
     kv("Image", r.spec.image), kv("vCPUs", r.spec.vcpus), kv("Memory", r.spec.memoryGb + " GiB"), kv("Boot disk", r.spec.diskGb + " GiB"),
@@ -1755,7 +1869,7 @@ async function loadInstance(resourceId) {
       title.textContent = o.kind;
       const meta = document.createElement("span");
       meta.className = "slug";
-      meta.textContent = dateTime(o.createdAt) + " · attempts " + o.attempts + (o.lastError ? " · " + o.lastError : "");
+      fillMeta(meta, [[timeNode(o.createdAt)], "attempts " + o.attempts, o.lastError]);
       name.append(title, meta);
       item.append(name, stateChip(o.state));
       return item;
@@ -1802,6 +1916,10 @@ async function loadMembersPage() {
   document.getElementById("iam-users").hidden = false;
   const admin = roleAtLeast("ADMIN");
   document.getElementById("member-form").hidden = !admin;
+  document.getElementById("invite-area").hidden = !admin;
+  setText("invite-done", "");
+  setText("invite-error", "");
+  if (admin) loadInvitations();
   const list = document.getElementById("member-list");
   const response = await apiFetch(orgPath() + "/members");
   if (!response.ok) {
@@ -1848,6 +1966,71 @@ async function loadMembersPage() {
     }
     return item;
   }));
+}
+
+async function loadInvitations() {
+  const response = await apiFetch(orgPath() + "/invitations");
+  const list = document.getElementById("invitation-list");
+  if (!response.ok) {
+    list.replaceChildren(mutedItem(await problemText(response)));
+    return;
+  }
+  const invitations = await response.json();
+  if (invitations.length === 0) {
+    list.replaceChildren(mutedItem("No invitations yet."));
+    return;
+  }
+  list.replaceChildren(...invitations.map(i => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "org-name";
+    const title = document.createElement("span");
+    title.textContent = i.email;
+    const meta = document.createElement("span");
+    meta.className = "slug";
+    fillMeta(meta, ["role " + i.role, ["invited ", timeNode(i.createdAt)],
+      ["PENDING", "EXPIRED"].includes(i.state) ? [i.state === "EXPIRED" ? "expired " : "expires ", timeNode(i.expiresAt)] : null]);
+    name.append(title, meta);
+    item.append(name, stateChip(i.state));
+    if (i.state === "PENDING") {
+      const withdraw = button("Withdraw", () => withdrawInvitation(i), true);
+      withdraw.setAttribute("aria-label", "Withdraw the invitation for " + i.email);
+      item.append(withdraw);
+    }
+    return item;
+  }));
+}
+
+async function inviteMember(event) {
+  event.preventDefault();
+  const form = event.target;
+  const submit = form.querySelector("button[type=submit]");
+  setText("invite-error", "");
+  setText("invite-done", "");
+  submit.disabled = true;
+  try {
+    const email = form.elements.namedItem("inviteEmail").value.trim();
+    const response = await apiFetch(orgPath() + "/invitations", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, role: form.elements.namedItem("inviteRole").value })
+    });
+    if (!response.ok) {
+      setText("invite-error", await problemText(response));
+      return;
+    }
+    form.reset();
+    setText("invite-done", "Invitation saved. No email is sent: tell " + email + " to sign in to this console with that address and accept it.");
+    await loadInvitations();
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function withdrawInvitation(invitation) {
+  if (!window.confirm("Withdraw the invitation for " + invitation.email + "?")) return;
+  const response = await apiFetch(orgPath() + "/invitations/" + invitation.id, { method: "DELETE" });
+  setText("invite-error", response.ok ? "" : await problemText(response));
+  await loadInvitations();
 }
 
 async function setMemberRole(userId, role, previous) {
@@ -1937,9 +2120,9 @@ async function loadPolicyPage() {
     return;
   }
   const view = await response.json();
-  summary.textContent = (view.isDefault ? "The default policy applies: every type is allowed and nothing needs an approval."
-    : "Custom policy, last changed " + dateTime(view.updatedAt) + " by " + memberLabel(view.updatedBy) + ".")
-    + (roleAtLeast("ADMIN") ? "" : " Only admins can change it.");
+  summary.replaceChildren(...(view.isDefault ? ["The default policy applies: every type is allowed and nothing needs an approval."]
+    : ["Custom policy, last changed ", timeNode(view.updatedAt), " by " + memberLabel(view.updatedBy) + "."]),
+    roleAtLeast("ADMIN") ? "" : " Only admins can change it.");
   form.hidden = !roleAtLeast("ADMIN");
   const compact = Object.fromEntries(Object.entries(view.policy || {}).filter(([, v]) => v !== null));
   document.getElementById("policy-json").value = JSON.stringify(compact, null, 2);
@@ -1979,7 +2162,7 @@ async function loadAudit() {
     return;
   }
   const events = await response.json();
-  body.replaceChildren(...events.map(e => row(cell(dateTime(e.occurredAt)), cell(e.actorUserId ? memberLabel(e.actorUserId) : "system"),
+  body.replaceChildren(...events.map(e => row(cell(timeNode(e.occurredAt)), cell(e.actorUserId ? memberLabel(e.actorUserId) : "system"),
     cell(e.action, "mono"), cell([e.targetType, e.targetId].filter(Boolean).join(" ")),
     cell(e.outcome + (e.detail ? ": " + e.detail : ""), e.outcome === "DENIED" ? "denied" : null))));
 }
@@ -2062,6 +2245,7 @@ async function loadSettings() {
     kv("Your user id", me.id),
     kv("Identity provider", config.issuer),
     kv("Console client", config.clientId),
+    kv("Times are shown in", Intl.DateTimeFormat().resolvedOptions().timeZone + " (from this browser)"),
     kv("Organization", currentOrg() ? currentOrg().name + " (" + currentOrg().role + ")" : null));
   const copy = button("Copy id", copyUserId);
   copy.className = "btn btn-secondary";
@@ -2118,6 +2302,7 @@ function bindPages() {
   bindStorage();
   document.getElementById("org-needed-copy").addEventListener("click", copyUserId);
   document.getElementById("member-form").addEventListener("submit", addMember);
+  document.getElementById("invite-form").addEventListener("submit", inviteMember);
   document.getElementById("policy-form").addEventListener("submit", savePolicy);
   document.getElementById("audit-export").addEventListener("click", exportAudit);
   document.getElementById("monitoring-refresh").addEventListener("click", loadMonitoring);

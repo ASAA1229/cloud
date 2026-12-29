@@ -18,16 +18,16 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 47%** of 97 requirements (41 planned, 11 in development, 5 implemented, 40 tested).
+**Overall: 47%** of 97 requirements (41 planned, 10 in development, 5 implemented, 41 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **53%** (63 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **54%** (63 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **35%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. The only customer-facing data service is small-object storage kept in the control-plane PostgreSQL; compute and networking run only in the simulator, and databases and AI do not exist yet, which is what the second figure shows.
 
 | Module | Requirements | Tested | Progress |
 |---|---|---|---|
-| Identity and access management (IAM) | 11 | 5 | 50% |
+| Identity and access management (IAM) | 11 | 6 | 57% |
 | Customer and organization management (ORG) | 4 | 2 | 50% |
 | Tenant, hierarchy and project management (TEN) | 4 | 2 | 56% |
 | Authorization (RBAC) (RBAC) | 3 | 1 | 42% |
@@ -62,15 +62,15 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 | IAM-08 | Session and device management | Planned | - | List/revoke sessions via Keycloak admin API |
 | IAM-09 | Secure session handling: tokens only in memory, 5-minute access tokens, refresh, end-session logout | Tested | `ConsoleSignInE2EIT` checks no token in browser storage, reload resume, sign-out | - |
 | IAM-10 | Service accounts / API credentials for CLI, SDK and automation | Tested | `src/main/java/com/asaa/cloud/iam/` (org-scoped accounts, role capped at ADMIN, hashed expiring keys, max 2 active, revoke/disable); V5 migration; `ServiceAccountIT`, `ApiKeySecretTest`; console UI (admins create/disable accounts, create/revoke keys, secret shown once and never stored) tested in a real browser by `ServiceAccountConsoleE2EIT` | Accounts cannot manage IAM, create orgs or decide approvals; no key rotation helper or usage history beyond last-used time |
-| IAM-11 | User invitation | In development | `PUT /api/v1/organizations/{id}/members/{userId}` adds an existing user (`TenancyIsolationIT`) | Invite by email; accept/decline |
+| IAM-11 | User invitation | Tested | Invite by email with a role, list, withdraw, accept or decline with the verified email, 7-day expiry, audited; V8 migration; `InvitationIT`, console flow in `ConsoleFirstRunE2EIT`. `PUT /api/v1/organizations/{id}/members/{userId}` still adds an existing user by id (`TenancyIsolationIT`) | No email is sent; the inviter tells the person to sign in |
 
 ### Customer and organization management (ORG)
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| ORG-01 | Organizations: create, list, view | Tested | `src/test/java/com/asaa/cloud/tenancy/TenancyIsolationIT.java` | Rename, delete/close, transfer |
+| ORG-01 | Organizations: create, list, view, rename | Tested | `src/test/java/com/asaa/cloud/tenancy/TenancyIsolationIT.java`; console UI in `ConsoleFirstRunE2EIT` | Delete/close, transfer |
 | ORG-02 | Customer account categories: personal, developer, startup, SME, enterprise, government, education | Planned | - | Account type on organization, verification and limits per type |
-| ORG-03 | Membership management with last-owner protection | Tested | `TenancyIsolationIT` `rolesLimitWhatMembersCanDo`, `removedMemberLosesAccessAndOwnersAreProtected`; console UI in `ConsoleFirstRunE2EIT` | - |
+| ORG-03 | Membership management with last-owner protection | Tested | `TenancyIsolationIT` `rolesLimitWhatMembersCanDo`, `removedMemberLosesAccessAndOwnersAreProtected` and a test of two owners demoting each other at the same time; console UI in `ConsoleFirstRunE2EIT` | - |
 | ORG-04 | Customer profile, contacts, verification | Planned | - | - |
 
 ### Tenant, hierarchy and project management (TEN)
@@ -78,7 +78,7 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
 | TEN-01 | Hierarchy Organization > Department > Team > Project > Resource | In development | Organization > Project (`V1__identity_tenancy_audit.sql`) > Resource (`V2__provisioning.sql`) | Departments and teams |
-| TEN-02 | Projects: create, list, view within an organization | Tested | `TenancyIsolationIT` | Update, delete |
+| TEN-02 | Projects: create, list, view, rename within an organization | Tested | `TenancyIsolationIT`; console UI in `ConsoleFirstRunE2EIT` | Delete |
 | TEN-03 | Tenant isolation at the API and database-query layer | Tested | `TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenant...`, `projectIdFromAnotherOrganizationNeverResolves` (mutation-checked) | PostgreSQL row-level security as a second barrier |
 | TEN-04 | Tenant isolation at the resource and infrastructure layer | Planned | - | Comes with the provider adapters |
 

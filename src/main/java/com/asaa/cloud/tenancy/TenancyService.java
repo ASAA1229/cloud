@@ -3,6 +3,7 @@ package com.asaa.cloud.tenancy;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,15 +21,17 @@ public class TenancyService {
     private final AppUserRepository users;
     private final TenantAccess access;
     private final AuditService audit;
+    private final InvitationService invitations;
 
     TenancyService(OrganizationRepository organizations, MembershipRepository memberships, ProjectRepository projects,
-                   AppUserRepository users, TenantAccess access, AuditService audit) {
+                   AppUserRepository users, TenantAccess access, AuditService audit, InvitationService invitations) {
         this.organizations = organizations;
         this.memberships = memberships;
         this.projects = projects;
         this.users = users;
         this.access = access;
         this.audit = audit;
+        this.invitations = invitations;
     }
 
     public record OrganizationView(UUID id, String slug, String name, Role role) {
@@ -66,6 +69,31 @@ public class TenancyService {
         return new OrganizationView(o.getId(), o.getSlug(), o.getName(), membership.getRole());
     }
 
+    /** ADMIN or higher, a person. The slug is only a readable name for people and the CLI; ids stay the same. */
+    @Transactional
+    public OrganizationView renameOrganization(AppUser user, UUID organizationId, String slug, String name) {
+        Membership caller = access.require(user, organizationId, Role.ADMIN, "organization.rename");
+        access.requireHuman(user, organizationId, "organization.rename");
+        Organization o = organizations.findById(organizationId).orElseThrow(() -> new ApiExceptions.NotFound("Organization not found"));
+        String taken = "Organization slug '" + slug + "' is already taken";
+        if (organizations.existsBySlugAndIdNot(slug, organizationId)) {
+            throw new ApiExceptions.Conflict(taken);
+        }
+        o.rename(slug, name);
+        flushOrConflict(() -> organizations.saveAndFlush(o), taken);
+        audit.success(user.getId(), organizationId, "organization.rename", "organization", organizationId);
+        return new OrganizationView(organizationId, slug, name, caller.getRole());
+    }
+
+    /** Someone else may take the slug between the check and the write; the unique constraint then decides. */
+    private static void flushOrConflict(Runnable write, String message) {
+        try {
+            write.run();
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiExceptions.Conflict(message);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<MemberView> members(AppUser user, UUID organizationId) {
         access.require(user, organizationId, Role.VIEWER, "membership.list");
@@ -82,6 +110,7 @@ public class TenancyService {
      */
     @Transactional
     public MemberView setRole(AppUser user, UUID organizationId, UUID targetUserId, Role newRole) {
+        organizations.lock(organizationId);
         Membership caller = access.require(user, organizationId, Role.ADMIN, "membership.set_role");
         access.requireHuman(user, organizationId, "membership.set_role");
         AppUser target = users.findById(targetUserId)
@@ -111,6 +140,7 @@ public class TenancyService {
     /** ADMIN or higher; only an OWNER may remove an OWNER, and the last OWNER can never be removed. */
     @Transactional
     public void removeMember(AppUser user, UUID organizationId, UUID targetUserId) {
+        organizations.lock(organizationId);
         Membership caller = access.require(user, organizationId, Role.ADMIN, "membership.remove");
         access.requireHuman(user, organizationId, "membership.remove");
         Membership target = memberships.findById(new Membership.Key(organizationId, targetUserId))
@@ -128,6 +158,7 @@ public class TenancyService {
             }
         }
         memberships.delete(target);
+        invitations.withdrawFor(organizationId, targetUserId);
         audit.success(user.getId(), organizationId, "membership.remove", "user", targetUserId);
     }
 
@@ -142,6 +173,22 @@ public class TenancyService {
         access.require(user, organizationId, Role.VIEWER, "project.read");
         return projects.findByIdAndOrganizationId(projectId, organizationId)
             .orElseThrow(() -> new ApiExceptions.NotFound("Project not found"));
+    }
+
+    /** MEMBER or higher, like creating one. */
+    @Transactional
+    public Project renameProject(AppUser user, UUID organizationId, UUID projectId, String slug, String name) {
+        access.require(user, organizationId, Role.MEMBER, "project.rename");
+        Project project = projects.findByIdAndOrganizationId(projectId, organizationId)
+            .orElseThrow(() -> new ApiExceptions.NotFound("Project not found"));
+        String taken = "Project slug '" + slug + "' already exists in this organization";
+        if (projects.existsByOrganizationIdAndSlugAndIdNot(organizationId, slug, projectId)) {
+            throw new ApiExceptions.Conflict(taken);
+        }
+        project.rename(slug, name);
+        flushOrConflict(() -> projects.saveAndFlush(project), taken);
+        audit.success(user.getId(), organizationId, "project.rename", "project", projectId);
+        return project;
     }
 
     /** MEMBER or higher may create projects. */
