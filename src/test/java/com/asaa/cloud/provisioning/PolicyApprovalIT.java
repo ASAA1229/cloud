@@ -151,7 +151,9 @@ class PolicyApprovalIT {
         policy(bob, "{\"maxVcpusPerVm\":4}").andExpect(status().isForbidden());
         policy(carol, "{\"maxVcpus\":4}").andExpect(status().isBadRequest())
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
-            .andExpect(jsonPath("$.detail").value(containsString("maxVcpus")));
+            .andExpect(jsonPath("$.detail").value("Invalid policy: unknown setting 'maxVcpus'"));
+        policy(carol, "{\"approval\":{\"vcpusAbove\":\"many\"}}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value("Invalid policy: 'approval.vcpusAbove' has an invalid value"));
         policy(carol, "{\"allowedTypes\":[\"compute.quantum\"]}").andExpect(status().isBadRequest());
         policy(carol, "{\"maxVcpusPerVm\":99}").andExpect(status().isBadRequest());
         policy(carol, "{\"maxVcpusPerVm\":4,\"approval\":{\"always\":false,\"vcpusAbove\":2}}").andExpect(status().isOk())

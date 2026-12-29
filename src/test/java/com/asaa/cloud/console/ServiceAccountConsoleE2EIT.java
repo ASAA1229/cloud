@@ -272,6 +272,7 @@ class ServiceAccountConsoleE2EIT {
             page.onceDialog(dialog -> dialog.accept());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Delete docs/notes.txt")).click();
             PlaywrightAssertions.assertThat(page.locator("#object-list")).containsText("This bucket is empty");
+            PlaywrightAssertions.assertThat(page.locator("#link-box")).isHidden();
             assertThat(HTTP.send(HttpRequest.newBuilder(URI.create(link)).GET().build(), HttpResponse.BodyHandlers.ofString())
                 .statusCode()).as("link ends with the object").isIn(403, 404);
 

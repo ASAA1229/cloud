@@ -39,8 +39,8 @@ On `main` with passing automated tests. Not yet confirmed by use on the live sys
 
 ### Implemented, testing pending
 
-- Signing in to the console, then organizations, projects, roles and resources while signed in.
-- Load tests.
+- Signing in to the hosted console, then organizations, projects, roles and resources while signed in. The same workflows were walked through locally in a real browser on 2026-12-29 with an Auth0-like test sign-in (`ConsoleFirstRunE2EIT` keeps the first-run part in CI); the hosted system itself was not used signed in.
+- Load tests of the hosted system. Locally, 10 parallel clients for 40 seconds (eight reads, one write, rate limit off, PostgreSQL on the same laptop) gave about 1,180 requests per second, p95 17 ms and no server errors. This says nothing about the free hosted tier.
 - Human review of the threat model.
 - A production rollback and restore.
 

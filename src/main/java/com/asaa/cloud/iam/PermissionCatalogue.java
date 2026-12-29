@@ -45,6 +45,7 @@ public final class PermissionCatalogue {
         org("organization.read", "identity", Role.VIEWER, "Read the organization"),
         org("membership.list", "identity", Role.VIEWER, "List members and their roles"),
         person("membership.set_role", "identity", Role.ADMIN, "Add a member or change a role (OWNER for the OWNER role)"),
+        person("membership.remove", "identity", Role.ADMIN, "Remove a member (OWNER to remove an OWNER; never the last one)"),
         org("service_account.list", "identity", Role.ADMIN, "List service accounts"),
         org("service_account.read", "identity", Role.ADMIN, "Read a service account"),
         person("service_account.create", "identity", Role.ADMIN, "Create a service account (VIEWER, MEMBER or ADMIN)"),

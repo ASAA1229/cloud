@@ -55,6 +55,7 @@ final class FakeOidcProvider implements AutoCloseable {
     private final Map<String, Grant> refreshTokens = new ConcurrentHashMap<>();
     private final Map<String, User> sessions = new ConcurrentHashMap<>();
     private volatile User nextSignIn;
+    private volatile boolean profileOnlyInIdToken;
 
     private FakeOidcProvider() throws IOException, JOSEException {
         key = new RSAKeyGenerator(2048).keyID(UUID.randomUUID().toString()).generate();
@@ -87,6 +88,12 @@ final class FakeOidcProvider implements AutoCloseable {
     /** The user the next interactive authorization request signs in. */
     void nextSignIn(User user) {
         nextSignIn = user;
+    }
+
+    /** Like Auth0: access tokens carry only the subject; name and verified email are in the ID token alone. */
+    FakeOidcProvider profileOnlyInIdToken() {
+        profileOnlyInIdToken = true;
+        return this;
     }
 
     @Override
@@ -186,9 +193,10 @@ final class FakeOidcProvider implements AutoCloseable {
             .audience(audience)
             .issueTime(Date.from(now))
             .expirationTime(Date.from(now.plusSeconds(300)))
-            .claim("azp", grant.clientId())
-            .claim("email", grant.user().email())
-            .claim("name", grant.user().name());
+            .claim("azp", grant.clientId());
+        if (nonce != null || !profileOnlyInIdToken) {
+            claims.claim("email", grant.user().email()).claim("email_verified", true).claim("name", grant.user().name());
+        }
         if (nonce != null) {
             claims.claim("nonce", nonce);
         }
