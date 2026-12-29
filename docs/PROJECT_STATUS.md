@@ -5,6 +5,50 @@
 **Working branch:** new  
 **Code evidence head before this documentation update:** bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3
 
+## Testing status — 2026-12-29
+
+This is the current status. Older sections below are kept as history. Results come from the organization-wide test audit of 2026-12-29 and the CI runs named here. Feature counts come from [CAPABILITY-REGISTER.md](CAPABILITY-REGISTER.md); they were not recounted on 2026-12-29.
+
+| Measure | Result |
+|---|---|
+| Version on `main` | `c9ee3ba6` |
+| Live on | API on Render, console on Vercel |
+| Automated tests | 142 passed, 0 failed, 5 skipped locally (they run in CI) |
+| Coverage | Lines 95%, branches 84% |
+| CI | CI 52541142652, CodeQL 52541142718, Compose smoke 52541142715, Image scan 52541142511: all passed |
+| Features | 21 of 74 capabilities verified: 25 control-plane, 3 simulated, 3 prototype, 43 not built, 0 on real infrastructure |
+
+### Finalised
+
+On `main`, covered by checks, and confirmed working where it runs.
+
+- Console pages and computed service statuses on the live site.
+- The sign-in button opens the Auth0 login page.
+- API health on the live service.
+- Code-scanning alerts: 3 closed as false alarms, none open.
+- Branch protection on `new`, `dev` and `main`.
+
+### Implemented and tested
+
+On `main` with passing automated tests. Not yet confirmed by use on the live system.
+
+- Identity, tenancy, policy, audit export and the provisioning engine.
+- Backup and restore drill in CI.
+- Storage provider: tests stop the placeholder from ever claiming to be ready.
+- Base images pinned by digest; image scan passes.
+
+### Implemented, testing pending
+
+- Signing in to the console, then organizations, projects, roles and resources while signed in.
+- Load tests.
+- Human review of the threat model.
+- A production rollback and restore.
+
+### Not implemented or not complete
+
+- Real compute, networking and external object storage. Compute and networking are simulated; the S3 provider refuses every request.
+- Managed databases, AI infrastructure and most marketplace capabilities.
+
 ## Purpose and constraints
 
 cloud is a long-term ASAA platform project. Current work is limited to a local control-plane foundation and security readiness. Do not activate paid infrastructure or services, provision external resources or increase spend. No paid infrastructure was activated in this reporting window.
