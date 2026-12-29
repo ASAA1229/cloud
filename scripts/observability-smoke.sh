@@ -15,6 +15,11 @@ GRAFANA_PORT="${SMOKE_GRAFANA_PORT:-13001}"
 TIMEOUT="${SMOKE_TIMEOUT:-300}"
 cd "$(dirname "$0")/.."
 
+# Root Compose now requires explicit local secrets; generate throwaway values for this isolated test project.
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(openssl rand -hex 32)}"
+export KEYCLOAK_DB_PASSWORD="${KEYCLOAK_DB_PASSWORD:-$(openssl rand -hex 32)}"
+export KEYCLOAK_ADMIN_PASSWORD="${KEYCLOAK_ADMIN_PASSWORD:-$(openssl rand -hex 32)}"
+
 PROM_IMAGE="$(sed -n 's/^ *image: \(prom\/prometheus:.*\)$/\1/p' docker-compose.yml)"
 # Random per run; never printed.
 ASAA_METRICS_SCRAPE_TOKEN="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
