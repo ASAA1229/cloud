@@ -890,7 +890,7 @@ On branch `new` (head `0c6fba8`):
 | Stack, roadmap, architecture, lab/mobile and integration-boundary documents | Present | Completed (as documents) |
 | Authentication, tenancy, any cloud resource service, mobile client | None | Not started |
 
-**Proposed in PR #2 (open, not merged):**
+**Proposed in PR #2 (open at the time of this baseline; merged 2026-12-12):**
 - Spring Boot 4.2.0 (3.4 and 3.5 are past open-source support).
 - Maven Wrapper with pinned, checksum-verified Maven.
 - Extended API test, plus a full-app Testcontainers integration test.
