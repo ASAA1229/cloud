@@ -4,9 +4,9 @@
 **Evidence head:** new / bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3  
 **Overall assessment:** **NO-GO — local foundation CI is green, but branch governance, Dependency Review, human security review and production operations remain open.**
 
-## Update — 2026-12-29
+## Update — 2026-12-30
 
-**Not a full GO:** signed-in acceptance is open and no real infrastructure is provisioned. Version `c9ee3ba6` was promoted to `main` with owner approval. It is live. Automated tests: 142 passed, 0 failed, 5 skipped locally (they run in CI). What is finalised, tested and still pending is listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#testing-status--2026-12-29). Where the gate table below differs, this update is newer.
+**Not a full GO:** signed-in acceptance is open and no real infrastructure is provisioned. Version `1dbb7129` was promoted to `main` on 2026-12-30 with owner approval. It is live. Automated tests: 174 passed, 0 failed, 5 skipped locally (they run in CI). What is finalised, tested and still pending is listed in [PROJECT_STATUS.md](PROJECT_STATUS.md#testing-status--2026-12-30). Where the gate table below differs, this update is newer.
 
 | Gate | State | Evidence |
 |---|---|---|

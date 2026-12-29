@@ -44,12 +44,12 @@ Progress (increment 1: tenancy foundation; tests listed are in `src/test`):
 - Provider/driver interfaces and capability discovery
 - Operator dashboard for job and resource status
 
-Progress (on `new`; tests listed are in `src/test`):
+Progress (tests listed are in `src/test`):
 - Done (PR #35): resource catalogue with typed settings, provider adapter interface with capability discovery (`GET /api/v1/providers`, `GET /api/v1/resource-types`), a local provider that is **simulated** (creates no infrastructure; resources show `simulated: true`), lifecycle state machine, `Idempotency-Key` on create, role checks, tenant isolation and audit (`ProvisioningIT`, `ResourceStateTest`, `ResourceCatalogTest`); console projects and resources workspace
 - Done (PR #37): asynchronous operations run by a background worker with retries and backoff, per-call timeout, overall deadline, cancellation and reclaim of operations whose worker died (`OperationWorkerIT`, `RetryPolicyTest`); per-organization quotas, safe under concurrent creates (`ProvisioningIT`)
-- In review (PR #38, not merged): policy checks and approvals
+- Done (PR #38): policy checks and approvals
 - Open: operator dashboard, operator UI for quota overrides, activity history beyond per-resource operations, a real provider adapter (Stage 3)
-- Not yet promoted: Stage 2 work is on `new` only; `dev` and `main` do not have it
+- Promoted: this work is on `new`, `dev` and `main`
 
 ## Stage 3 — First usable cloud services
 - Compute prototype using a local Linux/KVM-capable host or an approved adapter
