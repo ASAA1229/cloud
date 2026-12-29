@@ -24,8 +24,8 @@ public final class PermissionCatalogue {
 
     public static final List<RoleView> ROLES = List.of(
         new RoleView(Role.VIEWER, "Read-only: organization, members, projects, resources, operations, policy, quotas, buckets"),
-        new RoleView(Role.MEMBER, "Viewer, plus create projects, create, delete, start and stop resources, upload and delete objects"),
-        new RoleView(Role.ADMIN, "Member, plus manage members, service accounts, API keys, policy, approvals; read audit log and usage"),
+        new RoleView(Role.MEMBER, "Viewer, plus create and rename projects, create, delete, start and stop resources, upload and delete objects"),
+        new RoleView(Role.ADMIN, "Member, plus rename the organization, manage members, invitations, service accounts, API keys, policy, approvals; read audit log and usage"),
         new RoleView(Role.OWNER, "Admin, plus grant or remove the OWNER role; an organization always keeps one owner"));
 
     private static Permission org(String action, String service, Role role, String description) {
@@ -43,9 +43,13 @@ public final class PermissionCatalogue {
     public static final List<Permission> PERMISSIONS = List.of(
         person("organization.create", "identity", Role.VIEWER, "Create an organization (any signed-in person; becomes its OWNER)"),
         org("organization.read", "identity", Role.VIEWER, "Read the organization"),
+        person("organization.rename", "identity", Role.ADMIN, "Change the organization's slug and name"),
         org("membership.list", "identity", Role.VIEWER, "List members and their roles"),
         person("membership.set_role", "identity", Role.ADMIN, "Add a member or change a role (OWNER for the OWNER role)"),
         person("membership.remove", "identity", Role.ADMIN, "Remove a member (OWNER to remove an OWNER; never the last one)"),
+        org("invitation.list", "identity", Role.ADMIN, "List invitations"),
+        person("invitation.create", "identity", Role.ADMIN, "Invite a person by email (OWNER to invite an OWNER)"),
+        person("invitation.withdraw", "identity", Role.ADMIN, "Withdraw a waiting invitation"),
         org("service_account.list", "identity", Role.ADMIN, "List service accounts"),
         org("service_account.read", "identity", Role.ADMIN, "Read a service account"),
         person("service_account.create", "identity", Role.ADMIN, "Create a service account (VIEWER, MEMBER or ADMIN)"),
@@ -59,6 +63,7 @@ public final class PermissionCatalogue {
         org("project.list", "platform", Role.VIEWER, "List projects"),
         org("project.read", "platform", Role.VIEWER, "Read a project"),
         org("project.create", "platform", Role.MEMBER, "Create a project"),
+        org("project.rename", "platform", Role.MEMBER, "Change a project's slug and name"),
         org("resource.list", "platform", Role.VIEWER, "List resources (compute, networking, buckets)"),
         org("resource.read", "platform", Role.VIEWER, "Read a resource"),
         org("resource.create", "platform", Role.MEMBER, "Create a resource"),

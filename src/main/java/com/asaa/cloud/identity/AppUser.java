@@ -26,6 +26,8 @@ public class AppUser {
     @Column(nullable = false)
     private String subject;
     private String email;
+    @Column(name = "verified_email")
+    private String verifiedEmail;
     @Column(name = "display_name")
     private String displayName;
     @Column(name = "created_at", nullable = false)
@@ -50,6 +52,15 @@ public class AppUser {
 
     public String getEmail() {
         return email;
+    }
+
+    /** Lower case; null unless the identity provider said the address is verified. */
+    public String getVerifiedEmail() {
+        return verifiedEmail;
+    }
+
+    public boolean hasVerifiedEmail() {
+        return verifiedEmail != null && verifiedEmail.equalsIgnoreCase(email);
     }
 
     public String getDisplayName() {

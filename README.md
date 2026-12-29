@@ -49,7 +49,9 @@ Public: the console, `GET /api/v1/platform/overview`, `GET /api/v1/platform/cons
 |---|---|
 | `GET /api/v1/me`, `GET/POST /api/v1/organizations` | signed in |
 | `GET /api/v1/organizations/{id}`, `.../members`, `.../projects`, `.../projects/{projectId}` | VIEWER |
-| `POST /api/v1/organizations/{id}/projects` | MEMBER |
+| `POST /api/v1/organizations/{id}/projects`, `PUT .../projects/{projectId}` (rename) | MEMBER |
+| `PUT /api/v1/organizations/{id}` (rename), `GET/POST .../invitations`, `DELETE .../invitations/{invitationId}` (OWNER invitations need OWNER) | ADMIN |
+| `GET /api/v1/me/invitations`, `POST /api/v1/me/invitations/{id}/accept`, `.../decline` | signed in with the invited, verified email |
 | `PUT /api/v1/organizations/{id}/members/{userId}` (OWNER changes need OWNER) | ADMIN |
 | `GET /api/v1/organizations/{id}/audit-events` | ADMIN |
 | `GET /api/v1/providers`, `GET /api/v1/resource-types` | signed in |
@@ -58,7 +60,7 @@ Public: the console, `GET /api/v1/platform/overview`, `GET /api/v1/platform/cons
 | `POST .../projects/{projectId}/resources` (needs an `Idempotency-Key` header) | MEMBER |
 | `DELETE .../projects/{projectId}/resources/{resourceId}`, `POST /api/v1/organizations/{id}/operations/{operationId}/cancel` | MEMBER |
 
-Non-members get 404 for everything in an organization; errors use RFC 9457 problem details. The schema is managed by Flyway (`src/main/resources/db/migration`: V1 identity, tenancy and audit; V2 provisioning; V3 operations and quotas).
+Non-members get 404 for everything in an organization; errors use RFC 9457 problem details. The schema is managed by Flyway (`src/main/resources/db/migration`: V1 identity, tenancy and audit; V2 provisioning; V3 operations and quotas; V4 policies and approvals; V5 service accounts; V6 usage metering; V7 platform services; V8 invitations).
 
 Create and delete return 202 with a queued operation; a background worker runs it against the provider (`ASAA_CLOUD_OPERATIONS_WORKER_ENABLED`, default on; attempts, call timeout, deadline and backoff are in `application.yml`). Default quotas per organization are in `application.yml` (`asaa.cloud.quotas`); an operator can override one organization in the `organization_quota` table (no UI yet). `ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false` turns the simulated provider off.
 

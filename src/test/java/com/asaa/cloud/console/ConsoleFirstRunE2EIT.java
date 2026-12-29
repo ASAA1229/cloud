@@ -147,6 +147,73 @@ class ConsoleFirstRunE2EIT {
     }
 
     @Test
+    void invitedPersonAcceptsAndTimesNameTheZone() {
+        Browser.NewContextOptions kolkata = new Browser.NewContextOptions().setTimezoneId("Asia/Kolkata").setLocale("en-US");
+        try (BrowserContext owners = browser.newContext(kolkata); BrowserContext mates = browser.newContext()) {
+            FakeOidcProvider.User mate = user("Mate");
+            Page page = signIn(owners, user("Olga"));
+            createOrganization(page);
+            open(page, "#/iam/users");
+            for (String role : List.of("ADMIN", "VIEWER")) {
+                page.fill("#invite-email", mate.email());
+                page.selectOption("#invite-role", role);
+                click(page, "Invite");
+                assertThat(page.locator("#invite-done")).containsText("No email is sent");
+                assertThat(page.locator("#invitation-list li").first()).containsText("PENDING");
+                if ("ADMIN".equals(role)) {
+                    page.onceDialog(dialog -> dialog.accept());
+                    click(page, "Withdraw the invitation for " + mate.email());
+                    assertThat(page.locator("#invitation-list")).containsText("WITHDRAWN");
+                }
+            }
+            Locator time = page.locator("#invitation-list time").first();
+            assertThat(time).containsText("GMT+5:30");
+            assertThat(time).hasAttribute("title", java.util.regex.Pattern.compile("\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d UTC"));
+
+            // The person had no account when invited; the invitation waits for their first sign-in.
+            Page matePage = signIn(mates, mate);
+            assertThat(matePage.locator("#my-invitation-list")).containsText("First Org");
+            assertThat(matePage.locator("#my-invitation-list li")).hasCount(1);
+            click(matePage, "Accept the invitation to First Org");
+            assertThat(matePage.locator("#org-list")).containsText("VIEWER");
+            assertThat(matePage.locator("#my-invitations")).isHidden();
+            open(page, "#/iam");
+            open(page, "#/iam/users");
+            assertThat(page.locator("#member-list")).containsText(mate.email());
+            assertThat(page.locator("#invitation-list")).containsText("ACCEPTED");
+        }
+    }
+
+    @Test
+    void organizationAndProjectAreRenamedInTheConsole() {
+        try (BrowserContext context = browser.newContext()) {
+            Page page = signIn(context, user("Rena"));
+            createOrganization(page);
+            for (String slug : List.of("web", "ops")) {
+                page.fill("#project-slug", slug);
+                page.fill("#project-name", slug);
+                click(page, "Create project");
+                assertThat(page.locator("#ws-project")).containsText(slug + " · " + slug);
+            }
+            click(page, "Rename project");
+            page.fill("#rename-slug", "web");
+            click(page, "Save");
+            assertThat(page.locator("#rename-error")).containsText("already exists");
+            page.fill("#rename-slug", "operations");
+            page.fill("#rename-name", "Operations");
+            click(page, "Save");
+            assertThat(page.locator("#rename-dialog")).isHidden();
+            assertThat(page.locator("#ws-project option:checked")).hasText("Operations · operations");
+
+            click(page, "Rename organization First Org");
+            page.fill("#rename-name", "Better Org");
+            click(page, "Save");
+            assertThat(page.locator("#org-list")).containsText("Better Org");
+            assertThat(page.locator("#ws-org")).containsText("Better Org");
+        }
+    }
+
+    @Test
     void instanceDeletedFromItsPageDisappearsFromTheListAndNetworksAreSuggested() {
         LocatorAssertions.ContainsTextOptions slow = new LocatorAssertions.ContainsTextOptions().setTimeout(30_000);
         try (BrowserContext context = browser.newContext()) {

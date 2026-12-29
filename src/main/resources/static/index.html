@@ -67,8 +67,18 @@
         </section>
 
         <section id="org-needed" class="card panel notice" data-pages="iam/* compute/* storage/* network/*" hidden>
-          <p>This page works inside an organization, and you do not belong to one yet. <a href="#/settings">Create an organization</a>, or ask an admin of an existing one to add you with your user id:</p>
+          <p>This page works inside an organization, and you do not belong to one yet. <a href="#/settings">Create an organization</a>, or <span id="org-needed-invite"></span></p>
           <p><code id="org-needed-id"></code> <button type="button" id="org-needed-copy" class="btn btn-secondary">Copy id</button></p>
+        </section>
+
+        <section id="my-invitations" class="block" aria-labelledby="my-invitations-title" data-pages="overview iam/* compute/* storage/* network/* settings" hidden>
+          <div class="block-head">
+            <div><h2 id="my-invitations-title">Invitations for you</h2><p>Accept only organizations you know.</p></div>
+          </div>
+          <div class="card panel">
+            <ul id="my-invitation-list" class="org-list resource-list" aria-live="polite"></ul>
+            <p id="my-invitation-error" class="form-error" role="alert"></p>
+          </div>
         </section>
 
         <section class="hero" aria-labelledby="hero-title" data-pages="overview">
@@ -129,6 +139,7 @@
               <label for="ws-project">Project</label>
               <select id="ws-project"></select>
             </div>
+            <button type="button" id="project-rename" class="btn btn-secondary" hidden>Rename project</button>
           </div>
         </section>
 
@@ -271,8 +282,32 @@
           </div>
           <div class="card panel">
             <ul id="member-list" class="org-list resource-list" aria-live="polite"></ul>
+            <div id="invite-area" hidden>
+              <form id="invite-form" class="org-form" novalidate>
+                <p class="form-title"><svg><use href="#i-plus"/></svg>Invite by email</p>
+                <div class="field">
+                  <label for="invite-email">Email</label>
+                  <input id="invite-email" name="inviteEmail" type="email" required maxlength="254" placeholder="person@example.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="invite-hint">
+                  <small id="invite-hint">No email is sent: tell the person to sign in with this address and accept within 7 days.</small>
+                </div>
+                <div class="field">
+                  <label for="invite-role">Role</label>
+                  <select id="invite-role" name="inviteRole">
+                    <option value="VIEWER">Viewer</option>
+                    <option value="MEMBER" selected>Member</option>
+                    <option value="ADMIN">Admin</option>
+                    <option value="OWNER">Owner</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Invite</button>
+                <p id="invite-error" class="form-error" role="alert"></p>
+                <p id="invite-done" class="quota-line" role="status"></p>
+              </form>
+              <p class="form-title">Invitations</p>
+              <ul id="invitation-list" class="org-list resource-list" aria-live="polite"></ul>
+            </div>
             <form id="member-form" class="org-form" novalidate hidden>
-              <p class="form-title"><svg><use href="#i-plus"/></svg>Add a member</p>
+              <p class="form-title"><svg><use href="#i-plus"/></svg>Add a member by user id</p>
               <div class="field">
                 <label for="member-user">User id</label>
                 <input id="member-user" name="userId" required placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false" aria-describedby="member-user-hint">
@@ -432,6 +467,25 @@
       </main>
     </div>
   </div>
+  <dialog id="rename-dialog" class="card panel dialog" aria-labelledby="rename-title">
+    <form id="rename-form" class="stack-form" novalidate>
+      <h2 id="rename-title">Rename</h2>
+      <div class="field">
+        <label for="rename-name">Name</label>
+        <input id="rename-name" name="renameName" required maxlength="100" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="rename-slug">Slug</label>
+        <input id="rename-slug" name="renameSlug" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="rename-hint">
+        <small id="rename-hint">CLI commands and scripts that use the old slug stop working when you change it.</small>
+      </div>
+      <p id="rename-error" class="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">Save</button>
+        <button type="button" id="rename-cancel" class="btn btn-secondary">Cancel</button>
+      </div>
+    </form>
+  </dialog>
   <script src="/app.js"></script>
 </body>
 </html>
