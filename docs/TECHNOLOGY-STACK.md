@@ -8,13 +8,14 @@ Choose one primary technology per responsibility. Avoid introducing multiple fra
 
 | Area | Selection | Responsibility |
 |---|---|---|
-| Web console | React + TypeScript + Vite | Cloud control-panel UI, reusable components, typed API client |
+| Web console | React + TypeScript + Vite (target; today the console is static HTML/CSS/vanilla JS served by the app) | Cloud control-panel UI, reusable components, typed API client |
 | Mobile client | React Native + TypeScript | Android APK first; shared mobile code can later target iOS |
 | Control-plane backend | Java 21 + Spring Boot | Identity integration, tenant/project APIs, policies, resource orchestration, billing APIs |
+| Identity provider | Keycloak (decided 2026-12-12, review point RP-3) for the local lab; the free-tier hosted preview uses a free Auth0 development tenant through the configurable OIDC endpoints | Login, registration, MFA (TOTP, WebAuthn/passkeys), brute-force protection, sessions; the API is an OIDC resource server and never stores passwords |
 | Relational metadata | PostgreSQL | Users, tenants, projects, resource metadata, quotas, audit records |
 | Database migrations | Flyway | Versioned, reviewable schema changes |
 | Cache / short-lived coordination | Redis, only when needed | Cache, rate-limit counters, short-lived coordination; not source of truth |
-| Async messaging | RabbitMQ initially, only when workflows need it | Durable job/event delivery and worker coordination |
+| Async messaging | RabbitMQ initially, only when workflows need it (not used yet: provisioning operations use a PostgreSQL job table with `SKIP LOCKED`) | Durable job/event delivery and worker coordination |
 | Automation / AI / data tasks | Python | Provisioning helpers, automation, analytics, ML workloads; isolated workers |
 | Workload agent / infrastructure daemon | Go when a separate agent is justified | Cross-platform agents, node reporting, resource operations |
 | Low-level performance components | C or C++ only where required | Native drivers, virtualization integration, storage/network performance-critical code |
@@ -37,7 +38,7 @@ Choose one primary technology per responsibility. Avoid introducing multiple fra
 
 - Compute: KVM/libvirt on supported Linux hosts; container workloads through containerd or an established orchestrator. Windows laptop development may require WSL2/Linux VM and hardware virtualization support.
 - Object storage: MinIO or another actively maintained S3-compatible implementation, subject to current licence and maintenance review before adoption.
-- Identity: evaluate Keycloak or Spring Security/OIDC before implementing custom identity primitives.
+- Identity: **decided: Keycloak** (2026-12-12). It provides MFA, recovery, brute-force protection and an admin UI without custom identity code; Spring Security alone would have needed all of that built. Realm definition: `identity/keycloak/realm/asaa-cloud-realm.json`.
 - Secrets: local development secret files excluded from Git; evaluate a dedicated secrets manager before shared environments.
 - Kubernetes: not a prerequisite for the first local release. Adopt only when multi-node orchestration and operational capacity justify it.
 

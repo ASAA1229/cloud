@@ -1,0 +1,36 @@
+# Alert rules (OBS-03/OBS-05 groundwork). Prometheus evaluates them; there is no Alertmanager yet, so they are
+# visible at /alerts and in Grafana but not sent anywhere.
+groups:
+  - name: asaa-cloud
+    rules:
+      - alert: AsaaCloudDown
+        expr: up{job="asaa-cloud"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: ASAA Cloud API is not answering metrics scrapes
+      - alert: AsaaCloudHighErrorRate
+        expr: |
+          sum(rate(http_server_requests_seconds_count{job="asaa-cloud",status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_server_requests_seconds_count{job="asaa-cloud"}[5m])), 1e-9) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: More than 5% of API requests fail with a server error
+      - alert: AsaaCloudProvisioningFailures
+        expr: sum(increase(asaa_provisioning_operations_finished_total{outcome="failed"}[15m])) > 3
+        labels: {severity: warning}
+        annotations:
+          summary: Several provisioning operations failed in the last 15 minutes
+      - alert: AsaaCloudOperationBacklog
+        expr: sum(asaa_provisioning_operations_active{state="pending"}) > 50
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Provisioning operations are queuing up faster than workers finish them
+      - alert: AsaaCloudApiKeyRejections
+        expr: sum(rate(asaa_auth_api_key_attempts_total{outcome="rejected"}[5m])) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Many rejected API keys (misconfigured client or guessing)

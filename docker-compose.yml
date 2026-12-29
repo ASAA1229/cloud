@@ -1,17 +1,61 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
       POSTGRES_DB: asaacloud
       POSTGRES_USER: asaa
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+    # PostgreSQL 18+ images keep the data in a per-major-version directory (PGDATA=/var/lib/postgresql/<major>/docker)
+    # and refuse to start with a volume mounted at the old /var/lib/postgresql/data. Mount the parent directory.
+    # The volume name is new so a PostgreSQL 16 volume from an older checkout is left untouched (see README: upgrade).
     volumes:
-      - cloud-postgres:/var/lib/postgresql/data
+      - cloud-postgres-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U asaa -d asaacloud"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Identity provider (ADR / review point RP-3: Keycloak). Separate database so identity data never mixes with
+  # control-plane data. Development mode over plain HTTP: local lab only, never exposed beyond this machine.
+  keycloak-db:
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: "${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}"
+    volumes:
+      - keycloak-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4-2
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: "${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}"
+      # Tokens always name the browser-facing address as issuer; the app reaches Keycloak internally for keys.
+      KC_HOSTNAME: http://localhost:${ASAA_KEYCLOAK_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # First-start admin account for the Keycloak admin console. Change it in a local .env file.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: "${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}"
+    volumes:
+      - ./identity/keycloak/realm:/opt/keycloak/data/import:ro
+    ports:
+      # Always localhost-only, even when ASAA_CLOUD_BIND_ADDRESS opens the app to the LAN.
+      - "127.0.0.1:${ASAA_KEYCLOAK_PORT:-8081}:8080"
+
   app:
     build: .
     depends_on:
@@ -20,8 +64,56 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/asaacloud
       SPRING_DATASOURCE_USERNAME: asaa
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
+      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      ASAA_CLOUD_OIDC_ISSUER_URI: ${ASAA_CLOUD_OIDC_ISSUER_URI:-http://localhost:${ASAA_KEYCLOAK_PORT:-8081}/realms/asaa-cloud}
+      ASAA_CLOUD_OIDC_JWK_SET_URI: ${ASAA_CLOUD_OIDC_JWK_SET_URI:-http://keycloak:8080/realms/asaa-cloud/protocol/openid-connect/certs}
+      ASAA_CLOUD_OIDC_AUDIENCE: ${ASAA_CLOUD_OIDC_AUDIENCE:-asaa-cloud-api}
+      # Bearer token for /actuator/prometheus (32+ characters). Empty: the metrics endpoint stays closed.
+      ASAA_METRICS_SCRAPE_TOKEN: ${ASAA_METRICS_SCRAPE_TOKEN:-}
     ports:
-      - "${ASAA_CLOUD_BIND_ADDRESS:-127.0.0.1}:8080:8080"
+      - "${ASAA_CLOUD_BIND_ADDRESS:-127.0.0.1}:${ASAA_CLOUD_PORT:-8080}:8080"
+
+  # Observability (OBS-03), opt-in:
+  #   ASAA_METRICS_SCRAPE_TOKEN=... ASAA_GRAFANA_ADMIN_PASSWORD=... docker compose --profile observability up -d
+  # Both bind to localhost only. Open-source images, no paid service.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    profiles: [observability]
+    depends_on: [app]
+    environment:
+      ASAA_METRICS_SCRAPE_TOKEN: ${ASAA_METRICS_SCRAPE_TOKEN:-}
+    # The scrape token goes from the environment into a file Prometheus reads; it never lands in the config or image.
+    entrypoint: ["/bin/sh", "/etc/prometheus/start.sh"]
+    volumes:
+      - ./ops/prometheus/start.sh:/etc/prometheus/start.sh:ro
+      - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./ops/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${ASAA_PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    image: grafana/grafana-oss:13.0.2
+    profiles: [observability]
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${ASAA_GRAFANA_ADMIN_PASSWORD:-}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+    # Refuses to start with an empty (Grafana default) admin password.
+    entrypoint: ["/bin/sh", "/etc/grafana/start.sh"]
+    volumes:
+      - ./ops/grafana/start.sh:/etc/grafana/start.sh:ro
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${ASAA_GRAFANA_PORT:-3001}:3000"
 volumes:
-  cloud-postgres:
+  cloud-postgres-data:
+  keycloak-postgres-data:
+  prometheus-data:
+  grafana-data:

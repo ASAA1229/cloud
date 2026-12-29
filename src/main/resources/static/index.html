@@ -2,42 +2,436 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
   <title>ASAA Cloud Console</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <a class="brand" href="/">ASAA <span>cloud</span></a>
-    <p class="side-label">PLATFORM</p>
-    <a class="nav active" href="/">◫ &nbsp; Overview</a>
-    <a class="nav disabled" aria-disabled="true">▦ &nbsp; Compute <small>planned</small></a>
-    <a class="nav disabled" aria-disabled="true">▤ &nbsp; Storage <small>planned</small></a>
-    <a class="nav disabled" aria-disabled="true">⌘ &nbsp; Networking <small>planned</small></a>
-    <a class="nav disabled" aria-disabled="true">♙ &nbsp; Identity <small>planned</small></a>
-    <div class="sidebar-foot">Foundation release<br><strong>0.1.0 · Local only</strong></div>
-  </aside>
-  <main class="main">
-    <header class="topbar"><div><span class="eyebrow">ASAA CLOUD / CONSOLE</span><h1>Platform overview</h1></div><span class="env"><i></i> LOCAL DEVELOPMENT</span></header>
-    <section class="welcome">
-      <div><p class="eyebrow">YOUR CLOUD, BUILT INCREMENTALLY</p><h2>Welcome to ASAA Cloud.</h2><p>The control foundation for a scalable, independently operated cloud platform.</p></div>
-      <div class="welcome-mark">A<span>.</span></div>
-    </section>
-    <section class="section-head"><div><h2>Platform services</h2><p>Service availability for this foundation release.</p></div><span id="updated">Loading status…</span></section>
-    <section id="services" class="service-grid" aria-live="polite">
-      <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
-      <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
-      <article class="service-card"><div class="skeleton"></div><div class="skeleton short"></div></article>
-    </section>
-    <section class="section-head"><div><h2>Build roadmap</h2><p>Capabilities will be enabled in safe, testable increments.</p></div></section>
-    <section class="roadmap">
-      <div class="roadmap-item current"><b>01</b><div><strong>Console foundation</strong><p>Application shell, API, health visibility</p></div><span>In progress</span></div>
-      <div class="roadmap-item"><b>02</b><div><strong>Identity & tenant foundation</strong><p>Secure accounts, organizations, roles, audit</p></div><span>Planned</span></div>
-      <div class="roadmap-item"><b>03</b><div><strong>Compute & storage</strong><p>Resource lifecycle and provider adapters</p></div><span>Planned</span></div>
-    </section>
-    <footer>ASAA Cloud · Early foundation · Not for production workloads</footer>
-  </main>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></symbol>
+    <symbol id="i-identity" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-compute" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-storage" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13"/><path d="M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
+    <symbol id="i-observability" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></symbol>
+    <symbol id="i-org" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.3c3 .1 5.5 2.6 5.5 5.7"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  </svg>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Console navigation">
+      <div class="sidebar-head">
+        <a class="brand" href="/"><span class="brand-mark">A</span>ASAA <em>cloud</em></a>
+        <button class="icon-btn drawer-close" type="button" id="nav-close" aria-label="Close navigation"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <p class="nav-label">Platform</p>
+      <nav class="nav" id="main-nav">
+        <a class="nav-item active" href="#/" data-page="overview" aria-current="page"><svg><use href="#i-overview"/></svg><span>Overview</span></a>
+        <a class="nav-item" href="#/iam" data-page="iam"><svg><use href="#i-identity"/></svg><span>Identity &amp; Access</span><small data-status-for="identity" hidden></small></a>
+        <a class="nav-item" href="#/compute" data-page="compute"><svg><use href="#i-compute"/></svg><span>Compute</span><small data-status-for="compute" hidden></small></a>
+        <a class="nav-item" href="#/storage" data-page="storage"><svg><use href="#i-storage"/></svg><span>Object Storage</span><small data-status-for="storage" hidden></small></a>
+        <a class="nav-item" href="#/network" data-page="network"><svg><use href="#i-network"/></svg><span>Networking</span><small data-status-for="network" hidden></small></a>
+        <a class="nav-item" href="#/monitoring" data-page="monitoring"><svg><use href="#i-observability"/></svg><span>Monitoring</span><small data-status-for="observability" hidden></small></a>
+        <a class="nav-item" href="#/settings" data-page="settings"><svg><use href="#i-settings"/></svg><span>Settings</span></a>
+      </nav>
+      <div class="sidebar-foot">
+        <span class="nav-label">Release</span>
+        <strong id="release">0.1.0</strong>
+        <span class="muted">Foundation · statuses are computed live</span>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <div class="content">
+      <header class="appbar">
+        <button class="icon-btn menu-btn" type="button" id="nav-open" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+        <a class="brand brand-compact" href="/"><span class="brand-mark">A</span>ASAA <em>cloud</em></a>
+        <span class="env-badge"><i></i><span id="environment">Local development</span></span>
+        <div id="account" class="account" aria-live="polite"><span class="muted">Checking sign-in…</span></div>
+      </header>
+
+      <main class="main">
+        <div class="page-head">
+          <p class="eyebrow" id="page-eyebrow">Console / Overview</p>
+          <h1 id="page-title" tabindex="-1">Platform overview</h1>
+        </div>
+
+        <p id="auth-error" class="alert" role="alert" hidden></p>
+
+        <section id="signin-needed" class="card panel notice" data-pages="iam/* compute/* storage/* network/* monitoring settings" hidden>
+          <p id="signin-needed-text">Sign in to use this part of the console.</p>
+        </section>
+
+        <section id="org-needed" class="card panel notice" data-pages="iam/* compute/* storage/* network/*" hidden>
+          <p>This page works inside an organization, and you do not belong to one yet. <a href="#/settings">Create an organization</a>, or ask an admin of an existing one to add you with your user id:</p>
+          <p><code id="org-needed-id"></code> <button type="button" id="org-needed-copy" class="btn btn-secondary">Copy id</button></p>
+        </section>
+
+        <section class="hero" aria-labelledby="hero-title" data-pages="overview">
+          <div class="hero-copy">
+            <p class="eyebrow">Your cloud, built incrementally</p>
+            <h2 id="hero-title">Welcome to ASAA Cloud</h2>
+            <p>The control foundation for a scalable, independently operated cloud platform.</p>
+          </div>
+          <dl class="stats" aria-live="polite">
+            <div class="stat"><dt>Services</dt><dd id="stat-total">–</dd></div>
+            <div class="stat"><dt>Operational</dt><dd id="stat-available">–</dd></div>
+            <div class="stat"><dt>Need attention</dt><dd id="stat-planned">–</dd></div>
+          </dl>
+        </section>
+
+        <section class="block" aria-labelledby="services-title" data-pages="overview">
+          <div class="block-head">
+            <div><h2 id="services-title">Platform services</h2><p>Each status is computed by the server from live checks: implementation, configuration, database, provider and health.</p></div>
+            <span id="updated" class="chip">Loading…</span>
+          </div>
+          <div id="services" class="service-grid" aria-live="polite">
+            <article class="card service-card is-loading"><span class="skeleton"></span><span class="skeleton short"></span></article>
+            <article class="card service-card is-loading"><span class="skeleton"></span><span class="skeleton short"></span></article>
+            <article class="card service-card is-loading"><span class="skeleton"></span><span class="skeleton short"></span></article>
+          </div>
+        </section>
+
+        <section id="org-section" class="block" aria-labelledby="org-title" data-pages="overview settings" hidden>
+          <div class="block-head">
+            <div><h2 id="org-title">Your organizations</h2><p>Organizations you belong to and your role in each.</p></div>
+          </div>
+          <div class="card panel">
+            <ul id="org-list" class="org-list"></ul>
+            <form id="org-form" class="org-form" novalidate>
+              <p class="form-title"><svg><use href="#i-plus"/></svg>New organization</p>
+              <div class="field">
+                <label for="org-slug">Slug</label>
+                <input id="org-slug" name="slug" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="my-team" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="org-slug-hint">
+                <small id="org-slug-hint">3–40 characters: lowercase letters, digits and hyphens.</small>
+              </div>
+              <div class="field">
+                <label for="org-name">Name</label>
+                <input id="org-name" name="name" required maxlength="100" placeholder="My Team" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary">Create organization</button>
+              <p id="org-form-error" class="form-error" role="alert"></p>
+            </form>
+          </div>
+        </section>
+
+        <section id="context-section" class="card panel context-bar" aria-label="Organization and project" data-pages="overview iam/* compute/* storage/* network/* settings" hidden>
+          <div class="ws-pickers">
+            <div class="field">
+              <label for="ws-org">Organization</label>
+              <select id="ws-org"></select>
+            </div>
+            <div class="field">
+              <label for="ws-project">Project</label>
+              <select id="ws-project"></select>
+            </div>
+          </div>
+        </section>
+
+        <section id="workspace-section" class="block" aria-labelledby="ws-title" data-pages="overview compute storage network" hidden>
+          <div class="block-head">
+            <div><h2 id="ws-title">Projects &amp; resources</h2><p id="ws-desc">Choose an organization and a project, then create resources in it.</p></div>
+          </div>
+          <div class="card panel">
+            <form id="project-form" class="org-form" novalidate hidden>
+              <p class="form-title"><svg><use href="#i-plus"/></svg>New project</p>
+              <div class="field">
+                <label for="project-slug">Slug</label>
+                <input id="project-slug" name="projectSlug" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="web-app" autocomplete="off" autocapitalize="none" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="project-name">Name</label>
+                <input id="project-name" name="projectName" required maxlength="100" placeholder="Web app" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary">Create project</button>
+              <p id="project-form-error" class="form-error" role="alert"></p>
+            </form>
+            <div id="resource-area" hidden>
+              <p id="simulated-note" class="alert sim-note" hidden><span><strong>Simulated.</strong> These resources run on the <strong>local simulator</strong>: nothing real is created, started or billed. A real provider and its infrastructure are not configured.</span></p>
+              <p id="policy-line" class="quota-line" hidden></p>
+              <p id="quota-line" class="quota-line" hidden></p>
+              <ul id="resource-list" class="org-list resource-list" aria-live="polite"></ul>
+              <div id="approval-area" class="approval-area" hidden>
+                <p class="form-title">Approval requests waiting for a decision</p>
+                <ul id="approval-list" class="org-list resource-list" aria-live="polite"></ul>
+              </div>
+              <form id="resource-form" class="org-form resource-form" novalidate hidden>
+                <p class="form-title"><svg><use href="#i-plus"/></svg>New resource</p>
+                <div class="field">
+                  <label for="resource-type">Type</label>
+                  <select id="resource-type" name="resourceType"></select>
+                </div>
+                <div class="field">
+                  <label for="resource-name">Name</label>
+                  <input id="resource-name" name="resourceName" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="web-1" autocomplete="off" autocapitalize="none" spellcheck="false">
+                </div>
+                <div id="resource-fields" class="resource-fields"></div>
+                <datalist id="network-names"></datalist>
+                <button type="submit" class="btn btn-primary">Create resource</button>
+                <p id="resource-form-error" class="form-error" role="alert"></p>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <section id="storage-section" class="block" aria-labelledby="storage-title" data-pages="storage" hidden>
+          <div class="block-head">
+            <div><h2 id="storage-title">Storage usage</h2><p>Objects are stored in the platform's PostgreSQL database (persistent). Limits keep the free database tier safe.</p></div>
+          </div>
+          <div class="card panel">
+            <p id="storage-usage-line" class="quota-line"></p>
+            <ul id="bucket-list" class="org-list resource-list" aria-live="polite"></ul>
+          </div>
+        </section>
+
+        <section id="bucket-section" class="block" aria-labelledby="bucket-title" data-pages="storage/bucket" hidden>
+          <div class="block-head">
+            <div><h2 id="bucket-title">Bucket</h2><p id="bucket-meta"></p></div>
+            <a class="chip" href="#/storage">All buckets</a>
+          </div>
+          <div class="card panel">
+            <form id="upload-form" class="org-form" novalidate>
+              <p class="form-title"><svg><use href="#i-plus"/></svg>Upload an object</p>
+              <div class="field">
+                <label for="upload-file">File</label>
+                <input id="upload-file" name="file" type="file" required>
+                <small id="upload-limit"></small>
+              </div>
+              <div class="field">
+                <label for="upload-prefix">Folder (optional)</label>
+                <input id="upload-prefix" name="prefix" maxlength="400" placeholder="reports/2026" autocomplete="off" autocapitalize="none" spellcheck="false">
+              </div>
+              <button type="submit" class="btn btn-primary">Upload</button>
+              <p id="upload-error" class="form-error" role="alert"></p>
+            </form>
+            <form id="object-filter" class="filter-row" novalidate>
+              <div class="field">
+                <label for="object-prefix">Filter by key prefix</label>
+                <input id="object-prefix" name="prefix" maxlength="512" placeholder="reports/" autocomplete="off" autocapitalize="none" spellcheck="false">
+              </div>
+              <button type="submit" class="btn btn-secondary">Filter</button>
+            </form>
+            <div id="link-box" class="alert secret-box" role="status" hidden>
+              <p><strong>Share link</strong>: anyone with it can download this object until <span id="link-expiry"></span>, without signing in. Replacing or deleting the object ends it.</p>
+              <code id="link-value" class="secret-value"></code>
+              <div class="actions">
+                <button type="button" id="link-copy" class="btn btn-primary">Copy</button>
+                <button type="button" id="link-done" class="btn btn-secondary">Close</button>
+              </div>
+            </div>
+            <ul id="object-list" class="org-list resource-list" aria-live="polite"></ul>
+            <p id="object-error" class="form-error" role="alert"></p>
+          </div>
+        </section>
+
+        <section id="instance-section" class="block" aria-labelledby="instance-title" data-pages="compute/instance" hidden>
+          <div class="block-head">
+            <div><h2 id="instance-title">Instance</h2><p id="instance-meta"></p></div>
+            <a class="chip" href="#/compute">All instances</a>
+          </div>
+          <div class="card panel">
+            <p class="alert sim-note" id="instance-sim" hidden><span><strong>Simulated instance.</strong> No virtual machine exists: start, stop and restart only change the recorded power state.</span></p>
+            <dl id="instance-facts" class="kv"></dl>
+            <div id="instance-actions" class="actions row-actions"></div>
+            <p id="instance-error" class="form-error" role="alert"></p>
+            <p class="form-title">Operation history</p>
+            <ul id="instance-ops" class="org-list resource-list"></ul>
+          </div>
+        </section>
+
+        <nav id="iam-tabs" class="tabs" aria-label="Identity and access" data-pages="iam/*">
+          <a href="#/iam" data-key="iam">Overview</a>
+          <a href="#/iam/users" data-key="iam/users">Users</a>
+          <a href="#/iam/roles" data-key="iam/roles">Roles &amp; permissions</a>
+          <a href="#/iam/service-accounts" data-key="iam/service-accounts">Service accounts</a>
+          <a href="#/iam/api-keys" data-key="iam/api-keys">API keys</a>
+          <a href="#/iam/policies" data-key="iam/policies">Access policies</a>
+          <a href="#/iam/audit" data-key="iam/audit">Audit logs</a>
+        </nav>
+
+        <section id="iam-overview" class="block" aria-labelledby="iam-overview-title" data-pages="iam" hidden>
+          <div class="block-head">
+            <div><h2 id="iam-overview-title">Identity overview</h2><p>People sign in through the configured OIDC provider; automation uses service accounts with API keys. Every access decision is made by the server.</p></div>
+          </div>
+          <dl class="stats stats-wide card panel">
+            <div class="stat"><dt>Your role</dt><dd id="iam-role">–</dd></div>
+            <div class="stat"><dt>Members</dt><dd id="iam-members">–</dd></div>
+            <div class="stat"><dt>Service accounts</dt><dd id="iam-sa">–</dd></div>
+            <div class="stat"><dt>Sign-in provider</dt><dd id="iam-provider">–</dd></div>
+          </dl>
+        </section>
+
+        <section id="iam-users" class="block" aria-labelledby="iam-users-title" data-pages="iam/users" hidden>
+          <div class="block-head">
+            <div><h2 id="iam-users-title">Users</h2><p>Members of the organization and their roles. Admins change roles; only an owner grants or removes OWNER.</p></div>
+          </div>
+          <div class="card panel">
+            <ul id="member-list" class="org-list resource-list" aria-live="polite"></ul>
+            <form id="member-form" class="org-form" novalidate hidden>
+              <p class="form-title"><svg><use href="#i-plus"/></svg>Add a member</p>
+              <div class="field">
+                <label for="member-user">User id</label>
+                <input id="member-user" name="userId" required placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" spellcheck="false" aria-describedby="member-user-hint">
+                <small id="member-user-hint">The person must have signed in once; they find their id under Settings.</small>
+              </div>
+              <div class="field">
+                <label for="member-role">Role</label>
+                <select id="member-role" name="role">
+                  <option value="VIEWER">Viewer</option>
+                  <option value="MEMBER" selected>Member</option>
+                  <option value="ADMIN">Admin</option>
+                  <option value="OWNER">Owner</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary">Add member</button>
+              <p id="member-form-error" class="form-error" role="alert"></p>
+            </form>
+          </div>
+        </section>
+
+        <section id="iam-roles" class="block" aria-labelledby="iam-roles-title" data-pages="iam/roles" hidden>
+          <div class="block-head">
+            <div><h2 id="iam-roles-title">Roles &amp; permissions</h2><p>The least-privilege model the API enforces. Roles are cumulative; bucket actions also follow each bucket's own rule.</p></div>
+          </div>
+          <div class="card panel">
+            <ul id="role-list" class="org-list"></ul>
+            <div class="table-wrap"><table id="permission-table" class="data-table"><thead><tr><th scope="col">Action</th><th scope="col">Service</th><th scope="col">Lowest role</th><th scope="col">Notes</th></tr></thead><tbody></tbody></table></div>
+          </div>
+        </section>
+
+        <section id="sa-section" class="block" aria-labelledby="sa-title" data-pages="iam/service-accounts iam/api-keys" hidden>
+          <div class="block-head">
+            <div><h2 id="sa-title">Service accounts &amp; API keys</h2><p>Identities for the CLI, SDKs and automation in <strong id="sa-org-name"></strong>. Only admins and owners manage them.</p></div>
+          </div>
+          <div class="card panel">
+            <div id="sa-secret" class="alert secret-box" role="status" hidden>
+              <p><strong>Copy this API key now.</strong> It is shown only once and cannot be retrieved again. Use it as <code>ASAA_API_KEY</code> for the CLI or as <code>Authorization: Bearer</code> for the API.</p>
+              <code id="sa-secret-value" class="secret-value"></code>
+              <div class="actions">
+                <button type="button" id="sa-secret-copy" class="btn btn-primary">Copy</button>
+                <button type="button" id="sa-secret-done" class="btn btn-secondary">I have stored it</button>
+              </div>
+            </div>
+            <ul id="sa-list" class="org-list resource-list" aria-live="polite"></ul>
+            <div id="sa-keys" class="approval-area" hidden>
+              <p class="form-title" id="sa-keys-title">API keys</p>
+              <ul id="sa-key-list" class="org-list resource-list" aria-live="polite"></ul>
+              <form id="sa-key-form" class="org-form" novalidate>
+                <p class="form-title"><svg><use href="#i-plus"/></svg>New API key</p>
+                <div class="field">
+                  <label for="sa-key-name">Key name</label>
+                  <input id="sa-key-name" name="keyName" required maxlength="100" placeholder="ci-pipeline" autocomplete="off">
+                </div>
+                <div class="field">
+                  <label for="sa-key-days">Expires in (days)</label>
+                  <input id="sa-key-days" name="expiresInDays" type="number" min="1" max="365" step="1" value="90" inputmode="numeric" required aria-describedby="sa-key-days-hint">
+                  <small id="sa-key-days-hint">1–365 days; at most 2 active keys per account.</small>
+                </div>
+                <button type="submit" class="btn btn-primary">Create key</button>
+                <p id="sa-key-form-error" class="form-error" role="alert"></p>
+              </form>
+            </div>
+            <form id="sa-form" class="org-form sa-form" novalidate>
+              <p class="form-title"><svg><use href="#i-plus"/></svg>New service account</p>
+              <div class="field">
+                <label for="sa-name">Name</label>
+                <input id="sa-name" name="saName" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="deploy-bot" autocomplete="off" autocapitalize="none" spellcheck="false">
+              </div>
+              <div class="field">
+                <label for="sa-role">Role</label>
+                <select id="sa-role" name="saRole">
+                  <option value="VIEWER">Viewer: read only</option>
+                  <option value="MEMBER" selected>Member: create and delete resources</option>
+                  <option value="ADMIN">Admin: also policy and audit log</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sa-description">Description (optional)</label>
+                <input id="sa-description" name="saDescription" maxlength="500" placeholder="Deploys from CI" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary">Create service account</button>
+              <p id="sa-form-error" class="form-error" role="alert"></p>
+            </form>
+          </div>
+        </section>
+
+        <p id="iam-admin-note" class="card panel notice" data-pages="iam/service-accounts iam/api-keys iam/audit" hidden>Only admins and owners of this organization can see this page.</p>
+
+        <section id="iam-policies" class="block" aria-labelledby="iam-policies-title" data-pages="iam/policies" hidden>
+          <div class="block-head">
+            <div><h2 id="iam-policies-title">Access policies</h2><p>The organization's provisioning policy: allowed types and sizes, and which requests need an admin's approval.</p></div>
+          </div>
+          <div class="card panel">
+            <p id="policy-summary" class="quota-line"></p>
+            <form id="policy-form" class="stack-form" novalidate hidden>
+              <div class="field">
+                <label for="policy-json">Policy (JSON; send {} to restore the default)</label>
+                <textarea id="policy-json" name="policy" rows="10" spellcheck="false" aria-describedby="policy-json-hint"></textarea>
+                <small id="policy-json-hint">Settings: allowedTypes, allowedImages, maxVcpusPerVm, maxMemoryGbPerVm, approvalTtlHours, approval (always, types, vcpusAbove, memoryGbAbove). Example: <code>{"maxVcpusPerVm": 4, "approval": {"vcpusAbove": 2}}</code></small>
+              </div>
+              <button type="submit" class="btn btn-primary">Save policy</button>
+              <p id="policy-error" class="form-error" role="alert"></p>
+            </form>
+          </div>
+        </section>
+
+        <section id="iam-audit" class="block" aria-labelledby="iam-audit-title" data-pages="iam/audit" hidden>
+          <div class="block-head">
+            <div><h2 id="iam-audit-title">Audit logs</h2><p>The newest 100 events of the organization, including denied attempts.</p></div>
+            <button type="button" id="audit-export" class="btn btn-secondary">Export CSV</button>
+          </div>
+          <div class="card panel">
+            <div class="table-wrap"><table id="audit-table" class="data-table"><thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">Outcome</th></tr></thead><tbody></tbody></table></div>
+            <p id="audit-error" class="form-error" role="alert"></p>
+          </div>
+        </section>
+
+        <section id="monitoring-section" class="block" aria-labelledby="monitoring-title" data-pages="monitoring" hidden>
+          <div class="block-head">
+            <div><h2 id="monitoring-title">Service health</h2><p>Live figures from this API instance's metrics since it started. Nothing here is estimated.</p></div>
+            <button type="button" id="monitoring-refresh" class="btn btn-secondary">Refresh</button>
+          </div>
+          <div class="card panel">
+            <div class="table-wrap"><table id="health-table" class="data-table"><thead><tr><th scope="col">Service</th><th scope="col">Status</th><th scope="col">Checks</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <dl id="http-stats" class="stats stats-wide card panel"></dl>
+          <div class="card panel">
+            <p class="form-title">Busiest endpoints</p>
+            <div class="table-wrap"><table id="endpoint-table" class="data-table"><thead><tr><th scope="col">Endpoint</th><th scope="col">Requests</th><th scope="col">Server errors</th><th scope="col">Mean</th><th scope="col">Max</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <dl id="runtime-stats" class="stats stats-wide card panel"></dl>
+        </section>
+
+        <section id="settings-section" class="block" aria-labelledby="settings-title" data-pages="settings" hidden>
+          <div class="block-head">
+            <div><h2 id="settings-title">Account &amp; sign-in</h2><p>Who you are signed in as and how this console signs people in.</p></div>
+          </div>
+          <dl id="settings-facts" class="card panel kv"></dl>
+          <div class="card panel">
+            <p class="form-title">Organization limits</p>
+            <ul id="settings-quotas" class="org-list"></ul>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="roadmap-title" data-pages="overview">
+          <div class="block-head">
+            <div><h2 id="roadmap-title">Build roadmap</h2><p>Capabilities are enabled in safe, testable increments.</p></div>
+          </div>
+          <ol class="card roadmap">
+            <li class="step"><span class="step-dot">01</span><div><strong>Console foundation</strong><p>Application shell, API, health visibility</p></div><span class="pill pill-accent">Available</span></li>
+            <li class="step"><span class="step-dot">02</span><div><strong>Identity &amp; tenant foundation</strong><p>Secure accounts, organizations, roles, audit</p></div><span class="pill pill-accent">Available</span></li>
+            <li class="step current"><span class="step-dot">03</span><div><strong>Compute, storage &amp; networking</strong><p>Object storage is real (PostgreSQL). Compute and networking run on the local simulator until a real provider is configured.</p></div><span class="pill">In progress</span></li>
+          </ol>
+        </section>
+
+        <footer class="footer">ASAA Cloud · Early foundation · Not for production workloads</footer>
+      </main>
+    </div>
+  </div>
   <script src="/app.js"></script>
 </body>
 </html>

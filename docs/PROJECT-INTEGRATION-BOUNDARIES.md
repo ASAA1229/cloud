@@ -22,7 +22,6 @@ Keep independent folders/checkouts, for example:
 - `workspace/ASAA1229/cloud`
 - `workspace/ASAA1229/ASAA`
 - `workspace/ASAA1229/JARVIS`
-- `workspace/ASAA1229/Portfolio`
 - `workspace/ASAA1229/Templates`
 - `workspace/ASAA1229/Configuration`
 - `workspace/ASAA1229/organization`

@@ -1,0 +1,97 @@
+name: ASAA Cloud Compose smoke
+
+# Stage 0 (ROADMAP.md): validates Compose startup, health, restart, persistence and safe port binding.
+on:
+  push:
+    branches: [new, dev, main]
+  pull_request:
+    branches: [new, dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Tool versions
+        run: docker version --format '{{.Server.Version}}' && docker compose version
+      - name: Run Compose smoke validation
+        # Explicit "shell: bash" enables pipefail, so a failing script is not masked by tee.
+        shell: bash
+        run: |
+          bash scripts/compose-smoke.sh 2>&1 | tee compose-smoke.log
+          grep -q '^== PASS:' compose-smoke.log
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: compose-smoke-log
+          path: compose-smoke.log
+          if-no-files-found: warn
+
+  observability-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Run observability profile validation (OBS-03)
+        shell: bash
+        run: |
+          bash scripts/observability-smoke.sh 2>&1 | tee observability-smoke.log
+          grep -q '^== PASS:' observability-smoke.log
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: observability-smoke-log
+          path: observability-smoke.log
+          if-no-files-found: warn
+
+  edge-smoke:
+    # Oracle edge kit (ops/oracle): shellcheck, rendering, firewall rules edit, compose config, caddy validate,
+    # and Caddy in front of stand-in apps on the asaa-edge network.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Run edge kit validation
+        shell: bash
+        run: |
+          bash scripts/edge-smoke.sh 2>&1 | tee edge-smoke.log
+          grep -q '^== PASS:' edge-smoke.log
+      - name: Upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: edge-smoke-log
+          path: edge-smoke.log
+          if-no-files-found: warn
+
+  backup-restore-drill:
+    # PLT-09: seed -> backup -> destroy the volume -> restore -> the app starts on the restored data; plus refusal
+    # of a tampered dump and of a restore over a non-empty database.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Shellcheck the backup scripts
+        run: shellcheck scripts/db-backup.sh scripts/db-restore.sh scripts/backup-restore-drill.sh
+      - name: Run the backup and restore drill
+        shell: bash
+        run: |
+          bash scripts/backup-restore-drill.sh 2>&1 | tee backup-restore-drill.log
+          grep -q '^== PASS:' backup-restore-drill.log
+      - name: Upload drill log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backup-restore-drill-log
+          path: backup-restore-drill.log
+          if-no-files-found: warn

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Generates the ASAA Cloud TypeScript SDK (DEV-06) sources into sdk/typescript/src/generated from the committed
+  OpenAPI contract (contracts/asaa-cloud-api/v1/openapi.json). The generated code is not committed.
+  From the repository root:  ./mvnw -f sdk/typescript/pom.xml generate-sources  then  npm run build  in sdk/typescript.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.asaa.cloud</groupId>
+    <artifactId>asaa-cloud-sdk-typescript-generator</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>ASAA Cloud TypeScript SDK generator</name>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.openapitools</groupId>
+                <artifactId>openapi-generator-maven-plugin</artifactId>
+                <version>7.28.0</version>
+                <executions>
+                    <execution>
+                        <phase>generate-sources</phase>
+                        <goals><goal>generate</goal></goals>
+                        <configuration>
+                            <inputSpec>${project.basedir}/../../contracts/asaa-cloud-api/v1/openapi.json</inputSpec>
+                            <generatorName>typescript-fetch</generatorName>
+                            <output>${project.basedir}/src/generated</output>
+                            <generateApiTests>false</generateApiTests>
+                            <generateModelTests>false</generateModelTests>
+                            <generateApiDocumentation>false</generateApiDocumentation>
+                            <generateModelDocumentation>false</generateModelDocumentation>
+                            <skipOverwrite>false</skipOverwrite>
+                            <cleanupOutput>true</cleanupOutput>
+                            <configOptions>
+                                <supportsES6>true</supportsES6>
+                                <importFileExtension>.js</importFileExtension>
+                                <hideGenerationTimestamp>true</hideGenerationTimestamp>
+                            </configOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

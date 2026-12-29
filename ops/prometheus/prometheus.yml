@@ -1,0 +1,18 @@
+# Prometheus for the local observability stack (OBS-03): docker compose --profile observability up
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: asaa-cloud
+    metrics_path: /actuator/prometheus
+    # The app only serves metrics with this bearer token (ASAA_METRICS_SCRAPE_TOKEN); the Compose entrypoint writes it
+    # to this file at start, so it is never stored in the repository or in this config.
+    authorization:
+      type: Bearer
+      credentials_file: /tmp/asaa-scrape-token
+    static_configs:
+      - targets: ['app:8080']

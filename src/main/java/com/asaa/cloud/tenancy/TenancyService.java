@@ -1,0 +1,158 @@
+package com.asaa.cloud.tenancy;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.asaa.cloud.audit.AuditService;
+import com.asaa.cloud.identity.AppUser;
+import com.asaa.cloud.identity.AppUserRepository;
+import com.asaa.cloud.web.ApiExceptions;
+
+@Service
+public class TenancyService {
+
+    private final OrganizationRepository organizations;
+    private final MembershipRepository memberships;
+    private final ProjectRepository projects;
+    private final AppUserRepository users;
+    private final TenantAccess access;
+    private final AuditService audit;
+
+    TenancyService(OrganizationRepository organizations, MembershipRepository memberships, ProjectRepository projects,
+                   AppUserRepository users, TenantAccess access, AuditService audit) {
+        this.organizations = organizations;
+        this.memberships = memberships;
+        this.projects = projects;
+        this.users = users;
+        this.access = access;
+        this.audit = audit;
+    }
+
+    public record OrganizationView(UUID id, String slug, String name, Role role) {
+    }
+
+    public record MemberView(UUID userId, String email, String displayName, Role role) {
+    }
+
+    /** Any signed-in person (not a service account) may create an organization and becomes its OWNER. */
+    @Transactional
+    public OrganizationView createOrganization(AppUser user, String slug, String name) {
+        access.requireHuman(user, null, "organization.create");
+        if (organizations.existsBySlug(slug)) {
+            throw new ApiExceptions.Conflict("Organization slug '" + slug + "' is already taken");
+        }
+        Organization organization = organizations.save(new Organization(slug, name, user.getId()));
+        memberships.save(new Membership(organization.getId(), user.getId(), Role.OWNER));
+        audit.success(user.getId(), organization.getId(), "organization.create", "organization", organization.getId());
+        return new OrganizationView(organization.getId(), slug, name, Role.OWNER);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrganizationView> myOrganizations(AppUser user) {
+        return memberships.findByUserId(user.getId()).stream()
+            .map(m -> organizations.findById(m.getOrganizationId())
+                .map(o -> new OrganizationView(o.getId(), o.getSlug(), o.getName(), m.getRole())).orElse(null))
+            .filter(v -> v != null)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public OrganizationView getOrganization(AppUser user, UUID organizationId) {
+        Membership membership = access.require(user, organizationId, Role.VIEWER, "organization.read");
+        Organization o = organizations.findById(organizationId).orElseThrow(() -> new ApiExceptions.NotFound("Organization not found"));
+        return new OrganizationView(o.getId(), o.getSlug(), o.getName(), membership.getRole());
+    }
+
+    @Transactional(readOnly = true)
+    public List<MemberView> members(AppUser user, UUID organizationId) {
+        access.require(user, organizationId, Role.VIEWER, "membership.list");
+        return memberships.findByOrganizationId(organizationId).stream()
+            .map(m -> users.findById(m.getUserId())
+                .map(u -> new MemberView(u.getId(), u.getEmail(), u.getDisplayName(), m.getRole())).orElse(null))
+            .filter(v -> v != null)
+            .toList();
+    }
+
+    /**
+     * ADMIN or higher may add a member or change a role. Only an OWNER may grant or remove OWNER,
+     * and the last OWNER can never be demoted. The target must have signed in at least once.
+     */
+    @Transactional
+    public MemberView setRole(AppUser user, UUID organizationId, UUID targetUserId, Role newRole) {
+        Membership caller = access.require(user, organizationId, Role.ADMIN, "membership.set_role");
+        access.requireHuman(user, organizationId, "membership.set_role");
+        AppUser target = users.findById(targetUserId)
+            .orElseThrow(() -> new ApiExceptions.NotFound("User not found; they must sign in once before being added"));
+        if (target.isServiceAccount()) {
+            throw new ApiExceptions.Conflict("A service account's role is set through the service-account API");
+        }
+        Membership existing = memberships.findById(new Membership.Key(organizationId, targetUserId)).orElse(null);
+        boolean touchesOwner = newRole == Role.OWNER || (existing != null && existing.getRole() == Role.OWNER);
+        if (touchesOwner && caller.getRole() != Role.OWNER) {
+            audit.denied(user.getId(), organizationId, "membership.set_role", "user", targetUserId, "only an OWNER may grant or remove OWNER");
+            throw new ApiExceptions.Forbidden("Only an OWNER may grant or remove the OWNER role");
+        }
+        if (existing != null && existing.getRole() == Role.OWNER && newRole != Role.OWNER
+                && memberships.countByOrganizationIdAndRole(organizationId, Role.OWNER) <= 1) {
+            throw new ApiExceptions.Conflict("The last OWNER cannot be demoted");
+        }
+        if (existing == null) {
+            memberships.save(new Membership(organizationId, targetUserId, newRole));
+        } else {
+            existing.setRole(newRole);
+        }
+        audit.success(user.getId(), organizationId, "membership.set_role", "user", targetUserId + " -> " + newRole);
+        return new MemberView(target.getId(), target.getEmail(), target.getDisplayName(), newRole);
+    }
+
+    /** ADMIN or higher; only an OWNER may remove an OWNER, and the last OWNER can never be removed. */
+    @Transactional
+    public void removeMember(AppUser user, UUID organizationId, UUID targetUserId) {
+        Membership caller = access.require(user, organizationId, Role.ADMIN, "membership.remove");
+        access.requireHuman(user, organizationId, "membership.remove");
+        Membership target = memberships.findById(new Membership.Key(organizationId, targetUserId))
+            .orElseThrow(() -> new ApiExceptions.NotFound("This user is not a member of the organization"));
+        if (users.findById(targetUserId).map(AppUser::isServiceAccount).orElse(false)) {
+            throw new ApiExceptions.Conflict("A service account is disabled through the service-account API");
+        }
+        if (target.getRole() == Role.OWNER) {
+            if (caller.getRole() != Role.OWNER) {
+                audit.denied(user.getId(), organizationId, "membership.remove", "user", targetUserId, "only an OWNER may remove an OWNER");
+                throw new ApiExceptions.Forbidden("Only an OWNER may remove an OWNER");
+            }
+            if (memberships.countByOrganizationIdAndRole(organizationId, Role.OWNER) <= 1) {
+                throw new ApiExceptions.Conflict("The last OWNER cannot be removed");
+            }
+        }
+        memberships.delete(target);
+        audit.success(user.getId(), organizationId, "membership.remove", "user", targetUserId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Project> projects(AppUser user, UUID organizationId) {
+        access.require(user, organizationId, Role.VIEWER, "project.list");
+        return projects.findByOrganizationIdOrderByCreatedAt(organizationId);
+    }
+
+    @Transactional(readOnly = true)
+    public Project project(AppUser user, UUID organizationId, UUID projectId) {
+        access.require(user, organizationId, Role.VIEWER, "project.read");
+        return projects.findByIdAndOrganizationId(projectId, organizationId)
+            .orElseThrow(() -> new ApiExceptions.NotFound("Project not found"));
+    }
+
+    /** MEMBER or higher may create projects. */
+    @Transactional
+    public Project createProject(AppUser user, UUID organizationId, String slug, String name) {
+        access.require(user, organizationId, Role.MEMBER, "project.create");
+        if (projects.existsByOrganizationIdAndSlug(organizationId, slug)) {
+            throw new ApiExceptions.Conflict("Project slug '" + slug + "' already exists in this organization");
+        }
+        Project project = projects.save(new Project(organizationId, slug, name, user.getId()));
+        audit.success(user.getId(), organizationId, "project.create", "project", project.getId());
+        return project;
+    }
+}

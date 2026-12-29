@@ -1,0 +1,5 @@
+# Generated from the contract by sdk/typescript/pom.xml; never edit or commit
+src/generated/
+dist/
+node_modules/
+package-lock.json
