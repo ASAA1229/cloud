@@ -4,9 +4,9 @@ ASAA Cloud is an independently developed cloud platform intended to grow from a 
 
 ## Current application
 
-A responsive browser console and a Java 21 / Spring Boot 4.2 API (modular monolith). It covers Stage 1 (sign-in, organizations, projects, roles, audit, rate limits) and the first part of Stage 2: a resource catalogue, a resource lifecycle with asynchronous operations (retries, timeouts, cancellation), idempotency keys and quotas. The only provider is a **local simulator that creates no real infrastructure**; every resource it owns is marked `simulated: true`. PostgreSQL (Flyway migrations V1..V3) and Docker Compose provide the local development foundation.
+A responsive browser console and a Java 21 / Spring Boot 4.2 API (modular monolith). It covers Stage 1 (sign-in, organizations, projects, roles, audit, rate limits) and the first part of Stage 2: a resource catalogue, a resource lifecycle with asynchronous operations (retries, timeouts, cancellation), idempotency keys and quotas. The only provider is a **local simulator that creates no real infrastructure**; every resource it owns is marked `simulated: true`. PostgreSQL (Flyway migrations V1..V8) and Docker Compose provide the local development foundation.
 
-A free-tier hosted copy of `main` is deployed on Render (API, with a free Neon PostgreSQL) behind a Vercel-hosted console, signing in through a free Auth0 development tenant. `main` does not contain the provisioning work yet; that is on `new` only. It is a preview, not a production service: free-tier instances sleep when idle and availability is not monitored.
+A free-tier hosted copy of `main` is deployed on Render (API, with a free Neon PostgreSQL) behind a Vercel-hosted console, signing in through a free Auth0 development tenant. It is a preview, not a production service: free-tier instances sleep when idle and availability is not monitored.
 
 ### Run on the laptop
 

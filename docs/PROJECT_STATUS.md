@@ -5,25 +5,26 @@
 **Working branch:** new  
 **Code evidence head before this documentation update:** bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3
 
-## Testing status — 2026-12-29
+## Testing status — 2026-12-30
 
-This is the current status. Older sections below are kept as history. Results come from the organization-wide test audit of 2026-12-29 and the CI runs named here. Feature counts come from [CAPABILITY-REGISTER.md](CAPABILITY-REGISTER.md); they were not recounted on 2026-12-29.
+This is the current status. Older sections below are kept as history. Results come from the organization-wide test audit of 2026-12-29, the release of 2026-12-30 and the CI runs named here. Feature counts come from [CAPABILITY-REGISTER.md](CAPABILITY-REGISTER.md); they were not recounted on 2026-12-29.
 
 | Measure | Result |
 |---|---|
-| Version on `main` | `c9ee3ba6` |
+| Release on `main` | `1dbb7129` (2026-12-30); later commits change documentation only |
 | Live on | API on Render, console on Vercel |
-| Automated tests | 142 passed, 0 failed, 5 skipped locally (they run in CI) |
-| Coverage | Lines 95%, branches 84% |
-| CI | CI 52541142652, CodeQL 52541142718, Compose smoke 52541142715, Image scan 52541142511: all passed |
+| Automated tests | API and integration: 160 passed, 0 failed, 5 skipped locally (they run in CI). Command-line client: 14 passed |
+| Coverage | Lines 95%, branches 84% (measured on 2026-12-29, before the newest features) |
+| CI | CI 52597930961, CodeQL 52597930791, Compose smoke 52597930710, Image scan 52597930836: all passed |
 | Features | 21 of 74 capabilities verified: 25 control-plane, 3 simulated, 3 prototype, 43 not built, 0 on real infrastructure |
 
 ### Finalised
 
 On `main`, covered by checks, and confirmed working where it runs.
 
+- Release `1dbb7129`: the API started with migration `V8`, health and readiness answer UP, and the live console serves the same script as `main`.
 - Console pages and computed service statuses on the live site.
-- The sign-in button opens the Auth0 login page.
+- The sign-in button opens the Auth0 login page, and the owner has signed in (2026-12-29).
 - API health on the live service.
 - Code-scanning alerts: 3 closed as false alarms, none open.
 - Branch protection on `new`, `dev` and `main`.
@@ -33,13 +34,16 @@ On `main`, covered by checks, and confirmed working where it runs.
 On `main` with passing automated tests. Not yet confirmed by use on the live system.
 
 - Identity, tenancy, policy, audit export and the provisioning engine.
+- Inviting people by email with a role. The person accepts or declines after signing in with that verified email; an invitation expires after seven days. The console sends no email itself.
+- Renaming organizations and projects, and protection of the last owner when two changes arrive together.
+- Times shown in the browser's time zone.
 - Backup and restore drill in CI.
 - Storage provider: tests stop the placeholder from ever claiming to be ready.
 - Base images pinned by digest; image scan passes.
 
 ### Implemented, testing pending
 
-- Signing in to the hosted console, then organizations, projects, roles and resources while signed in. The same workflows were walked through locally in a real browser on 2026-12-29 with an Auth0-like test sign-in (`ConsoleFirstRunE2EIT` keeps the first-run part in CI); the hosted system itself was not used signed in.
+- Organizations, projects, roles, invitations and resources while signed in to the hosted console. Invitations also need the identity provider to mark the email as verified, which has not been checked there. The same workflows were walked through locally in a real browser on 2026-12-29 with an Auth0-like test sign-in (`ConsoleFirstRunE2EIT` keeps the first-run part in CI); the workflows have not been repeated on the hosted system.
 - Load tests of the hosted system. Locally, 10 parallel clients for 40 seconds (eight reads, one write, rate limit off, PostgreSQL on the same laptop) gave about 1,180 requests per second, p95 17 ms and no server errors. This says nothing about the free hosted tier.
 - Human review of the threat model.
 - A production rollback and restore.
@@ -55,7 +59,7 @@ cloud is a long-term ASAA platform project. Current work is limited to a local c
 
 ## Progress
 
-**Current normalized requirements progress: 38.1%** across 86 registered requirements.
+**Current requirements progress: 47%** across 97 registered requirements (41 tested, 5 implemented, 10 in development, 41 planned), from [IMPLEMENTATION-REPORT.md](IMPLEMENTATION-REPORT.md) on 2026-12-30. The calculation and the component table below are from 2026-12-14 and are kept as history.
 
 The existing requirements traceability matrix records 49 planned, 7 in development, 3 implemented and 27 tested. For this report, the common evidence states map as follows: planned → NOT STARTED (0); in development → PARTIALLY COMPLETE (0.50); implemented → IMPLEMENTED BUT NOT VERIFIED (0.75); tested → VERIFIED COMPLETE (1.00).
 

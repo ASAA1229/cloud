@@ -4,6 +4,8 @@
 **Reporting window:** 2026-12-13 Asia/Kolkata  
 **Evidence head:** new / bebbe9bb9ae80d0e7d47bedfe53a7a8d6a8721b3
 
+**Rows updated 2026-12-30:** CLOUD-PW-09, CLOUD-PW-10, CLOUD-PW-12.
+
 **Rows updated 2026-12-29:** CLOUD-PW-01, CLOUD-PW-02, CLOUD-PW-09, CLOUD-PW-10, CLOUD-PW-12, CLOUD-PW-13. Other rows keep their 2026-12-14 to 2026-12-20 evidence.
 
 | ID | Priority | Area | Pending work | State | Evidence / acceptance required |
@@ -16,10 +18,10 @@
 | CLOUD-PW-06 | High | Tenancy | Complete department/team hierarchy, resource-layer isolation and custom-role tests. | PARTIALLY COMPLETE | Existing organization/membership/tenant tests pass; remaining requirements open. |
 | CLOUD-PW-07 | Future | Resource control plane | Complete resource catalogue, lifecycle state machine, idempotent async jobs and provider adapters only after foundation acceptance. | PARTIALLY COMPLETE | RES catalogue/provisioning requirements are 91.7% (5 tested, 1 in development); provider adapters are 50.0%; lifecycle/provider acceptance remains open and no service is provisioned. |
 | CLOUD-PW-08 | Future | Cloud services | Keep compute, object storage, networking, managed database services, application deployment, AI infrastructure and marketplace at NOT STARTED until owner-approved cost/security gates. | NOT STARTED | These service modules remain 0%; billing/metering/quotas have 33.3% requirement credit but no metered service is released. |
-| CLOUD-PW-09 | Medium | CI supply chain | Preserve SBOM/CodeQL/Compose evidence and resolve Dependency Review permissions. | VERIFIED COMPLETE | CI 52541142652, CodeQL 52541142718, Compose 52541142715 and image scan 52541142511 pass on `main` `c9ee3ba6`; dependency review passes on pull requests. |
-| CLOUD-PW-10 | Medium | Release | Define release candidate, rollback and owner approval after security/operations gates pass. | PARTIALLY COMPLETE | Owner approved the promotion of `c9ee3ba6` to `main` on 2026-12-29; it is live. Rollback target is `12e59f77`. No release tag or production rollback drill. |
+| CLOUD-PW-09 | Medium | CI supply chain | Preserve SBOM/CodeQL/Compose evidence and resolve Dependency Review permissions. | VERIFIED COMPLETE | CI 52597930961, CodeQL 52597930791, Compose 52597930710 and image scan 52597930836 pass on `main` `1dbb7129`; dependency review passes on pull requests. |
+| CLOUD-PW-10 | Medium | Release | Define release candidate, rollback and owner approval after security/operations gates pass. | PARTIALLY COMPLETE | Owner approved the promotion of `1dbb7129` to `main` on 2026-12-30; it is live. Rollback target is `1b850647`. No release tag or production rollback drill. |
 | CLOUD-PW-11 | Medium | Jenkins | Verify Jenkins execution only when authoritative pipeline evidence is available. | NOT VERIFIED | No connected Jenkins evidence. |
-| CLOUD-PW-12 | High | Vercel/Render API integration | Verify the cloud-dashboard production API rewrite and backend health/OIDC configuration. | PARTIALLY COMPLETE | Live API is healthy and the console sign-in button reaches the Auth0 login page (2026-12-29). Signed-in use is not tested. |
+| CLOUD-PW-12 | High | Vercel/Render API integration | Verify the cloud-dashboard production API rewrite and backend health/OIDC configuration. | PARTIALLY COMPLETE | Live API is healthy and the console sign-in button reaches the Auth0 login page (2026-12-29). The owner has signed in; workflows on the live site are not tested. |
 | CLOUD-PW-13 | Critical | Promotion control | Enforce owner authorization and required checks on all standard branch promotions. | VERIFIED COMPLETE | Required status checks, including the change-control gate, are set on `new`, `dev` and `main` (GitHub API, 2026-12-29), so a pull request cannot normally merge until the gate passes. Force push and deletion are off. Repository admins can still bypass the checks, and no review is required. |
 
 ## Cost and scope controls
