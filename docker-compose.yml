@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:19-alpine
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
       POSTGRES_DB: asaacloud
       POSTGRES_USER: asaa
@@ -19,7 +19,7 @@ services:
   # Identity provider (ADR / review point RP-3: Keycloak). Separate database so identity data never mixes with
   # control-plane data. Development mode over plain HTTP: local lab only, never exposed beyond this machine.
   keycloak-db:
-    image: postgres:19-alpine
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
