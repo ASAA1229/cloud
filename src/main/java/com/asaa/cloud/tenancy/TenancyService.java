@@ -108,6 +108,29 @@ public class TenancyService {
         return new MemberView(target.getId(), target.getEmail(), target.getDisplayName(), newRole);
     }
 
+    /** ADMIN or higher; only an OWNER may remove an OWNER, and the last OWNER can never be removed. */
+    @Transactional
+    public void removeMember(AppUser user, UUID organizationId, UUID targetUserId) {
+        Membership caller = access.require(user, organizationId, Role.ADMIN, "membership.remove");
+        access.requireHuman(user, organizationId, "membership.remove");
+        Membership target = memberships.findById(new Membership.Key(organizationId, targetUserId))
+            .orElseThrow(() -> new ApiExceptions.NotFound("This user is not a member of the organization"));
+        if (users.findById(targetUserId).map(AppUser::isServiceAccount).orElse(false)) {
+            throw new ApiExceptions.Conflict("A service account is disabled through the service-account API");
+        }
+        if (target.getRole() == Role.OWNER) {
+            if (caller.getRole() != Role.OWNER) {
+                audit.denied(user.getId(), organizationId, "membership.remove", "user", targetUserId, "only an OWNER may remove an OWNER");
+                throw new ApiExceptions.Forbidden("Only an OWNER may remove an OWNER");
+            }
+            if (memberships.countByOrganizationIdAndRole(organizationId, Role.OWNER) <= 1) {
+                throw new ApiExceptions.Conflict("The last OWNER cannot be removed");
+            }
+        }
+        memberships.delete(target);
+        audit.success(user.getId(), organizationId, "membership.remove", "user", targetUserId);
+    }
+
     @Transactional(readOnly = true)
     public List<Project> projects(AppUser user, UUID organizationId) {
         access.require(user, organizationId, Role.VIEWER, "project.list");

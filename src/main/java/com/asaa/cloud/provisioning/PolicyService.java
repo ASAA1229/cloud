@@ -2,7 +2,9 @@ package com.asaa.cloud.provisioning;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +17,7 @@ import com.asaa.cloud.web.ApiExceptions;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Reads and changes organization provisioning policies (RES-06). Any member reads; ADMIN or higher changes. */
@@ -59,6 +62,16 @@ public class PolicyService {
             .orElse(new PolicyView(ProvisioningPolicy.DEFAULT, true, null, null));
     }
 
+    /** Names the setting; Jackson's own message contains Java class names. */
+    private static String readable(JacksonException e) {
+        String setting = e.getPath().stream().map(JacksonException.Reference::getPropertyName).filter(Objects::nonNull)
+            .collect(Collectors.joining("."));
+        if (setting.isEmpty()) {
+            return "it could not be read";
+        }
+        return e instanceof UnrecognizedPropertyException ? "unknown setting '" + setting + "'" : "'" + setting + "' has an invalid value";
+    }
+
     @Transactional
     public PolicyView put(AppUser user, UUID organizationId, Map<String, Object> body) {
         access.require(user, organizationId, Role.ADMIN, "policy.update");
@@ -67,7 +80,7 @@ public class PolicyService {
             policy = STRICT.convertValue(body, ProvisioningPolicy.class);
             policy.validate(catalog);
         } catch (JacksonException e) {
-            throw new ApiExceptions.BadRequest("Invalid policy: " + e.getOriginalMessage());
+            throw new ApiExceptions.BadRequest("Invalid policy: " + readable(e));
         } catch (ResourceTypeSpec.InvalidSpecException e) {
             throw new ApiExceptions.BadRequest("Invalid policy: " + e.getMessage());
         }

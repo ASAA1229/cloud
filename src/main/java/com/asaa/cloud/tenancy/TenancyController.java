@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -69,6 +70,9 @@ public class TenancyController {
         @NotBlank @Size(max = 100) String name) {
     }
 
+    public record ProfileRequest(@NotBlank @Size(max = 8192) String idToken) {
+    }
+
     public record RoleRequest(@NotNull Role role) {
     }
 
@@ -89,7 +93,16 @@ public class TenancyController {
     @Operation(operationId = "getMe", summary = "The signed-in user and their organizations")
     @GetMapping("/me")
     Me me(@AuthenticationPrincipal Jwt jwt) {
-        AppUser user = currentUser.resolve(jwt);
+        return me(currentUser.resolve(jwt));
+    }
+
+    @Operation(operationId = "updateMyProfile", summary = "Take the caller's name and verified email from their OIDC ID token")
+    @PutMapping("/me/profile")
+    Me updateProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileRequest request) {
+        return me(currentUser.updateProfile(jwt, request.idToken()));
+    }
+
+    private Me me(AppUser user) {
         return new Me(user.getId(), user.getEmail(), user.getDisplayName(), tenancy.myOrganizations(user));
     }
 
@@ -129,6 +142,17 @@ public class TenancyController {
     TenancyService.MemberView setRole(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                       @PathVariable UUID userId, @Valid @RequestBody RoleRequest request) {
         return tenancy.setRole(currentUser.resolve(jwt), organizationId, userId, request.role());
+    }
+
+    @Operation(operationId = "removeMember", summary = "Remove a member (ADMIN+; only an OWNER removes an OWNER, never the last one)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Removed; the person loses all access to the organization")
+    })
+    @DeleteMapping("/organizations/{organizationId}/members/{userId}")
+    ResponseEntity<Void> removeMember(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
+                                      @PathVariable UUID userId) {
+        tenancy.removeMember(currentUser.resolve(jwt), organizationId, userId);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(operationId = "listProjects", summary = "Projects of an organization (VIEWER+)")
