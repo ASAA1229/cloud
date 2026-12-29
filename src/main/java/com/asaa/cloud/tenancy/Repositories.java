@@ -5,9 +5,21 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 interface OrganizationRepository extends JpaRepository<Organization, UUID> {
     boolean existsBySlug(String slug);
+
+    boolean existsBySlugAndIdNot(String slug, UUID id);
+
+    /**
+     * Serializes changes to one organization's members until the transaction ends. Take it before reading memberships:
+     * otherwise two owners demoting each other at once would both still see two owners and leave none.
+     * NO KEY UPDATE does not block inserts that only reference the organization.
+     */
+    @Query(value = "SELECT id FROM organization WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    Optional<UUID> lock(@Param("id") UUID id);
 }
 
 interface MembershipRepository extends JpaRepository<Membership, Membership.Key> {
@@ -25,4 +37,6 @@ interface ProjectRepository extends JpaRepository<Project, UUID> {
     Optional<Project> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
     boolean existsByOrganizationIdAndSlug(UUID organizationId, String slug);
+
+    boolean existsByOrganizationIdAndSlugAndIdNot(UUID organizationId, String slug, UUID id);
 }

@@ -421,6 +421,50 @@
         },
         "type" : "object"
       },
+      "InvitationView" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "VIEWER", "MEMBER", "ADMIN", "OWNER" ],
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "PENDING", "ACCEPTED", "DECLINED", "WITHDRAWN", "EXPIRED" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "InviteRequest" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "VIEWER", "MEMBER", "ADMIN", "OWNER" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "role" ],
+        "type" : "object"
+      },
       "Me" : {
         "properties" : {
           "displayName" : {
@@ -428,6 +472,9 @@
           },
           "email" : {
             "type" : "string"
+          },
+          "emailVerified" : {
+            "type" : "boolean"
           },
           "id" : {
             "format" : "uuid",
@@ -487,6 +534,32 @@
               "$ref" : "#/components/schemas/ServiceView"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "MyInvitationView" : {
+        "properties" : {
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "invitedBy" : {
+            "type" : "string"
+          },
+          "organizationName" : {
+            "type" : "string"
+          },
+          "organizationSlug" : {
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "VIEWER", "MEMBER", "ADMIN", "OWNER" ],
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -1275,6 +1348,176 @@
         "tags" : [ "Tenancy" ]
       }
     },
+    "/api/v1/me/invitations" : {
+      "get" : {
+        "operationId" : "listMyInvitations",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/MyInvitationView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Waiting invitations for the caller's verified email",
+        "tags" : [ "Invitations" ]
+      }
+    },
+    "/api/v1/me/invitations/{invitationId}/accept" : {
+      "post" : {
+        "operationId" : "acceptInvitation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "invitationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, expired, already answered or addressed to someone else (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Accept an invitation sent to the caller's verified email",
+        "tags" : [ "Invitations" ]
+      }
+    },
+    "/api/v1/me/invitations/{invitationId}/decline" : {
+      "post" : {
+        "operationId" : "declineInvitation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "invitationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Declined"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, expired, already answered or addressed to someone else (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Decline an invitation sent to the caller's verified email",
+        "tags" : [ "Invitations" ]
+      }
+    },
     "/api/v1/me/profile" : {
       "put" : {
         "operationId" : "updateMyProfile",
@@ -1510,6 +1753,95 @@
           }
         },
         "summary" : "One organization (VIEWER+)",
+        "tags" : [ "Tenancy" ]
+      },
+      "put" : {
+        "operationId" : "renameOrganization",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Change an organization's slug and name (a person with ADMIN+); its id stays the same",
         "tags" : [ "Tenancy" ]
       }
     },
@@ -2172,6 +2504,251 @@
         },
         "summary" : "Export the audit trail as CSV or NDJSON, oldest first (ADMIN+)",
         "tags" : [ "Tenancy" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/invitations" : {
+      "get" : {
+        "operationId" : "listInvitations",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/InvitationView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Invitations of an organization, newest first (ADMIN+)",
+        "tags" : [ "Invitations" ]
+      },
+      "post" : {
+        "operationId" : "createInvitation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InviteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvitationView"
+                }
+              }
+            },
+            "description" : "Created; Location points at the new item"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Invite a person by email for 7 days (a person with ADMIN+; only an OWNER invites an OWNER). No email is sent, and the answer does not say whether an account exists",
+        "tags" : [ "Invitations" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/invitations/{invitationId}" : {
+      "delete" : {
+        "operationId" : "withdrawInvitation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "invitationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Withdrawn; it can no longer be accepted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Withdraw a waiting invitation (a person with ADMIN+)",
+        "tags" : [ "Invitations" ]
       }
     },
     "/api/v1/organizations/{organizationId}/members" : {
@@ -2994,6 +3571,103 @@
           }
         },
         "summary" : "One project (VIEWER+)",
+        "tags" : [ "Tenancy" ]
+      },
+      "put" : {
+        "operationId" : "renameProject",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "projectId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Conflicts with the current state (duplicate, already decided, operation in progress)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Change a project's slug and name (MEMBER+); its id stays the same",
         "tags" : [ "Tenancy" ]
       }
     },

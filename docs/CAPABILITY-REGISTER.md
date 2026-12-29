@@ -44,7 +44,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-ORG-01 | Organizations / accounts with members | AWS Organizations, accounts | Management groups, subscriptions | Tenancy | Control-plane | ORG-01 (Tested), ORG-03 (Tested) | yes | No rename, close or transfer |
+| CLD-ORG-01 | Organizations / accounts with members | AWS Organizations, accounts | Management groups, subscriptions | Tenancy | Control-plane | ORG-01 (Tested), ORG-03 (Tested) | yes | No close or transfer |
 | CLD-ORG-02 | Resource hierarchy below the organization | Organizational units | Resource groups | Compartments | Control-plane | TEN-01 (In development), TEN-02 (Tested) | no | Organization > Project > Resource; departments and teams missing |
 | CLD-ORG-03 | Tenant isolation in the API and database queries | IAM account boundary | Subscription boundary | Compartment/tenancy boundary | Control-plane | TEN-03 (Tested) | yes | Row-level security as a second barrier is open |
 | CLD-ORG-04 | Tenant isolation at the infrastructure layer | Account/VPC isolation | Subscription/VNet isolation | Tenancy/VCN isolation | Missing | TEN-04 (Planned) | no | No real infrastructure exists to isolate |

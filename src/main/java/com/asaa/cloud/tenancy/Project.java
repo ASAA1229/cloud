@@ -54,6 +54,11 @@ public class Project {
         return name;
     }
 
+    void rename(String slug, String name) {
+        this.slug = slug;
+        this.name = name;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

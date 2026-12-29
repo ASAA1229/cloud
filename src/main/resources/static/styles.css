@@ -142,6 +142,7 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
 .org-list .role { font-size: 11px; font-weight: 700; letter-spacing: .05em; color: #a8e9d7; background: rgba(101, 213, 189, .14); padding: 4px 10px; border-radius: 999px; }
 .org-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: start; padding-top: 18px; }
 .form-title { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text-soft); }
+#invite-area > .form-title { margin-top: 18px; }
 .form-title svg { width: 18px; height: 18px; color: var(--accent); }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -154,7 +155,11 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
 .form-error:empty { display: none; }
 
 /* ---------- Projects & resources ---------- */
-.ws-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 14px; }
+.ws-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 14px; align-items: end; padding-top: 14px; }
+.ws-pickers .btn { min-height: 44px; }
+.dialog { width: min(440px, calc(100vw - 32px)); color: var(--text); }
+.dialog::backdrop { background: rgba(4, 9, 18, .7); }
+.dialog .actions { display: flex; gap: 10px; }
 .field select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
 .field select:disabled { opacity: .6; }
 .field.check { flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
@@ -222,7 +227,10 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
   .stat dd { font-size: 22px; }
   .org-form, .sa-form, .ws-pickers { grid-template-columns: 1fr; }
   .resource-list li { flex-wrap: wrap; }
-  #member-list .actions { width: 100%; }
+  #member-list .actions, #my-invitation-list .actions { width: 100%; }
+  .org-list li { flex-wrap: wrap; }
+  .org-list .org-name > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+  #invitation-list .org-name { flex-basis: 100%; }
   .org-form button { margin-top: 4px; width: 100%; }
   .roadmap .pill { display: none; }
   .step.current .step-dot::after { content: ''; position: absolute; left: 25px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
