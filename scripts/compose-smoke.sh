@@ -15,6 +15,12 @@ TIMEOUT="${SMOKE_TIMEOUT:-240}"
 MARKER="stage0-$(date +%s)-$RANDOM"
 cd "$(dirname "$0")/.."
 
+# Compose now requires explicit local secrets. Give this isolated smoke stack throwaway values when
+# the caller has not supplied them; never print or persist these values.
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(openssl rand -hex 32)}"
+export KEYCLOAK_DB_PASSWORD="${KEYCLOAK_DB_PASSWORD:-$(openssl rand -hex 32)}"
+export KEYCLOAK_ADMIN_PASSWORD="${KEYCLOAK_ADMIN_PASSWORD:-$(openssl rand -hex 32)}"
+
 compose() { docker compose -p "$PROJECT" "$@"; }
 log() { printf '\n== %s\n' "$*"; }
 fail() { printf '\nFAIL: %s\n' "$*" >&2; compose logs --no-color --tail 200 >&2 || true; LOGS_SHOWN=1; exit 1; }

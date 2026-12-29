@@ -13,8 +13,13 @@ A free-tier hosted copy of `main` is deployed on Render (API, with a free Neon P
 Requirements: JDK 21+ and Docker Engine with Compose. Maven is not needed: use the Maven Wrapper (`./mvnw`, or `mvnw.cmd` on Windows), pinned to Maven 3.9.16 with a verified checksum.
 
 ```bash
+cp .env.example .env
+# Set POSTGRES_PASSWORD, KEYCLOAK_DB_PASSWORD and KEYCLOAK_ADMIN_PASSWORD
+# to three unique local-only values before starting the stack.
 docker compose up --build
 ```
+
+On Windows PowerShell, copy the template with `Copy-Item .env.example .env`, then set the same three values in `.env`. The `.env` file is ignored by Git. No shared/default database or administrator password is provided.
 
 Open http://localhost:8080. API: `/api/v1/platform/overview`. Health: `/actuator/health`.
 
@@ -30,7 +35,7 @@ Checks startup, health, restart, persistence and port binding (localhost by defa
 
 `docker compose up --build` also starts Keycloak 26.8.2 at http://localhost:8081 (always localhost-only) with the `asaa-cloud` realm from `identity/keycloak/realm/`. The API trusts only tokens from that realm with the `asaa-cloud-api` audience.
 
-- Admin console: http://localhost:8081/admin (user `admin`; set `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` in your local `.env`, which Git ignores; the default password is for local development only).
+- Admin console: http://localhost:8081/admin (user `admin` by default; set `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` in your local `.env`, which Git ignores. A non-empty unique administrator password is required; no default password is supplied).
 - Self-registration is on. Every new user must set up an authenticator app (TOTP) at first login; passkeys (WebAuthn) can be added. Password reset by email needs an SMTP server and is off for now.
 - The realm file is imported only when the realm does not exist yet. To re-import after changing it, remove the `keycloak-postgres-data` volume.
 - In the console (http://localhost:8080) choose **Sign in**, register or log in on the Keycloak page (first login asks you to set up an authenticator app), and you return signed in with your organizations listed. Tokens are kept only in the page's memory; a reload resumes your Keycloak session without a password.
@@ -84,7 +89,7 @@ The default port binding is localhost-only. For trusted-LAN testing, create a lo
 ASAA_CLOUD_BIND_ADDRESS=0.0.0.0
 ```
 
-Then run `docker compose up --build -d`, find the laptop's Wi-Fi IPv4 address with `ipconfig`, and open `http://LAPTOP_IPV4:8080` on a phone connected to the same non-guest Wi-Fi. Allow TCP 8080 only on the Windows Private network profile if prompted. Do not configure router port forwarding or expose the local lab to the internet: its Keycloak and database use local-development credentials. Remove the override after testing to restore localhost-only binding.
+Then run `docker compose up --build -d`, find the laptop's Wi-Fi IPv4 address with `ipconfig`, and open `http://LAPTOP_IPV4:8080` on a phone connected to the same non-guest Wi-Fi. Allow TCP 8080 only on the Windows Private network profile if prompted. Do not configure router port forwarding or expose the local lab to the internet: its Keycloak and database are local-development services. Remove the override after testing to restore localhost-only binding.
 
 There is no native Android APK in this first increment. The responsive web console can be previewed in the phone browser. The planned mobile client and APK build are described in [docs/LOCAL-LAB-AND-MOBILE.md](docs/LOCAL-LAB-AND-MOBILE.md).
 

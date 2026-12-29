@@ -12,6 +12,11 @@ PROJECT="${DRILL_PROJECT:-asaa-cloud-drill}"
 PORT="${DRILL_PORT:-18090}"
 TIMEOUT="${DRILL_TIMEOUT:-240}"
 cd "$(dirname "$0")/.."
+
+# Root Compose now requires explicit local secrets; generate throwaway values for this isolated test project.
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-$(openssl rand -hex 32)}"
+export KEYCLOAK_DB_PASSWORD="${KEYCLOAK_DB_PASSWORD:-$(openssl rand -hex 32)}"
+export KEYCLOAK_ADMIN_PASSWORD="${KEYCLOAK_ADMIN_PASSWORD:-$(openssl rand -hex 32)}"
 WORK="$(mktemp -d)"
 
 compose() { ASAA_CLOUD_PORT="$PORT" docker compose -p "$PROJECT" "$@"; }
