@@ -66,6 +66,11 @@
           <p id="signin-needed-text">Sign in to use this part of the console.</p>
         </section>
 
+        <section id="org-needed" class="card panel notice" data-pages="iam/* compute/* storage/* network/*" hidden>
+          <p>This page works inside an organization, and you do not belong to one yet. <a href="#/settings">Create an organization</a>, or ask an admin of an existing one to add you with your user id:</p>
+          <p><code id="org-needed-id"></code> <button type="button" id="org-needed-copy" class="btn btn-secondary">Copy id</button></p>
+        </section>
+
         <section class="hero" aria-labelledby="hero-title" data-pages="overview">
           <div class="hero-copy">
             <p class="eyebrow">Your cloud, built incrementally</p>
@@ -165,6 +170,7 @@
                   <input id="resource-name" name="resourceName" required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" placeholder="web-1" autocomplete="off" autocapitalize="none" spellcheck="false">
                 </div>
                 <div id="resource-fields" class="resource-fields"></div>
+                <datalist id="network-names"></datalist>
                 <button type="submit" class="btn btn-primary">Create resource</button>
                 <p id="resource-form-error" class="form-error" role="alert"></p>
               </form>
@@ -364,7 +370,8 @@
             <form id="policy-form" class="stack-form" novalidate hidden>
               <div class="field">
                 <label for="policy-json">Policy (JSON; send {} to restore the default)</label>
-                <textarea id="policy-json" name="policy" rows="10" spellcheck="false"></textarea>
+                <textarea id="policy-json" name="policy" rows="10" spellcheck="false" aria-describedby="policy-json-hint"></textarea>
+                <small id="policy-json-hint">Settings: allowedTypes, allowedImages, maxVcpusPerVm, maxMemoryGbPerVm, approvalTtlHours, approval (always, types, vcpusAbove, memoryGbAbove). Example: <code>{"maxVcpusPerVm": 4, "approval": {"vcpusAbove": 2}}</code></small>
               </div>
               <button type="submit" class="btn btn-primary">Save policy</button>
               <p id="policy-error" class="form-error" role="alert"></p>

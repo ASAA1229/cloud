@@ -185,7 +185,7 @@ async function startSignIn(silent) {
   const verifier = randomString(48);
   const state = randomString(24);
   const nonce = randomString(24);
-  sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, nonce, silent: Boolean(silent) }));
+  sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, nonce, silent: Boolean(silent), hash: window.location.hash }));
   const params = new URLSearchParams({
     response_type: "code",
     client_id: auth.config.clientId,
@@ -231,7 +231,8 @@ async function handleCallback() {
   if (!params.has("state") || (!params.has("code") && !params.has("error"))) return false;
   const pending = JSON.parse(sessionStorage.getItem(PKCE_KEY) || "null");
   sessionStorage.removeItem(PKCE_KEY);
-  window.history.replaceState({}, document.title, "/");
+  // Back to the console page the sign-in (or a reload) started from.
+  window.history.replaceState({}, document.title, "/" + ((pending && pending.hash) || ""));
   if (!pending || pending.state !== params.get("state")) {
     showAuthError("Sign-in could not be verified (state mismatch). Please try again.");
     return true;
@@ -282,6 +283,7 @@ function signOut() {
 function signedOutLocally(message) {
   clearTimeout(auth.refreshTimer);
   auth.accessToken = auth.refreshToken = auth.idToken = null;
+  auth.profileSynced = false;
   sessionStorage.removeItem(SIGNED_IN_KEY);
   document.getElementById("org-section").hidden = true;
   document.getElementById("workspace-section").hidden = true;
@@ -462,6 +464,8 @@ function inFilter(type) {
 function renderResources(allResources) {
   const list = document.getElementById("resource-list");
   const resources = allResources.filter(r => inFilter(r.type));
+  document.getElementById("network-names").replaceChildren(...allResources
+    .filter(r => r.type === "network.vpc" && r.state === "ACTIVE").map(r => option(r.name, r.name)));
   const offered = (workspace.types || []).filter(t => inFilter(t.type));
   document.getElementById("simulated-note").hidden = !resources.some(r => r.simulated)
     && !offered.some(t => (providerForType(t.type) || {}).simulated);
@@ -768,6 +772,7 @@ function renderTypeFields() {
       input.autocomplete = "off";
       input.spellcheck = false;
       if (f.pattern) input.pattern = f.pattern.replace(/^\^/, "").replace(/\$$/, "");
+      if (f.name === "network") input.setAttribute("list", "network-names");
       if (f.defaultValue != null) input.value = f.defaultValue;
     } else {
       input = document.createElement("input");
@@ -1158,10 +1163,26 @@ function bindServiceAccounts() {
   document.getElementById("sa-secret-done").addEventListener("click", hideSecret);
 }
 
+/**
+ * Some providers (Auth0) put the name and email only in the ID token, which the API never sees: hand it over once
+ * per sign-in, so members, approvals and the audit log show people instead of ids. The API verifies the token.
+ */
+async function syncProfile(me) {
+  if (!auth.idToken || auth.profileSynced) return me;
+  auth.profileSynced = true;
+  const claims = decodeJwtPayload(auth.idToken);
+  const newEmail = claims.email && claims.email_verified === true && claims.email !== me.email;
+  if (!newEmail && (!claims.name || claims.name === me.displayName)) return me;
+  const response = await apiFetch("/api/v1/me/profile", {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: auth.idToken })
+  });
+  return response.ok ? response.json() : me;
+}
+
 async function loadSignedInView() {
   const response = await apiFetch("/api/v1/me");
   if (!response.ok) throw new Error("Could not load your account (" + response.status + ")");
-  const me = await response.json();
+  const me = await syncProfile(await response.json());
   workspace.me = me;
   renderAccount(me);
   renderOrganizations(me.organizations);
@@ -1310,7 +1331,7 @@ function hidePageSections() {
 
 let currentRoute = null;
 
-async function applyRoute() {
+async function applyRoute(refresh) {
   const route = parseRoute();
   const changed = !currentRoute || currentRoute.key !== route.key || currentRoute.id !== route.id;
   currentRoute = route;
@@ -1328,25 +1349,27 @@ async function applyRoute() {
   document.title = PAGE_TITLES[route.page] + " · ASAA Cloud Console";
   if (document.body.classList.contains("nav-open")) setNavigation(false);
   document.getElementById("signin-needed").hidden = signedIn() || !auth.config;
+  const orgNeeded = signedIn() && !!workspace.me && !currentOrg() && route.key !== "iam/roles";
+  document.getElementById("org-needed").hidden = !orgNeeded;
+  if (orgNeeded) setText("org-needed-id", workspace.me.id);
   if (changed && route.page !== "overview") document.getElementById("page-title").focus({ preventScroll: true });
   if (!signedIn()) return;
-  await loadPage(route);
+  await loadPage(route, refresh);
 }
 
-async function loadPage(route) {
+async function loadPage(route, refresh) {
   const view = WORKSPACE_VIEWS[route.page];
   if (view) {
     const filterChanged = workspace.typeFilter !== view[0];
     workspace.typeFilter = view[0];
     setText("ws-title", view[1]);
     setText("ws-desc", view[2]);
-    if (filterChanged) {
-      renderTypeOptions();
-      await loadResources();
-    }
+    if (filterChanged) renderTypeOptions();
+    if (filterChanged || refresh) await loadResources();
   }
   hidePageSections();
   try {
+    if (!currentOrg() && ["storage", "compute"].includes(route.page)) return;
     if (route.key === "storage") await loadStorage();
     else if (route.key === "storage/bucket" && route.id) await loadBucket(route.id);
     else if (route.key === "compute/instance" && route.id) await loadInstance(route.id);
@@ -1358,7 +1381,15 @@ async function loadPage(route) {
   }
 }
 
-window.addEventListener("hashchange", applyRoute);
+window.addEventListener("hashchange", () => {
+  showAuthError("");
+  applyRoute(true);
+});
+
+// A request that never reached the server (fetch rejects with TypeError) must not leave a button silently dead.
+window.addEventListener("unhandledrejection", event => {
+  if (event.reason instanceof TypeError) showAuthError("The server could not be reached. Check your connection and try again.");
+});
 
 function currentOrg() {
   return workspace.organizations.find(o => o.id === workspace.orgId) || null;
@@ -1493,6 +1524,7 @@ async function loadBucket(bucketId) {
   const section = document.getElementById("bucket-section");
   const response = await apiFetch(bucketsPath() + "/" + bucketId);
   section.hidden = false;
+  closeShareLink();
   document.getElementById("object-error").textContent = "";
   if (!response.ok) {
     storage.bucket = null;
@@ -1645,6 +1677,11 @@ async function uploadObject(event) {
   }
 }
 
+function closeShareLink() {
+  document.getElementById("link-box").hidden = true;
+  document.getElementById("link-value").textContent = "";
+}
+
 function bindStorage() {
   document.getElementById("upload-form").addEventListener("submit", uploadObject);
   document.getElementById("object-filter").addEventListener("submit", event => {
@@ -1652,10 +1689,7 @@ function bindStorage() {
     storage.prefix = event.target.elements.namedItem("prefix").value.trim();
     loadObjects();
   });
-  document.getElementById("link-done").addEventListener("click", () => {
-    document.getElementById("link-box").hidden = true;
-    document.getElementById("link-value").textContent = "";
-  });
+  document.getElementById("link-done").addEventListener("click", closeShareLink);
   document.getElementById("link-copy").addEventListener("click", async () => {
     const value = document.getElementById("link-value").textContent;
     try {
@@ -1735,7 +1769,7 @@ async function loadInstance(resourceId) {
 /* ---------- Identity & Access ---------- */
 
 async function loadIam(route) {
-  if (!currentOrg()) return;
+  if (!currentOrg() && route.key !== "iam/roles") return;
   const admin = roleAtLeast("ADMIN");
   if (route.key === "iam") {
     document.getElementById("iam-overview").hidden = false;
@@ -1781,7 +1815,7 @@ async function loadMembersPage() {
     const name = document.createElement("span");
     name.className = "org-name";
     const title = document.createElement("span");
-    title.textContent = (m.displayName || m.email || m.userId) + (workspace.me && m.userId === workspace.me.id ? " (you)" : "");
+    title.textContent = (m.displayName || m.email || "Unnamed user") + (workspace.me && m.userId === workspace.me.id ? " (you)" : "");
     const meta = document.createElement("span");
     meta.className = "slug";
     meta.textContent = [m.email, m.userId].filter(Boolean).join(" · ");
@@ -1799,7 +1833,13 @@ async function loadMembersPage() {
       });
       select.value = m.role;
       select.addEventListener("change", () => setMemberRole(m.userId, select.value, m.role));
-      item.append(select);
+      const label = m.email || m.displayName || m.userId;
+      const remove = button("Remove", () => removeMember(m.userId, label), true);
+      remove.setAttribute("aria-label", "Remove " + label);
+      const actions = document.createElement("span");
+      actions.className = "actions";
+      actions.append(select, remove);
+      item.append(actions);
     } else {
       const role = document.createElement("span");
       role.className = "role";
@@ -1821,6 +1861,13 @@ async function setMemberRole(userId, role, previous) {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role })
   });
   if (!response.ok) errorBox.textContent = await problemText(response);
+  await loadMembersPage();
+}
+
+async function removeMember(userId, label) {
+  if (!window.confirm("Remove " + label + " from this organization? They lose access at once.")) return;
+  const response = await apiFetch(orgPath() + "/members/" + encodeURIComponent(userId), { method: "DELETE" });
+  document.getElementById("member-form-error").textContent = response.ok ? "" : await problemText(response);
   await loadMembersPage();
 }
 
@@ -2016,6 +2063,9 @@ async function loadSettings() {
     kv("Identity provider", config.issuer),
     kv("Console client", config.clientId),
     kv("Organization", currentOrg() ? currentOrg().name + " (" + currentOrg().role + ")" : null));
+  const copy = button("Copy id", copyUserId);
+  copy.className = "btn btn-secondary";
+  document.querySelectorAll("#settings-facts dd")[1].append(" ", copy);
   const list = document.getElementById("settings-quotas");
   if (!currentOrg()) {
     list.replaceChildren(mutedItem("Create or join an organization first."));
@@ -2055,8 +2105,18 @@ async function loadSettings() {
   list.replaceChildren(...(items.length ? items : [mutedItem("Limits could not be loaded.")]));
 }
 
+async function copyUserId(event) {
+  try {
+    await navigator.clipboard.writeText(workspace.me.id);
+    event.target.textContent = "Copied";
+  } catch (error) {
+    event.target.textContent = "Copy failed: select the id by hand";
+  }
+}
+
 function bindPages() {
   bindStorage();
+  document.getElementById("org-needed-copy").addEventListener("click", copyUserId);
   document.getElementById("member-form").addEventListener("submit", addMember);
   document.getElementById("policy-form").addEventListener("submit", savePolicy);
   document.getElementById("audit-export").addEventListener("click", exportAudit);

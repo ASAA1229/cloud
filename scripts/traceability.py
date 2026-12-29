@@ -68,7 +68,7 @@ ROWS = [
     ("ORG-01", "ORG", "Organizations: create, list, view", "Tested", f"`{T}tenancy/TenancyIsolationIT.java`", "Rename, delete/close, transfer"),
     ("ORG-02", "ORG", "Customer account categories: personal, developer, startup, SME, enterprise, government, education", "Planned", "-",
      "Account type on organization, verification and limits per type"),
-    ("ORG-03", "ORG", "Membership management with last-owner protection", "Tested", "`TenancyIsolationIT` `rolesLimitWhatMembersCanDo`", "Remove member"),
+    ("ORG-03", "ORG", "Membership management with last-owner protection", "Tested", "`TenancyIsolationIT` `rolesLimitWhatMembersCanDo`, `removedMemberLosesAccessAndOwnersAreProtected`; console UI in `ConsoleFirstRunE2EIT`", "-"),
     ("ORG-04", "ORG", "Customer profile, contacts, verification", "Planned", "-", "-"),
 
     ("TEN-01", "TEN", "Hierarchy Organization > Department > Team > Project > Resource", "In development",

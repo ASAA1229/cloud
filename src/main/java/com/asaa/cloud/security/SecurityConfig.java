@@ -35,6 +35,7 @@ import org.springframework.util.StringUtils;
 
 import com.asaa.cloud.iam.ApiKeyAuthenticationManager;
 import com.asaa.cloud.iam.ApiKeySecret;
+import com.asaa.cloud.identity.IdTokenVerifier;
 
 /**
  * Deny by default. Only the console's static files, the public platform overview, the ecosystem service manifest,
@@ -141,6 +142,20 @@ public class SecurityConfig {
                 throw new BadJwtException("No identity provider is configured (asaa.cloud.oidc.issuer-uri)");
             };
         }
+        return decoder(issuer, jwkSetUri, audience);
+    }
+
+    /** Verifies ID tokens of the console client: same provider and keys, but the audience is the client id. */
+    @Bean
+    IdTokenVerifier idTokenVerifier(@Value("${asaa.cloud.oidc.issuer-uri:}") String issuer,
+                                    @Value("${asaa.cloud.oidc.jwk-set-uri:}") String jwkSetUri,
+                                    @Value("${asaa.cloud.console.client-id:asaa-cloud-console}") String clientId) {
+        return new IdTokenVerifier(StringUtils.hasText(issuer) ? decoder(issuer, jwkSetUri, clientId) : token -> {
+            throw new BadJwtException("No identity provider is configured (asaa.cloud.oidc.issuer-uri)");
+        });
+    }
+
+    private static JwtDecoder decoder(String issuer, String jwkSetUri, String audience) {
         OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
             JwtValidators.createDefaultWithIssuer(issuer),
             new JwtClaimValidator<List<String>>(JwtClaimNames.AUD, aud -> aud != null && aud.contains(audience)));

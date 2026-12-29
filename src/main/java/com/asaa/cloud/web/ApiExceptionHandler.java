@@ -1,11 +1,20 @@
 package com.asaa.cloud.web;
 
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
 import jakarta.validation.ConstraintViolationException;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -38,6 +47,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             .reduce((a, b) -> a + "; " + b)
             .orElse("Invalid request");
         return problem(HttpStatus.BAD_REQUEST, "Bad request", detail);
+    }
+
+    /** Names the field and what is wrong with it, instead of Spring's "Invalid request content." */
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException e, HttpHeaders headers,
+                                                                  HttpStatusCode status, WebRequest request) {
+        String detail = e.getBindingResult().getFieldErrors().stream()
+            .collect(Collectors.toMap(FieldError::getField, f -> String.valueOf(f.getDefaultMessage()),
+                (a, b) -> a.compareTo(b) <= 0 ? a : b, TreeMap::new))
+            .entrySet().stream().map(f -> f.getKey() + ": " + f.getValue()).collect(Collectors.joining("; "));
+        if (!detail.isEmpty()) {
+            e.getBody().setDetail(detail);
+        }
+        return super.handleMethodArgumentNotValid(e, headers, status, request);
     }
 
     private static String lastNode(String path) {

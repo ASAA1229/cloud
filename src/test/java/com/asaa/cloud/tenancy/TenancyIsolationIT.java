@@ -3,6 +3,7 @@ package com.asaa.cloud.tenancy;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -188,6 +189,45 @@ class TenancyIsolationIT {
 
         // The last OWNER cannot be demoted.
         setRole(alice, orgId, aliceId, "ADMIN", 409);
+    }
+
+    private void remove(RequestPostProcessor who, String orgId, String userId, int expectedStatus) throws Exception {
+        mvc.perform(delete("/api/v1/organizations/" + orgId + "/members/" + userId).with(who))
+            .andExpect(status().is(expectedStatus));
+    }
+
+    @Test
+    void removedMemberLosesAccessAndOwnersAreProtected() throws Exception {
+        RequestPostProcessor alice = user(unique("alice"));
+        RequestPostProcessor adam = user(unique("adam"));
+        RequestPostProcessor victor = user(unique("victor"));
+        String orgId = createOrg(alice);
+        String aliceId = userId(alice);
+        String adamId = userId(adam);
+        String victorId = userId(victor);
+        setRole(alice, orgId, adamId, "ADMIN", 200);
+        setRole(alice, orgId, victorId, "MEMBER", 200);
+
+        remove(user(unique("mallory")), orgId, victorId, 404);
+        remove(victor, orgId, adamId, 403);
+        remove(adam, orgId, aliceId, 403);
+        remove(alice, orgId, aliceId, 409);
+
+        remove(adam, orgId, victorId, 204);
+        mvc.perform(get("/api/v1/organizations/" + orgId).with(victor)).andExpect(status().isNotFound());
+        remove(adam, orgId, victorId, 404);
+        mvc.perform(get("/api/v1/organizations/" + orgId + "/audit-events").with(alice))
+            .andExpect(jsonPath("$[?(@.outcome == 'SUCCESS')].action", hasItem("membership.remove")))
+            .andExpect(jsonPath("$[?(@.outcome == 'DENIED')].action", hasItem("membership.remove")));
+    }
+
+    @Test
+    void validationErrorsNameTheField() throws Exception {
+        mvc.perform(post("/api/v1/organizations").with(user(unique("alice")))
+                .contentType(MediaType.APPLICATION_JSON).content(body("Bad Slug!", "")))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value("name: must not be blank; slug: 3-40 characters: lowercase letters, "
+                + "digits and hyphens; no leading or trailing hyphen"));
     }
 
     @Test
