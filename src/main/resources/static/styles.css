@@ -222,6 +222,7 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
   .stat dd { font-size: 22px; }
   .org-form, .sa-form, .ws-pickers { grid-template-columns: 1fr; }
   .resource-list li { flex-wrap: wrap; }
+  #member-list .actions { width: 100%; }
   .org-form button { margin-top: 4px; width: 100%; }
   .roadmap .pill { display: none; }
   .step.current .step-dot::after { content: ''; position: absolute; left: 25px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
@@ -234,7 +235,7 @@ button:disabled { opacity: .6; cursor: default; transform: none; }
 .off-route { display: none !important; }
 .notice { padding: 16px 18px; color: var(--text-soft); }
 .context-bar { padding: 4px 18px 16px; }
-.nav-item small.nav-status { text-transform: none; white-space: nowrap; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+.nav-item small.nav-status { text-transform: none; white-space: nowrap; flex-shrink: 0; max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
 .status-operational { color: #a8e9d7; background: rgba(101, 213, 189, .14); border-color: rgba(101, 213, 189, .4) !important; }
 .status-degraded, .status-configuration_required { color: var(--warn); background: rgba(242, 198, 109, .1); border-color: rgba(242, 198, 109, .4) !important; }
 .status-unavailable { color: var(--danger); background: var(--danger-soft); border-color: rgba(255, 140, 125, .4) !important; }

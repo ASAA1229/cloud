@@ -1,0 +1,199 @@
+package com.asaa.cloud.console;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import com.asaa.cloud.PostgresSupport;
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.assertions.LocatorAssertions;
+import com.microsoft.playwright.options.AriaRole;
+
+/**
+ * A brand-new person signs in through a provider that, like the hosted preview's Auth0, keeps name and email out of
+ * the access token: no page may be a dead end, and people must be shown by name.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class ConsoleFirstRunE2EIT {
+
+    static final FakeOidcProvider IDP = FakeOidcProvider.start().profileOnlyInIdToken();
+    static Playwright playwright;
+    static Browser browser;
+
+    @LocalServerPort
+    int port;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        PostgresSupport.register(registry);
+        registry.add("asaa.cloud.oidc.issuer-uri", IDP::issuer);
+        registry.add("asaa.cloud.oidc.jwk-set-uri", IDP::jwkSetUri);
+    }
+
+    @BeforeAll
+    static void launch() {
+        playwright = Playwright.create();
+        browser = playwright.chromium().launch();
+    }
+
+    @AfterAll
+    static void close() {
+        if (playwright != null) {
+            playwright.close();
+        }
+        IDP.close();
+    }
+
+    private static FakeOidcProvider.User user(String name) {
+        String id = name.toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8);
+        return new FakeOidcProvider.User(id, id + "@example.test", name);
+    }
+
+    private Page signIn(BrowserContext context, FakeOidcProvider.User user) {
+        Page page = context.newPage();
+        IDP.nextSignIn(user);
+        page.navigate("http://localhost:" + port + "/");
+        click(page, "Sign in");
+        assertThat(page.locator("#signed-in-user")).hasText(user.email());
+        return page;
+    }
+
+    private static void click(Page page, String button) {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(button).setExact(true)).click();
+    }
+
+    private static void open(Page page, String hash) {
+        page.evaluate("h => { location.hash = h; }", hash);
+    }
+
+    private static void createOrganization(Page page) {
+        page.fill("#org-slug", "first-" + UUID.randomUUID().toString().substring(0, 8));
+        page.fill("#org-name", "First Org");
+        click(page, "Create organization");
+        assertThat(page.locator("#org-list")).containsText("First Org");
+    }
+
+    @Test
+    void newPersonWithoutOrganizationIsToldWhatToDoOnEveryPage() {
+        try (BrowserContext context = browser.newContext()) {
+            Page page = signIn(context, user("Nina"));
+            for (String hash : List.of("#/iam", "#/iam/users", "#/iam/audit", "#/compute", "#/storage", "#/network")) {
+                open(page, hash);
+                assertThat(page.locator("#org-needed")).isVisible();
+                assertThat(page.locator("#org-needed-id")).hasText((String) page.evaluate("() => workspace.me.id"));
+                assertThat(page.locator("#storage-section")).isHidden();
+            }
+            open(page, "#/iam/roles");
+            assertThat(page.locator("#role-list")).containsText("OWNER");
+            assertThat(page.locator("#org-needed")).isHidden();
+
+            open(page, "#/compute");
+            page.locator("#org-needed").getByRole(AriaRole.LINK).click();
+            page.fill("#org-slug", "Bad Slug");
+            click(page, "Create organization");
+            assertThat(page.locator("#org-form-error")).containsText("slug: 3-40 characters");
+            createOrganization(page);
+            open(page, "#/compute");
+            assertThat(page.locator("#org-needed")).isHidden();
+            assertThat(page.locator("#project-form")).isVisible();
+
+            // A reload silently signs in again and stays on the page.
+            page.reload();
+            assertThat(page.locator("#page-title")).hasText("Compute");
+            assertThat(page.locator("#project-form")).isVisible();
+            assertThat(page.url()).endsWith("/#/compute");
+
+            // A lost connection is reported instead of leaving the button silently dead.
+            context.setOffline(true);
+            page.fill("#project-slug", "web");
+            page.fill("#project-name", "Web");
+            click(page, "Create project");
+            assertThat(page.locator("#auth-error")).containsText("could not be reached");
+        }
+    }
+
+    @Test
+    void membersAreShownByNameAndCanBeRemoved() {
+        try (BrowserContext owners = browser.newContext(); BrowserContext mates = browser.newContext()) {
+            FakeOidcProvider.User mate = user("Mate");
+            String mateId = (String) signIn(mates, mate).evaluate("() => workspace.me.id");
+            Page page = signIn(owners, user("Olga"));
+            createOrganization(page);
+            open(page, "#/iam/users");
+            assertThat(page.locator("#member-list")).containsText("Olga (you)");
+            page.fill("#member-user", mateId);
+            click(page, "Add member");
+            assertThat(page.locator("#member-list")).containsText(mate.email());
+
+            page.onceDialog(dialog -> dialog.accept());
+            click(page, "Remove " + mate.email());
+            assertThat(page.locator("#member-list")).not().containsText(mate.email());
+            assertThat(page.locator("#member-form-error")).isEmpty();
+        }
+    }
+
+    @Test
+    void instanceDeletedFromItsPageDisappearsFromTheListAndNetworksAreSuggested() {
+        LocatorAssertions.ContainsTextOptions slow = new LocatorAssertions.ContainsTextOptions().setTimeout(30_000);
+        try (BrowserContext context = browser.newContext()) {
+            Page page = signIn(context, user("Vera"));
+            createOrganization(page);
+            page.fill("#project-slug", "web");
+            page.fill("#project-name", "Web");
+            click(page, "Create project");
+            assertThat(page.locator("#ws-project")).containsText("web");
+
+            open(page, "#/network");
+            page.fill("#resource-name", "net-1");
+            click(page, "Create resource");
+            assertThat(page.locator("#resource-list")).containsText("ACTIVE", slow);
+            page.selectOption("#resource-type", "network.subnet");
+            assertThat(page.locator("#spec-network")).hasAttribute("list", "network-names");
+            assertThat(page.locator("#network-names option")).hasAttribute("value", "net-1");
+
+            open(page, "#/compute");
+            page.fill("#resource-name", "web-1");
+            page.selectOption("#spec-image", "debian-13");
+            click(page, "Create resource");
+            assertThat(page.locator("#resource-list")).containsText("ACTIVE", slow);
+            page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Details of web-1")).click();
+            page.onceDialog(dialog -> dialog.accept());
+            page.locator("#instance-actions").getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Delete web-1")).click();
+            assertThat(page.locator("#resource-list")).containsText("No resources", slow);
+        }
+    }
+
+    @Test
+    void forgedIdTokenCannotChangeTheProfile() {
+        try (BrowserContext context = browser.newContext()) {
+            FakeOidcProvider.User owner = user("Olga");
+            Page page = signIn(context, owner);
+            Object result = page.evaluate("""
+                async () => {
+                  const send = idToken => apiFetch('/api/v1/me/profile', { method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) });
+                  const [head, , sign] = auth.idToken.split('.');
+                  const claims = { ...decodeJwtPayload(auth.idToken), email: 'boss@example.test' };
+                  const forged = head + '.' + base64Url(new TextEncoder().encode(JSON.stringify(claims))) + '.' + sign;
+                  // The access token has the right issuer and subject but another audience.
+                  return [(await send(forged)).status, (await send(auth.accessToken)).status];
+                }""");
+            assertThat(result).isEqualTo(List.of(400, 400));
+            assertThat(page.evaluate("async () => (await (await apiFetch('/api/v1/me')).json()).email")).isEqualTo(owner.email());
+        }
+    }
+}

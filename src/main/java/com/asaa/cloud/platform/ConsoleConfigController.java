@@ -62,7 +62,7 @@ public class ConsoleConfigController {
         config.put("authEnabled", true);
         config.put("issuer", issuer);
         config.put("clientId", clientId);
-        config.put("scope", "openid");
+        config.put("scope", "openid profile email");
         config.put("authorizationEndpoint", orDefault(authorizationEndpoint, oidc + "/auth"));
         config.put("tokenEndpoint", orDefault(tokenEndpoint, oidc + "/token"));
         config.put("endSessionEndpoint", orDefault(endSessionEndpoint, oidc + "/logout"));
