@@ -11,7 +11,7 @@ This report is the authoritative record of progress. Percentages come from [REQU
 | Control-plane foundation (identity, tenancy, authorization, security, observability, developer platform, delivery) | **53%** |
 | Cloud services and business (provisioning, compute, storage, network, databases, AI, marketplace, billing) | **35%** (resource control plane, quotas, metering and small-object storage; compute and networking simulated) |
 | Capability register vs AWS / Azure / OCI (74 capabilities) | **21 verified (28%)**: 0 Real, 25 Control-plane, 3 Simulated, 3 Prototype, 43 Missing |
-| Release readiness | **Not release ready.** `dev` and `main` exist, but no release candidate has been validated and branch protection is not enforced. |
+| Release readiness | **Not release ready.** `dev` and `main` exist, but no release candidate has been validated. Required checks are enforced on `new`, `dev` and `main` since 2026-12-29. |
 | Production readiness | **Not production ready.** A free-tier hosted preview of `main` exists (Render + Neon, Vercel console, Auth0 development tenant), with no scheduled backups, monitoring or operations. |
 
 ASAA Cloud today is a secured control plane. It has sign-in, organizations, projects, roles, an audit trail with export, rate limits, service accounts and API keys. Resources have asynchronous, idempotent, quota- and policy-limited operations with approvals and a usage ledger. A CLI, Java and TypeScript SDKs, an OpenAPI contract and metrics complete it.
