@@ -1,10 +1,12 @@
 package com.asaa.cloud.platform;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.asaa.cloud.security.SecurityConfig;
@@ -60,5 +62,18 @@ class PlatformOverviewControllerTest {
             .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/api/v1/platform/overview").with(jwt()))
             .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Nested
+    @TestPropertySource(properties = "RENDER=true")
+    class OnRender {
+
+        @Test
+        void aHostedCopyDoesNotCallItselfLocal() throws Exception {
+            mockMvc.perform(get("/api/v1/platform/overview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.environment").value("hosted-preview"))
+                .andExpect(jsonPath("$.stage").value("foundation"));
+        }
     }
 }

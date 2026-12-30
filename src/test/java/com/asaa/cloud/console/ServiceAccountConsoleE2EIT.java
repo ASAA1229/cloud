@@ -101,9 +101,9 @@ class ServiceAccountConsoleE2EIT {
             page.fill("#sa-description", "Deploys from CI");
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create service account")).click();
             PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("deploy-bot");
-            PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("MEMBER");
+            PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("Member");
             PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("Deploys from CI");
-            PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("ACTIVE");
+            PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("Active");
             PlaywrightAssertions.assertThat(page.locator("#sa-form-error")).isEmpty();
             // The new account is selected, so its keys are shown right away.
             PlaywrightAssertions.assertThat(page.locator("#sa-keys-title")).hasText("API keys of deploy-bot");
@@ -139,7 +139,7 @@ class ServiceAccountConsoleE2EIT {
 
             page.onceDialog(dialog -> dialog.accept());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Revoke key ci")).click();
-            PlaywrightAssertions.assertThat(page.locator("#sa-key-list")).containsText("REVOKED");
+            PlaywrightAssertions.assertThat(page.locator("#sa-key-list")).containsText("Revoked");
             PlaywrightAssertions.assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Revoke key ci")))
                 .hasCount(0);
             assertThat(get("/api/v1/organizations/" + orgId + "/projects", secret)).as("revoked key").isEqualTo(401);
@@ -147,15 +147,15 @@ class ServiceAccountConsoleE2EIT {
             // Cancelling the confirmation changes nothing.
             page.onceDialog(dialog -> dialog.dismiss());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Disable deploy-bot")).click();
-            PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("ACTIVE");
+            PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("Active");
 
             page.onceDialog(dialog -> dialog.accept());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Disable deploy-bot")).click();
-            PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("DISABLED");
+            PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("Disabled");
             PlaywrightAssertions.assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Disable deploy-bot")))
                 .hasCount(0);
             PlaywrightAssertions.assertThat(page.locator("#sa-key-form")).isHidden();
-            PlaywrightAssertions.assertThat(page.locator("#sa-key-list")).not().containsText("ACTIVE");
+            PlaywrightAssertions.assertThat(page.locator("#sa-key-list")).not().containsText("Active");
 
             // Signing out removes the section.
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign out")).click();
@@ -188,7 +188,7 @@ class ServiceAccountConsoleE2EIT {
 
             memberPage.evaluate("() => loadSignedInView()");
             PlaywrightAssertions.assertThat(memberPage.locator("#workspace-section")).isVisible();
-            PlaywrightAssertions.assertThat(memberPage.locator("#org-list")).containsText("MEMBER");
+            PlaywrightAssertions.assertThat(memberPage.locator("#org-list")).containsText("Member");
             openServiceAccounts(memberPage);
             openServiceAccounts(ownerPage);
             PlaywrightAssertions.assertThat(memberPage.locator("#sa-section")).isHidden();
@@ -230,14 +230,14 @@ class ServiceAccountConsoleE2EIT {
 
             nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Identity & Access")).click();
             page.locator("#iam-tabs").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Roles & permissions")).click();
-            PlaywrightAssertions.assertThat(page.locator("#role-list")).containsText("OWNER");
+            PlaywrightAssertions.assertThat(page.locator("#role-list")).containsText("Owner");
             PlaywrightAssertions.assertThat(page.locator("#permission-table")).containsText("storage.object.put");
 
             nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Settings")).click();
             PlaywrightAssertions.assertThat(page.locator("#settings-facts")).containsText("Signed in as");
 
             nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Compute")).click();
-            PlaywrightAssertions.assertThat(page.locator("#ws-title")).hasText("Instances");
+            PlaywrightAssertions.assertThat(page.locator("#ws-title")).hasText("Virtual machines");
 
             // A bucket created through the API appears on the storage page once the worker has provisioned it.
             nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Object Storage")).click();
