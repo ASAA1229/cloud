@@ -379,12 +379,19 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "maxLength" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "min" : {
             "format" : "int32",
             "type" : "integer"
           },
           "name" : {
             "type" : "string"
+          },
+          "optional" : {
+            "type" : "boolean"
           },
           "pattern" : {
             "type" : "string"
@@ -852,6 +859,9 @@
           "activeOperation" : {
             "$ref" : "#/components/schemas/OperationView"
           },
+          "address" : {
+            "type" : "string"
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -1247,7 +1257,7 @@
     }
   },
   "info" : {
-    "description" : "Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies, approvals and object storage. Every error is an RFC 9457 problem (application/problem+json). Storage buckets are real (objects are kept in the platform database); compute and networking resources are created by a local simulator only (simulated: true): no real servers or networks exist behind them.",
+    "description" : "Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies, approvals and object storage. Every error is an RFC 9457 problem (application/problem+json). Storage buckets are real (objects are kept in the platform database); compute and networking resources come from a local simulator (simulated: true, nothing real exists behind them) unless the operator connected a real provider; each resource names its provider.",
     "title" : "ASAA Cloud API",
     "version" : "v1"
   },
@@ -5128,6 +5138,80 @@
         "tags" : [ "Provisioning" ]
       }
     },
+    "/api/v1/organizations/{organizationId}/providers" : {
+      "get" : {
+        "operationId" : "listOrganizationProviders",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ProviderView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Providers that serve this organization, in the order they are chosen (VIEWER+)",
+        "tags" : [ "Provisioning" ]
+      }
+    },
     "/api/v1/organizations/{organizationId}/quotas" : {
       "get" : {
         "operationId" : "listQuotas",
@@ -5199,6 +5283,80 @@
           }
         },
         "summary" : "Quota limits and usage of an organization (VIEWER+)",
+        "tags" : [ "Provisioning" ]
+      }
+    },
+    "/api/v1/organizations/{organizationId}/resource-types" : {
+      "get" : {
+        "operationId" : "listOrganizationResourceTypes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "organizationId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ResourceTypeSpec"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Invalid input (validation, malformed JSON, unknown setting)"
+          },
+          "401" : {
+            "description" : "Missing, expired or invalid bearer token (WWW-Authenticate challenge, no body)"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "The caller's role is too low, or the organization's policy denies the request"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Not found, or the caller is not a member of the organization (indistinguishable)"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded; see the Retry-After header"
+          }
+        },
+        "summary" : "Resource types this organization can create now, with the settings its provider accepts (VIEWER+)",
         "tags" : [ "Provisioning" ]
       }
     },

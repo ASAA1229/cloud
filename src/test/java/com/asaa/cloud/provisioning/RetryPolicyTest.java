@@ -59,6 +59,13 @@ class RetryPolicyTest {
     }
 
     @Test
+    void workInProgressWaitsWithoutUsingUpAttemptsUntilTheDeadline() {
+        assertEquals(Action.WAIT, decide(Outcome.inProgress("starting"), 3, false, DEADLINE).action());
+        assertEquals(Action.FAIL, decide(Outcome.inProgress("starting"), 1, false, NOW.plusSeconds(2)).action());
+        assertEquals(Action.CANCEL, decide(Outcome.inProgress("starting"), 1, true, DEADLINE).action());
+    }
+
+    @Test
     void cancelWinsOverRetry() {
         assertEquals(Action.CANCEL, decide(Outcome.retryLater("busy"), 1, true, DEADLINE).action());
         assertEquals(Action.CANCEL, decide(Outcome.failed("refused"), 1, true, DEADLINE).action());

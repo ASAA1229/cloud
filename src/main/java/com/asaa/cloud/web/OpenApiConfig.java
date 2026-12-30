@@ -49,8 +49,9 @@ public class OpenApiConfig {
                 .version("v1")
                 .description("Control-plane API of ASAA Cloud: organizations, projects, provisioning, policies, approvals and "
                     + "object storage. Every error is an RFC 9457 problem (application/problem+json). Storage buckets are "
-                    + "real (objects are kept in the platform database); compute and networking resources are created by a "
-                    + "local simulator only (simulated: true): no real servers or networks exist behind them."))
+                    + "real (objects are kept in the platform database); compute and networking resources come from a "
+                    + "local simulator (simulated: true, nothing real exists behind them) unless the operator connected a real "
+                    + "provider; each resource names its provider."))
             .components(new Components()
                 .addSecuritySchemes("bearer", new SecurityScheme()
                     .type(SecurityScheme.Type.HTTP).scheme("bearer")

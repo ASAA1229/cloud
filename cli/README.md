@@ -40,4 +40,4 @@ asaa resources delete --org acme --project web <resource-id> --wait
 
 Exit codes: `0` success, `1` API or operation failure, `2` usage error, `3` not authenticated, `4` API unreachable.
 
-Resources are currently created by the local simulator only (`simulated: true`). No real infrastructure exists yet.
+Machines and networks come from the local simulator (`simulated: true`) unless the server operator connected Oracle Cloud. The `provider` column names where each resource lives.

@@ -133,7 +133,7 @@
               <p id="project-form-error" class="form-error" role="alert"></p>
             </form>
             <div id="resource-area" hidden>
-              <p id="simulated-note" class="alert sim-note" hidden><span><strong>Simulated.</strong> These resources run on the <strong>local simulator</strong>: nothing real is created, started or billed. A real provider and its infrastructure are not configured.</span></p>
+              <p id="simulated-note" class="alert sim-note" hidden><span><strong>Simulated.</strong> Items with this label do not really exist.<span id="simulated-setup" hidden></span></span></p>
               <p id="policy-line" class="quota-line" hidden></p>
               <p id="quota-line" class="quota-line" hidden></p>
               <ul id="resource-list" class="org-list resource-list" aria-live="polite"></ul>
@@ -154,6 +154,7 @@
                 </div>
                 <div id="resource-fields" class="resource-fields"></div>
                 <datalist id="network-names"></datalist>
+                <datalist id="subnet-names"></datalist>
                 <button type="submit" class="btn btn-primary">Create resource</button>
                 <p id="resource-form-error" class="form-error" role="alert"></p>
               </form>

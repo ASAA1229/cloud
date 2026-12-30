@@ -85,6 +85,12 @@ public class ProvisioningService {
     public record Created(CloudResource resource, ResourceOperation operation, ApprovalRequest approval, boolean replayed) {
     }
 
+    /** Returns the organization id once the caller is known to be a member (404 otherwise). */
+    @Transactional(readOnly = true)
+    public UUID readable(AppUser user, UUID organizationId) {
+        return access.require(user, organizationId, Role.VIEWER, "resource.list").getOrganizationId();
+    }
+
     @Transactional(readOnly = true)
     public List<Tracked> list(AppUser user, UUID organizationId, UUID projectId, boolean includeDeleted) {
         access.require(user, organizationId, Role.VIEWER, "resource.list");
@@ -134,15 +140,27 @@ public class ProvisioningService {
         Project project = tenancy.project(user, organizationId, projectId);
         ResourceTypeSpec typeSpec = catalog.type(type)
             .orElseThrow(() -> new ApiExceptions.BadRequest("Unknown resource type '" + type + "'"));
-        ProviderAdapter provider = catalog.providerFor(type)
+        IdempotencyRecord previous = idempotency.findById(new IdempotencyRecord.Key(organizationId, idempotencyKey)).orElse(null);
+        CloudResource original = previous == null ? null : resources.findById(previous.getResourceId()).orElseThrow();
+        // A replay is read with the settings of the provider that got the original, even if another one leads now.
+        ProviderAdapter provider = (original == null ? java.util.Optional.<ProviderAdapter>empty() : catalog.provider(original.getProviderId()))
+            .or(() -> catalog.providerFor(type, organizationId))
             .orElseThrow(() -> new ApiExceptions.BadRequest("No enabled provider supports '" + type + "'"));
+        String refusal = provider.refusal(type, requestedSpec == null ? Map.of() : requestedSpec);
+        if (refusal != null) {
+            throw new ApiExceptions.BadRequest(refusal);
+        }
         Map<String, Object> spec;
         try {
-            spec = typeSpec.normalize(requestedSpec);
+            spec = provider.offer(typeSpec).normalize(requestedSpec);
             NetworkRules.validate(type, spec);
             if (NetworkRules.ATTACHED.contains(type)) {
-                CloudResource network = activeNetwork(organizationId, project.getId(), (String) spec.get("network"));
+                CloudResource network = activeParent(organizationId, project.getId(), ResourceCatalog.NETWORK_VPC,
+                    (String) spec.get("network"), provider);
                 NetworkRules.validateAgainstNetwork(type, spec, specOf(network));
+            }
+            if (ResourceCatalog.COMPUTE_VM.equals(type) && spec.get("subnet") != null) {
+                activeParent(organizationId, project.getId(), ResourceCatalog.NETWORK_SUBNET, (String) spec.get("subnet"), provider);
             }
         } catch (ResourceTypeSpec.InvalidSpecException e) {
             throw new ApiExceptions.BadRequest(e.getMessage());
@@ -150,14 +168,12 @@ public class ProvisioningService {
         String specJson = JSON.writeValueAsString(spec);
         String hash = sha256(project.getId() + "\n" + type + "\n" + name + "\n" + specJson);
 
-        IdempotencyRecord previous = idempotency.findById(new IdempotencyRecord.Key(organizationId, idempotencyKey)).orElse(null);
         if (previous != null) {
             if (!previous.getRequestHash().equals(hash)) {
                 audit.denied(user.getId(), organizationId, "resource.create", "idempotency_key", idempotencyKey,
                     "key reused with a different request");
                 throw new ApiExceptions.Conflict("This Idempotency-Key was already used for a different request");
             }
-            CloudResource original = resources.findById(previous.getResourceId()).orElseThrow();
             return new Created(original, activeOperation(original.getId()), approvals.pendingFor(original.getId()), true);
         }
 
@@ -175,6 +191,15 @@ public class ProvisioningService {
         } catch (ApiExceptions.QuotaExceeded e) {
             audit.denied(user.getId(), organizationId, "resource.create", "project", project.getId(), e.getMessage());
             throw e;
+        }
+        String limit = provider.limitReached(type, spec, () -> {
+            resources.lockProviderLimits(provider.id());
+            return resources.findByProviderIdAndTypeAndStateNot(provider.id(), type, ResourceState.DELETED).stream()
+                .map(ProvisioningService::specOf).toList();
+        });
+        if (limit != null) {
+            audit.denied(user.getId(), organizationId, "resource.create", "project", project.getId(), limit);
+            throw new ApiExceptions.QuotaExceeded(limit);
         }
         if (resources.existsByOrganizationIdAndProjectIdAndNameAndStateNotIn(organizationId, project.getId(), name, GONE)) {
             throw new ApiExceptions.Conflict("A resource named '" + name + "' already exists in this project");
@@ -202,7 +227,8 @@ public class ProvisioningService {
 
     /**
      * Queues deletion. Idempotent: a resource that is already DELETED is returned unchanged. A resource that never
-     * reached the provider is deleted at once, without an operation.
+     * reached the provider is deleted at once, without an operation; a failed create at a provider that may have left
+     * something behind is cleaned up there first.
      */
     @Transactional
     public Tracked delete(AppUser user, UUID organizationId, UUID projectId, UUID resourceId) {
@@ -229,7 +255,10 @@ public class ProvisioningService {
         }
         resource.moveTo(ResourceState.DELETING);
         ResourceOperation operation = null;
-        if (resource.getProviderResourceId() == null) {
+        boolean atProvider = resource.getProviderResourceId() != null
+            || (operations.existsByResourceIdAndStartedAtIsNotNull(resource.getId())
+                && catalog.provider(resource.getProviderId()).map(ProviderAdapter::mayLeaveRemains).orElse(!resource.isSimulated()));
+        if (!atProvider) {
             resource.moveTo(ResourceState.DELETED);
             usage.stop(resource.getId(), resource.getUpdatedAt());
         } else {
@@ -308,18 +337,39 @@ public class ProvisioningService {
         return new Tracked(resource, operation, null);
     }
 
-    private CloudResource activeNetwork(UUID organizationId, UUID projectId, String name) {
-        return resources.findByOrganizationIdAndProjectIdAndStateNotOrderByCreatedAt(organizationId, projectId, ResourceState.DELETED)
+    /** The ACTIVE network or subnet a new resource names; it must belong to the same provider as the new resource. */
+    private CloudResource activeParent(UUID organizationId, UUID projectId, String type, String name, ProviderAdapter provider) {
+        String kind = ResourceCatalog.NETWORK_VPC.equals(type) ? "virtual network" : "subnet";
+        CloudResource parent = resources.findByOrganizationIdAndProjectIdAndStateNotOrderByCreatedAt(organizationId, projectId, ResourceState.DELETED)
             .stream()
-            .filter(r -> ResourceCatalog.NETWORK_VPC.equals(r.getType()) && r.getName().equals(name)
+            .filter(r -> type.equals(r.getType()) && r.getName().equals(name)
                 && r.getState() == ResourceState.ACTIVE)
             .findFirst()
             .orElseThrow(() -> new ResourceTypeSpec.InvalidSpecException(
-                "No ACTIVE virtual network named '" + name + "' in this project"));
+                "No ACTIVE " + kind + " named '" + name + "' in this project"));
+        if (!parent.getProviderId().equals(provider.id())) {
+            throw new ResourceTypeSpec.InvalidSpecException("The " + kind + " '" + name + "' belongs to "
+                + providerName(parent.getProviderId()) + ", but this resource would be created by " + provider.displayName()
+                + ". Both must be at the same provider: choose or create a " + kind + " there");
+        }
+        return parent;
+    }
+
+    private String providerName(String providerId) {
+        return catalog.provider(providerId).map(ProviderAdapter::displayName).orElse("provider '" + providerId + "'");
     }
 
     /** Why the resource cannot be deleted now (dependents, or the provider's own rule), or null. */
     private String deletionBlocker(CloudResource resource) {
+        if (ResourceCatalog.NETWORK_SUBNET.equals(resource.getType())) {
+            List<String> machines = resources.findByOrganizationIdAndProjectIdAndStateNotOrderByCreatedAt(
+                    resource.getOrganizationId(), resource.getProjectId(), ResourceState.DELETED).stream()
+                .filter(r -> ResourceCatalog.COMPUTE_VM.equals(r.getType()) && resource.getName().equals(specOf(r).get("subnet")))
+                .map(CloudResource::getName).toList();
+            if (!machines.isEmpty()) {
+                return "Subnet " + resource.getName() + " is still used by " + String.join(", ", machines) + "; delete them first";
+            }
+        }
         if (ResourceCatalog.NETWORK_VPC.equals(resource.getType())) {
             List<String> dependents = resources.findByOrganizationIdAndProjectIdAndStateNotOrderByCreatedAt(
                     resource.getOrganizationId(), resource.getProjectId(), ResourceState.DELETED).stream()
