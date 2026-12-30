@@ -63,7 +63,11 @@ zero compute-core quotas in compartment asaa-cloud
 zero compute-memory quotas in compartment asaa-cloud
 set compute-core quota standard-a1-core-count to 2 in compartment asaa-cloud
 set compute-memory quota standard-a1-memory-count to 12 in compartment asaa-cloud
+set compute-core quota standard-a1-core-regional-count to 2 in compartment asaa-cloud
+set compute-memory quota standard-a1-memory-regional-count to 12 in compartment asaa-cloud
 ```
+
+All six lines are needed. Oracle checks a limit per availability domain and one for the whole region; without the last two lines the region limit is 0 and every machine fails with "The account's limit is reached".
 
 ## 4. Create the API key
 
@@ -114,7 +118,7 @@ If a value is missing or wrong, the application still starts and compute stays s
 | Message | Meaning |
 |---|---|
 | No free machine available right now | Oracle has no free Arm capacity at the moment. This is common. Delete the failed machine and try again later. |
-| The account's limit is reached | The free allowance or the VCN limit is used up. Nothing was charged. |
+| The account's limit is reached | The free allowance or the VCN limit is used up, or the quota policy of step 3 misses its two `regional` lines. Nothing was charged. |
 | Oracle did not accept the server's API key | Check the user, fingerprint, key and region |
 | Oracle does not permit this | Check the policy and the compartment OCID |
 
