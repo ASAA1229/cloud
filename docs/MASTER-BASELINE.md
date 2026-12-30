@@ -208,7 +208,7 @@ IDs use `FR-<area>-<n>`. Priority uses MoSCoW: M = Must, S = Should, C = Could, 
 | FR-SAS-1b | Optional hosting of an ASAA project when its owner opts in; the project must still build and run without the cloud | C | R3 |
 | FR-SAS-2 | File management and sharing app on object storage | C | R5 |
 | FR-SAS-3 | Collaboration / productivity apps (integrate open source, e.g. Nextcloud-class, licence-checked) | C | R6 |
-| FR-SAS-4 | Marketplace of one-click templates (integrating with the Templates project through its published catalogue or API, never by copying source) | S | R4 |
+| FR-SAS-4 | Marketplace of one-click templates | S | R4 |
 
 ### 4.7 Control plane, portal, API
 | ID | Requirement | Pri | Phase |
@@ -576,7 +576,7 @@ Status key: **Planned** = in roadmap with phase; **Future** = strategic category
 | PaaS | Managed Cache (Valkey) | Planned | R4 |
 | PaaS | CI/CD integrations | Planned | R4 |
 | PaaS | API Management | Future | R6+ |
-| SaaS | ASAA ecosystem apps (portal, JARVIS services, Templates) | Planned (internal) | R2 |
+| SaaS | ASAA ecosystem apps (portal, JARVIS services) | Planned (internal) | R2 |
 | SaaS | One-click template marketplace | Planned | R4 |
 | SaaS | File management / sharing | Future | R5+ |
 | SaaS | Collaboration / productivity suite | Future | R6+ |
@@ -854,7 +854,7 @@ Hyperscalers win on breadth, global footprint and economies of scale. ASAA canno
 1. **Transparency as product:** simple price list, hard caps, price preview, no egress surprises.
 2. **Locality and sovereignty:** in-country data residency, local support and billing in local currency and tax, DPDP alignment.
 3. **Hybrid without lock-in:** a single control plane that also manages external capacity, which hyperscalers have little incentive to offer.
-4. **Ecosystem integration:** ASAA portal, JARVIS assistant and Templates as built-in value (e.g. assistant-driven operations, one-click templates).
+4. **Ecosystem integration:** ASAA portal, JARVIS assistant and a template marketplace as built-in value (e.g. assistant-driven operations, one-click templates).
 5. **Developer and SMB simplicity:** a narrower, well-designed service set beats 200 complex services for these segments.
 
 ### 21.2 Expansion stages (after R5)
@@ -910,7 +910,6 @@ Observed from a read-only look at the workspace on 2026-12-12. **None of these r
 |---|---|---|
 | **ASAA** (`@asaa/portal`, v0.1.0) | Vite portal, `apps/ap-api`, Docker/nginx deploy, Jenkins, monitoring alerts, runbooks, log schema, performance budget | Read-only CI/health view; monitoring/runbook conventions as a pattern; optional hosting if its owner opts in |
 | **JARVIS** (`jarvis-core`, v0.1.0) | Core assistant, Android app, browser and VS Code extensions, knowledge base, perf/compat suites | Future "assistant for cloud operations" through a published API (natural-language status and troubleshooting); optional hosting if its owner opts in |
-| **Templates** (`asaa-templates`, v0.1.0) | Apps (api/web), catalogue, contracts package, tools | One-click template marketplace (FR-SAS-4) through its published catalogue/API |
 | **Configuration** | Identity (realm + compose), policy (approved dependencies, audit, data-locality, install/import policies), environments, platform server/web, agent | Ideas only: identity-realm experience, dependency-approval ledger and data-locality policy concepts |
 | **organization** (`@asaa/organization-governance`) | Governance registry, validators, evidence, secret-scan allowlist, dashboard | Governance gates, evidence-based status tracking (§23), secret-scanning policy |
 
