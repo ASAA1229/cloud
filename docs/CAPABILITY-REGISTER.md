@@ -129,7 +129,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | CLD-APP-01 | Serverless functions | Lambda | Azure Functions | OCI Functions | Missing | CMP-04 (Planned) | no | - |
 | CLD-APP-02 | Managed application hosting | App Runner, Elastic Beanstalk | App Service | (Container Instances) | Missing | APP-01 (Planned) | no | - |
 | CLD-APP-03 | Versioned API with contract, CLI and SDKs | AWS APIs, CLI, SDKs | ARM REST, az CLI, SDKs | OCI APIs, oci CLI, SDKs | Control-plane | DEV-01 (Tested), DEV-02 (Tested), DEV-05 (Tested), DEV-06 (Tested) | yes | Java and TypeScript SDKs |
-| CLD-APP-04 | Web console | AWS Management Console | Azure portal | OCI Console | Control-plane | DEV-03 (In development) | no | Vanilla JS with a page per service; browser tests cover sign-in, service accounts, monitoring, roles, settings and object storage |
+| CLD-APP-04 | Web console | AWS Management Console | Azure portal | OCI Console | Control-plane | DEV-03 (In development) | no | Vanilla JS with a page per service; browser tests cover every page |
 | CLD-APP-05 | Infrastructure as code | CloudFormation, CDK | Bicep/ARM | Resource Manager (Terraform) | Missing | DEV-07 (Planned) | no | - |
 | CLD-APP-06 | CI/CD and artifact services | CodePipeline, CodeArtifact | Azure DevOps, Artifacts | OCI DevOps, Artifact Registry | Missing | DEV-08 (Planned) | no | - |
 

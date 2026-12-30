@@ -20,7 +20,51 @@ const STATUS_LABELS = {
   operational: "Operational", degraded: "Degraded", unavailable: "Unavailable",
   configuration_required: "Configuration required", planned: "Planned"
 };
+// Short forms for the navigation; "Operational" is the normal case and shows no badge there.
+const NAV_STATUS_LABELS = { ...STATUS_LABELS, configuration_required: "Needs setup" };
 const SERVICE_ROUTES = { identity: "#/iam", compute: "#/compute", storage: "#/storage", network: "#/network", observability: "#/monitoring" };
+
+/** Codes from the API in plain words: AWAITING_APPROVAL -> "Waiting for approval", MEMBER -> "Member". */
+const CODE_LABELS = { AWAITING_APPROVAL: "Waiting for approval" };
+
+function plain(code) {
+  if (!code) return "–";
+  const words = String(code).replace(/_/g, " ").toLowerCase();
+  return CODE_LABELS[code] || words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+let toastTimer = null;
+
+/** Confirms a finished action; read out by screen readers. Errors stay next to the form they belong to. */
+function notify(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("show");
+    toast.textContent = "";
+  }, 6000);
+}
+
+/** One limit with a bar: name, "3 of 5 used", and a warning in words when it is nearly or fully used. */
+function limitMeter(label, used, limit, text) {
+  const wrap = document.createElement("div");
+  const share = limit > 0 ? used / limit : 1;
+  wrap.className = "limit" + (share >= 1 ? " is-full" : share >= 0.8 ? " is-near" : "");
+  const name = document.createElement("span");
+  name.className = "limit-name";
+  name.textContent = label;
+  const value = document.createElement("span");
+  value.className = "limit-value";
+  value.textContent = text + (share >= 1 ? " · limit reached" : share >= 0.8 ? " · nearly full" : "");
+  const bar = document.createElement("progress");
+  bar.max = Math.max(limit, 1);
+  bar.value = Math.min(used, bar.max);
+  bar.setAttribute("aria-label", label);
+  wrap.append(name, value, bar);
+  return wrap;
+}
 
 function statusPill(status) {
   const pill = document.createElement("span");
@@ -75,7 +119,8 @@ function serviceCard(service) {
   }
   const more = document.createElement("details");
   const summary = document.createElement("summary");
-  summary.textContent = "Checks";
+  const failed = (service.checks || []).filter(c => !c.passed && c.kind !== "ADVISORY").length;
+  summary.textContent = failed ? "Checks (" + failed + " to fix)" : "Checks (all pass)";
   more.append(summary, checkList(service.checks));
   card.append(top, body, more);
   return card;
@@ -85,9 +130,9 @@ function renderNavStatuses(services) {
   services.forEach(service => {
     const badge = document.querySelector("[data-status-for='" + service.id + "']");
     if (!badge) return;
-    badge.textContent = service.simulated ? "Simulated" : (STATUS_LABELS[service.status] || service.status);
+    badge.textContent = service.simulated ? "Simulated" : (NAV_STATUS_LABELS[service.status] || service.status);
     badge.className = "nav-status status-" + service.status;
-    badge.hidden = false;
+    badge.hidden = service.status === "operational" && !service.simulated;
   });
 }
 
@@ -108,20 +153,28 @@ async function loadOverview() {
       target.replaceChildren(...services.map(serviceCard));
     }
     renderNavStatuses(services);
+    const simulated = services.filter(service => service.simulated).map(service => service.name);
+    if (simulated.length) {
+      setText("hero-text", "Organize people and projects, store files, and try out virtual machines and networks. "
+        + simulated.join(" and ") + (simulated.length > 1 ? " are" : " is") + " simulated: nothing real runs there.");
+    }
     const available = services.filter(service => service.status === "operational").length;
     setText("stat-total", String(services.length));
     setText("stat-available", String(available));
     setText("stat-planned", String(services.length - available));
     if (data.release) setText("release", data.release);
-    if (data.environment) setText("environment", data.environment.replace(/-/g, " "));
+    if (data.environment) {
+      setText("environment", data.environment.replace(/-/g, " "));
+      document.getElementById("environment-badge").hidden = false;
+    }
     updated.textContent = "Updated " + new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
     updated.title = utcText(data.generatedAt);
   } catch (error) {
     const empty = document.createElement("p");
     empty.className = "empty";
-    empty.textContent = "Unable to load platform status. Check that the API is running.";
+    empty.textContent = "The platform status could not be loaded. The server may still be starting: reload this page in a minute.";
     target.replaceChildren(empty);
-    updated.textContent = "API unavailable";
+    updated.textContent = "Not available";
     console.error(error);
   }
 }
@@ -241,7 +294,7 @@ async function handleCallback() {
   if (params.has("error")) {
     sessionStorage.removeItem(SIGNED_IN_KEY);
     if (!(pending.silent && ["login_required", "interaction_required", "consent_required"].includes(params.get("error")))) {
-      showAuthError("Sign-in failed: " + params.get("error"));
+      showAuthError("Sign-in did not finish (" + params.get("error").replace(/_/g, " ") + "). Please try again.");
     }
     return true;
   }
@@ -333,12 +386,39 @@ function renderAccount(me) {
   account.replaceChildren(avatar, who, button("Sign out", signOut, true));
 }
 
+/** The create form of an organization or project: open when there is none yet, otherwise behind its "New" button. */
+function toggleForm(kind, open) {
+  document.getElementById(kind + "-form").hidden = !open;
+  document.getElementById(kind + "-new").setAttribute("aria-expanded", String(open));
+}
+
+function bindFormToggle(kind) {
+  document.getElementById(kind + "-new").addEventListener("click", () => {
+    const form = document.getElementById(kind + "-form");
+    toggleForm(kind, form.hidden);
+    if (!form.hidden) form.querySelector("input").focus();
+  });
+}
+
+/** Suggests the short id from the name until the person types one. */
+function suggestSlug(nameId, slugId) {
+  const slug = document.getElementById(slugId);
+  slug.addEventListener("input", () => { slug.dataset.typed = slug.value ? "1" : ""; });
+  slug.form.addEventListener("reset", () => { slug.dataset.typed = ""; });
+  document.getElementById(nameId).addEventListener("input", event => {
+    if (slug.dataset.typed) return;
+    slug.value = event.target.value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 40).replace(/-+$/, "");
+  });
+}
+
 function renderOrganizations(organizations) {
   const list = document.getElementById("org-list");
+  document.getElementById("org-new").hidden = organizations.length === 0;
+  toggleForm("org", organizations.length === 0);
   if (organizations.length === 0) {
     const empty = document.createElement("li");
     empty.className = "muted";
-    empty.textContent = "You are not a member of any organization yet. Create your first one below.";
+    empty.textContent = "Start here: create an organization below, then a project inside it. If someone invited you, their invitation appears at the top of this page.";
     list.replaceChildren(empty);
     return;
   }
@@ -358,7 +438,7 @@ function renderOrganizations(organizations) {
     name.append(title, slug);
     const role = document.createElement("span");
     role.className = "role";
-    role.textContent = org.role;
+    role.textContent = plain(org.role);
     item.append(avatar, name, role);
     if (ROLE_RANK[org.role] >= ROLE_RANK.ADMIN) {
       const rename = button("Rename", () => openRename("organization", org, "/api/v1/organizations/" + org.id), true);
@@ -377,7 +457,7 @@ const workspace = { organizations: [], orgId: null, projectId: null, types: null
 const IN_FLIGHT = ["REQUESTED", "PROVISIONING", "DELETING"];
 const QUOTA_LABELS = {
   "compute.vm.count": ["VMs", ""], "compute.vcpus": ["vCPUs", ""], "compute.memory-gb": ["Memory", " GiB"],
-  "storage.bucket.count": ["Buckets", ""], "resources.total": ["Total", ""]
+  "storage.bucket.count": ["Buckets", ""], "resources.total": ["Resources", ""]
 };
 
 async function problemText(response) {
@@ -426,15 +506,13 @@ async function renderWorkspace(organizations) {
   }
   const select = document.getElementById("ws-org");
   if (!organizations.some(o => o.id === workspace.orgId)) workspace.orgId = organizations[0].id;
-  select.replaceChildren(...organizations.map(o => option(o.id, o.name + " (" + o.role + ")")));
+  select.replaceChildren(...organizations.map(o => option(o.id, o.name + " (" + plain(o.role) + ")")));
   select.value = workspace.orgId;
   await Promise.all([loadProjects(), loadServiceAccounts()]);
 }
 
 async function loadProjects(selectId) {
   await loadMembers();
-  const projectForm = document.getElementById("project-form");
-  projectForm.hidden = !canWrite();
   const select = document.getElementById("ws-project");
   const response = await apiFetch(projectsPath());
   if (!response.ok) {
@@ -445,6 +523,8 @@ async function loadProjects(selectId) {
   const projects = await response.json();
   workspace.projects = projects;
   document.getElementById("project-rename").hidden = projects.length === 0 || !canWrite();
+  document.getElementById("project-new").hidden = projects.length === 0 || !canWrite();
+  toggleForm("project", projects.length === 0 && canWrite());
   select.disabled = projects.length === 0;
   if (projects.length === 0) {
     select.replaceChildren(option("", canWrite() ? "No projects yet: create one below" : "No projects yet"));
@@ -458,8 +538,33 @@ async function loadProjects(selectId) {
   await loadResources();
 }
 
-function specSummary(spec) {
-  return Object.entries(spec || {}).map(([k, v]) => k + " " + v).join(" · ");
+/** The settings of a resource in plain words; an unknown kind falls back to the setting names. */
+function specSummary(type, spec) {
+  const v = spec || {};
+  switch (type) {
+    case "compute.vm": return [v.vcpus + " vCPU" + (v.vcpus === 1 ? "" : "s"), v.memoryGb + " GiB memory", v.diskGb + " GiB disk", v.image].join(" · ");
+    case "storage.bucket": return bucketAccess(v.readRole, v.writeRole);
+    case "network.vpc": return "addresses " + v.cidr;
+    case "network.subnet": return "addresses " + v.cidr + " in " + v.network;
+    case "network.firewall-rule": return [v.action, v.direction === "egress" ? "outgoing" : "incoming",
+      v.protocol === "all" ? "traffic" : v.protocol + (v.protocol === "icmp" ? "" : v.portFrom === v.portTo ? " port " + v.portFrom : " ports " + v.portFrom + "–" + v.portTo),
+      v.direction === "egress" ? "to" : "from", v.source === "0.0.0.0/0" ? "anywhere" : v.source, "on", v.network].join(" ");
+    case "network.public-ip": return "on " + v.network;
+    default: return Object.entries(v).map(([k, value]) => k + " " + value).join(" · ");
+  }
+}
+
+function roleAndUp(role) {
+  return role === "OWNER" ? "owners" : plain(role).toLowerCase() + "s and up";
+}
+
+function bucketAccess(readRole, writeRole) {
+  return "read: " + roleAndUp(readRole) + " · change: " + roleAndUp(writeRole);
+}
+
+function typeLabel(type) {
+  const known = (workspace.types || []).find(t => t.type === type);
+  return known ? known.displayName : type;
 }
 
 /** The provider that would create a type (the server picks the first enabled one by id). */
@@ -482,7 +587,8 @@ function renderResources(allResources) {
   if (resources.length === 0) {
     const empty = document.createElement("li");
     empty.className = "muted";
-    empty.textContent = workspace.typeFilter ? "No resources of this kind in this project yet." : "No resources in this project yet.";
+    empty.textContent = (workspace.typeFilter ? "No resources of this kind in this project yet." : "No resources in this project yet.")
+      + (canWrite() ? " Create the first one below." : " A member of this organization can create one.");
     list.replaceChildren(empty);
     return;
   }
@@ -495,7 +601,6 @@ function renderResources(allResources) {
     title.textContent = r.name;
     const meta = document.createElement("span");
     meta.className = "slug";
-    const type = (workspace.types || []).find(t => t.type === r.type);
     const op = r.activeOperation;
     const approval = r.pendingApproval;
     let progress = approval ? " · waiting for approval: " + approval.reasons.join("; ") : "";
@@ -505,13 +610,13 @@ function renderResources(allResources) {
         + (op.cancelRequested ? ", cancel requested" : "")
         + (op.lastError ? ": " + op.lastError : "");
     }
-    meta.textContent = (type ? type.displayName : r.type) + " · " + specSummary(r.spec)
+    meta.textContent = typeLabel(r.type) + " · " + specSummary(r.type, r.spec)
       + (r.powerState ? " · " + r.powerState.toLowerCase() : "") + progress
       + (r.failureReason ? " · " + r.failureReason : "");
     name.append(title, meta);
     const state = document.createElement("span");
     state.className = "state state-" + r.state;
-    state.textContent = r.state;
+    state.textContent = plain(r.state);
     item.append(name);
     if (r.simulated) {
       const sim = document.createElement("span");
@@ -544,6 +649,7 @@ function renderResources(allResources) {
       if (canWrite() && !op && (r.state === "ACTIVE" || r.state === "FAILED")) {
         const remove = button("Delete", () => deleteResource(r), true);
         remove.setAttribute("aria-label", "Delete " + r.name);
+        remove.classList.add("danger");
         actions.append(remove);
       }
       if (actions.childElementCount > 0) item.append(actions);
@@ -572,6 +678,7 @@ function powerActions(resource, after) {
         const box = document.getElementById(after ? "instance-error" : "resource-form-error");
         box.textContent = await problemText(response);
       }
+      if (response.ok) notify(label + " requested for " + resource.name + (resource.simulated ? " (simulated)." : "."));
       await done();
     }, true);
     b.classList.add("neutral");
@@ -587,32 +694,32 @@ function powerActions(resource, after) {
 
 function renderPolicy(view) {
   const line = document.getElementById("policy-line");
-  const p = view && view.policy;
-  if (!p || view.isDefault) {
-    line.hidden = true;
-    return;
-  }
+  line.hidden = !view || !view.policy || view.isDefault;
+  if (!line.hidden) line.textContent = "Organization policy: " + policySentence(view.policy);
+}
+
+/** A policy's restrictions in one line. */
+function policySentence(p) {
   const parts = [];
-  if (p.allowedTypes) parts.push("types: " + p.allowedTypes.join(", "));
-  if (p.allowedImages) parts.push("images: " + p.allowedImages.join(", "));
-  if (p.maxVcpusPerVm) parts.push("max " + p.maxVcpusPerVm + " vCPUs per VM");
-  if (p.maxMemoryGbPerVm) parts.push("max " + p.maxMemoryGbPerVm + " GiB per VM");
+  if (p.allowedTypes) parts.push("only " + p.allowedTypes.map(typeLabel).join(", "));
+  if (p.allowedImages) parts.push("systems: " + p.allowedImages.join(", "));
+  if (p.maxVcpusPerVm) parts.push("max " + p.maxVcpusPerVm + " vCPUs per machine");
+  if (p.maxMemoryGbPerVm) parts.push("max " + p.maxMemoryGbPerVm + " GiB per machine");
   const a = p.approval;
-  if (a && a.always) parts.push("every create needs an approval");
+  if (a && a.always) parts.push("everything new needs an approval");
   else if (a) {
     const rules = [];
-    if (a.types && a.types.length) rules.push(a.types.join(", "));
+    if (a.types && a.types.length) rules.push(a.types.map(typeLabel).join(", "));
     if (a.vcpusAbove != null) rules.push("more than " + a.vcpusAbove + " vCPUs");
     if (a.memoryGbAbove != null) rules.push("more than " + a.memoryGbAbove + " GiB");
     if (rules.length) parts.push("approval needed for " + rules.join(" or "));
   }
-  line.textContent = "Organization policy: " + (parts.length ? parts.join(" · ") : "no restrictions");
-  line.hidden = false;
+  return parts.length ? parts.join(" · ") : "no restrictions";
 }
 
 function renderApprovals(requests) {
   const area = document.getElementById("approval-area");
-  const pending = requests.filter(a => a.projectId === workspace.projectId);
+  const pending = requests.filter(a => a.projectId === workspace.projectId && inFilter(a.resourceType));
   area.hidden = pending.length === 0;
   document.getElementById("approval-list").replaceChildren(...pending.map(a => {
     const item = document.createElement("li");
@@ -622,7 +729,7 @@ function renderApprovals(requests) {
     title.textContent = (a.resourceName || "resource") + " · requested by " + memberLabel(a.requestedBy);
     const meta = document.createElement("span");
     meta.className = "slug";
-    fillMeta(meta, [a.resourceType, specSummary(a.spec), a.reasons.join("; "), ["expires ", timeNode(a.expiresAt)]]);
+    fillMeta(meta, [typeLabel(a.resourceType), specSummary(a.resourceType, a.spec), a.reasons.join("; "), ["expires ", timeNode(a.expiresAt)]]);
     name.append(title, meta);
     item.append(name);
     const mine = workspace.me && a.requestedBy === workspace.me.id;
@@ -634,6 +741,7 @@ function renderApprovals(requests) {
       approve.setAttribute("aria-label", "Approve " + (a.resourceName || "request"));
       const reject = button("Reject", () => decideApproval(a, "reject"), true);
       reject.setAttribute("aria-label", "Reject " + (a.resourceName || "request"));
+      reject.classList.add("danger");
       actions.append(approve, reject);
       item.append(actions);
     } else if (mine) {
@@ -662,6 +770,8 @@ async function decideApproval(approval, action) {
   });
   if (!response.ok) {
     document.getElementById("resource-form-error").textContent = await problemText(response);
+  } else {
+    notify("Request " + { approve: "approved", reject: "rejected", withdraw: "withdrawn" }[action] + ".");
   }
   await loadResources();
 }
@@ -672,10 +782,19 @@ async function loadMembers() {
   if (response.ok) (await response.json()).forEach(m => { workspace.members[m.userId] = m.email || m.displayName; });
 }
 
-function renderQuotas(usage) {
+/** The limits that matter on the current page; the overview and Settings show all of them. */
+function quotasForPage(usage) {
+  const types = workspace.typeFilter;
+  if (!types) return usage;
+  const own = types.includes("compute.vm") ? "compute." : types.includes("storage.bucket") ? "storage." : null;
+  return usage.filter(u => u.metric === "resources.total" || (own && u.metric.startsWith(own)));
+}
+
+function renderQuotas(allUsage) {
+  const usage = quotasForPage(allUsage);
   const line = document.getElementById("quota-line");
   line.hidden = usage.length === 0;
-  line.replaceChildren(document.createTextNode("Organization quota: "));
+  line.replaceChildren(document.createTextNode("Used of your organization's limits: "));
   usage.forEach((u, i) => {
     const [label, unit] = QUOTA_LABELS[u.metric] || [u.metric, ""];
     const part = document.createElement("span");
@@ -685,6 +804,15 @@ function renderQuotas(usage) {
     if (i > 0) line.append(document.createTextNode(" · "));
     line.append(part);
   });
+}
+
+/** The form names the one kind a page creates; the overview and networking offer several. */
+function nameResourceForm() {
+  const offered = (workspace.types || []).filter(t => inFilter(t.type));
+  document.getElementById("resource-type-field").hidden = offered.length === 1;
+  const single = offered.length === 1 ? offered[0].type : null;
+  document.getElementById("resource-name").placeholder = single === "storage.bucket" ? "shared-files" : single ? "web-1" : "my-resource";
+  setText("resource-form-title", "New " + (offered.length === 1 ? offered[0].displayName.toLowerCase() : "resource"));
 }
 
 async function loadResources() {
@@ -738,6 +866,14 @@ async function loadCatalogue() {
   renderTypeOptions();
 }
 
+const FIELD_LABELS = { readRole: "Who may see and download files", writeRole: "Who may upload and delete files",
+  source: "From or to which addresses (0.0.0.0/0 means anywhere)", network: "Virtual network" };
+
+function choiceLabel(field, value) {
+  if (field.name === "readRole" || field.name === "writeRole") return value === "OWNER" ? "Owners only" : plain(value) + "s and up";
+  return { ingress: "Incoming", egress: "Outgoing", allow: "Allow", deny: "Deny", all: "All" }[value] || value;
+}
+
 /** The create form offers only the types of the current page (all of them on the overview). */
 function renderTypeOptions() {
   const select = document.getElementById("resource-type");
@@ -746,6 +882,7 @@ function renderTypeOptions() {
     const provider = providerForType(t.type);
     return option(t.type, t.displayName + (provider && provider.simulated ? " (simulated)" : ""));
   }));
+  nameResourceForm();
   renderTypeFields();
 }
 
@@ -762,12 +899,12 @@ function renderTypeFields() {
     const id = "spec-" + f.name;
     const label = document.createElement("label");
     label.htmlFor = id;
-    label.textContent = f.description;
+    label.textContent = FIELD_LABELS[f.name] || f.description;
     let input;
     if (f.kind === "CHOICE") {
       input = document.createElement("select");
       if (f.defaultValue == null) input.append(option("", "Choose…"));
-      f.choices.forEach(c => input.append(option(c, c)));
+      f.choices.forEach(c => input.append(option(c, choiceLabel(f, c))));
       if (f.defaultValue != null) input.value = f.defaultValue;
     } else if (f.kind === "BOOLEAN") {
       wrap.className = "field check";
@@ -842,6 +979,8 @@ async function createResource(event) {
     }
     delete form.dataset.body;
     delete form.dataset.key;
+    const created = await response.json();
+    notify(created.state === "AWAITING_APPROVAL" ? created.name + " waits for an admin's approval." : created.name + " is being created" + (created.simulated ? " (simulated)." : "."));
     form.elements.namedItem("resourceName").value = "";
     await loadResources();
   } catch (error) {
@@ -856,6 +995,8 @@ async function deleteResource(resource) {
   const response = await apiFetch(resourcesPath() + "/" + resource.id, { method: "DELETE" });
   if (!response.ok) {
     document.getElementById("resource-form-error").textContent = await problemText(response);
+  } else {
+    notify(resource.name + " is being deleted.");
   }
   await loadResources();
 }
@@ -882,6 +1023,7 @@ async function createProject(event) {
     }
     const project = await response.json();
     form.reset();
+    notify("Project " + project.name + " created.");
     await loadProjects(project.id);
   } finally {
     submit.disabled = false;
@@ -914,6 +1056,7 @@ async function submitRename(event) {
       return;
     }
     document.getElementById("rename-dialog").close();
+    notify("Renamed.");
     await loadSignedInView();
   } catch (error) {
     // The page's own message would be hidden behind the dialog.
@@ -938,7 +1081,7 @@ async function loadMyInvitations() {
     title.textContent = i.organizationName;
     const meta = document.createElement("span");
     meta.className = "slug";
-    fillMeta(meta, [i.organizationSlug, "role " + i.role, i.invitedBy ? "invited by " + i.invitedBy : null, ["expires ", timeNode(i.expiresAt)]]);
+    fillMeta(meta, [i.organizationSlug, "as " + plain(i.role).toLowerCase(), i.invitedBy ? "invited by " + i.invitedBy : null, ["expires ", timeNode(i.expiresAt)]]);
     name.append(title, meta);
     const actions = document.createElement("span");
     actions.className = "actions";
@@ -957,6 +1100,7 @@ async function answerInvitation(invitation, action) {
   if (action === "decline" && !window.confirm("Decline the invitation to " + invitation.organizationName + "?")) return;
   const response = await apiFetch("/api/v1/me/invitations/" + invitation.id + "/" + action, { method: "POST" });
   setText("my-invitation-error", response.ok ? "" : await problemText(response));
+  if (response.ok) notify(action === "accept" ? "You joined " + invitation.organizationName + "." : "Invitation declined.");
   if (response.ok && action === "accept") {
     workspace.orgId = (await response.json()).id;
     workspace.projectId = null;
@@ -967,6 +1111,10 @@ async function answerInvitation(invitation, action) {
 }
 
 function bindWorkspace() {
+  bindFormToggle("org");
+  bindFormToggle("project");
+  suggestSlug("org-name", "org-slug");
+  suggestSlug("project-name", "project-slug");
   document.getElementById("rename-form").addEventListener("submit", submitRename);
   document.getElementById("rename-cancel").addEventListener("click", () => document.getElementById("rename-dialog").close());
   document.getElementById("project-rename").addEventListener("click", () => {
@@ -1000,6 +1148,13 @@ function serviceAccountsPath() {
   return "/api/v1/organizations/" + workspace.orgId + "/service-accounts";
 }
 
+function emptyNote(text) {
+  const note = document.createElement("p");
+  note.className = "empty-note";
+  note.textContent = text;
+  return note;
+}
+
 function mutedItem(text) {
   const item = document.createElement("li");
   item.className = "muted";
@@ -1011,7 +1166,7 @@ function mutedItem(text) {
 function stateChip(state) {
   const chip = document.createElement("span");
   chip.className = "state state-" + state;
-  chip.textContent = state;
+  chip.textContent = plain(state);
   return chip;
 }
 
@@ -1080,7 +1235,7 @@ function renderServiceAccounts() {
     title.textContent = a.name;
     const meta = document.createElement("span");
     meta.className = "slug";
-    fillMeta(meta, [a.role || "no role", a.description, ["created ", timeNode(a.createdAt)],
+    fillMeta(meta, [a.role ? plain(a.role) : "no role", a.description, ["created ", timeNode(a.createdAt)],
       a.disabledAt ? ["disabled ", timeNode(a.disabledAt)] : null]);
     name.append(title, meta);
     item.append(name, stateChip(a.state));
@@ -1094,6 +1249,7 @@ function renderServiceAccounts() {
     if (a.state === "ACTIVE") {
       const disable = button("Disable", () => disableServiceAccount(a), true);
       disable.setAttribute("aria-label", "Disable " + a.name);
+      disable.classList.add("danger");
       actions.append(disable);
     }
     item.append(actions);
@@ -1145,6 +1301,7 @@ async function loadApiKeys() {
     if (k.state === "ACTIVE") {
       const revoke = button("Revoke", () => revokeApiKey(account, k), true);
       revoke.setAttribute("aria-label", "Revoke key " + k.name);
+      revoke.classList.add("danger");
       item.append(revoke);
     }
     return item;
@@ -1175,6 +1332,7 @@ async function createServiceAccount(event) {
     }
     const created = await response.json();
     form.reset();
+    notify("Service account " + created.name + " created. Create a key for it next.");
     serviceAccounts.accountId = created.id;
     await loadServiceAccounts();
   } finally {
@@ -1187,6 +1345,8 @@ async function disableServiceAccount(account) {
   const response = await apiFetch(serviceAccountsPath() + "/" + account.id, { method: "DELETE" });
   if (!response.ok) {
     document.getElementById("sa-form-error").textContent = await problemText(response);
+  } else {
+    notify(account.name + " disabled.");
   }
   await loadServiceAccounts();
 }
@@ -1229,21 +1389,42 @@ async function revokeApiKey(account, key) {
   const response = await apiFetch(serviceAccountsPath() + "/" + account.id + "/keys/" + key.id, { method: "DELETE" });
   if (!response.ok) {
     document.getElementById("sa-key-form-error").textContent = await problemText(response);
+  } else {
+    notify("Key " + key.name + " revoked.");
   }
   await loadApiKeys();
 }
 
-async function copySecret() {
-  const value = document.getElementById("sa-secret-value").textContent;
-  const copyButton = document.getElementById("sa-secret-copy");
+async function copyFrom(source, copyButton) {
   try {
-    await navigator.clipboard.writeText(value);
+    await navigator.clipboard.writeText(source.textContent);
     copyButton.textContent = "Copied";
   } catch (error) {
     // Clipboard blocked: select the text so the user can copy it by hand.
-    window.getSelection().selectAllChildren(document.getElementById("sa-secret-value"));
+    window.getSelection().selectAllChildren(source);
     copyButton.textContent = "Selected: copy it by hand";
   }
+}
+
+function copySecret() {
+  return copyFrom(document.getElementById("sa-secret-value"), document.getElementById("sa-secret-copy"));
+}
+
+/** A long id or checksum behind "Details", so that touch, keyboard and screen reader users reach it too. */
+function idDetails(subject, name, value) {
+  const details = document.createElement("details");
+  details.className = "id-details";
+  const summary = document.createElement("summary");
+  summary.textContent = "Details";
+  summary.setAttribute("aria-label", "Details of " + subject);
+  const label = document.createElement("span");
+  label.textContent = name;
+  const code = document.createElement("code");
+  code.textContent = value;
+  const copy = button("Copy", () => copyFrom(code, copy), true);
+  copy.classList.add("neutral");
+  details.append(summary, label, code, copy);
+  return details;
 }
 
 function bindServiceAccounts() {
@@ -1300,7 +1481,11 @@ async function createOrganization(event) {
       errorBox.textContent = problem.detail || problem.title || ("Request failed (" + response.status + ")");
       return;
     }
+    const created = await response.json();
     form.reset();
+    workspace.orgId = created.id; // continue in the new organization
+    workspace.projectId = null;
+    notify("Organization " + created.name + " created.");
     await loadSignedInView();
   } finally {
     submit.disabled = false;
@@ -1384,17 +1569,17 @@ async function initAuth() {
 
 /* ---------- Navigation: one page per platform service (hash routes, so tokens stay in memory) ---------- */
 
-const PAGES = ["overview", "iam", "compute", "storage", "network", "monitoring", "settings"];
+const PAGES = ["overview", "iam", "compute", "storage", "network", "monitoring", "usage", "settings"];
 const PAGE_TITLES = {
   overview: "Platform overview", iam: "Identity & Access", compute: "Compute", storage: "Object Storage",
-  network: "Networking", monitoring: "Monitoring", settings: "Settings"
+  network: "Networking", monitoring: "Monitoring", usage: "Usage", settings: "Settings"
 };
 const NETWORK_TYPES = ["network.vpc", "network.subnet", "network.firewall-rule", "network.public-ip"];
 const WORKSPACE_VIEWS = {
-  overview: [null, "Projects & resources", "Choose an organization and a project, then create resources in it."],
-  compute: [["compute.vm"], "Instances", "Virtual machines of the selected project: create, start, stop, restart and delete them."],
-  network: [NETWORK_TYPES, "Networks, subnets, firewall rules and public IPs", "Networking resources of the selected project. A subnet, rule or IP needs an ACTIVE network first."],
-  storage: [["storage.bucket"], "Buckets", "Create and delete buckets of the selected project. Who may read and write is fixed when a bucket is created."]
+  overview: [null, "Projects & resources", "Everything in the selected project."],
+  compute: [["compute.vm"], "Virtual machines", "Machines of the selected project."],
+  network: [NETWORK_TYPES, "Networks, subnets, firewall rules and public IPs", "Create a virtual network first; subnets, rules and addresses belong to one."],
+  storage: [["storage.bucket"], "Buckets", "Buckets hold files. Who may see and change them is fixed when a bucket is created."]
 };
 
 function parseRoute() {
@@ -1414,7 +1599,7 @@ function signedIn() {
 
 /** Sections loaded per page; hidden until their data arrives (and on sign-out). */
 const PAGE_SECTIONS = ["storage-section", "bucket-section", "instance-section", "iam-overview", "iam-users", "iam-roles",
-  "iam-policies", "iam-audit", "monitoring-section", "settings-section", "iam-admin-note"];
+  "iam-policies", "iam-audit", "monitoring-section", "usage-section", "settings-section", "iam-admin-note"];
 
 function hidePageSections() {
   PAGE_SECTIONS.forEach(id => { document.getElementById(id).hidden = true; });
@@ -1440,6 +1625,7 @@ async function applyRoute(refresh) {
   document.title = PAGE_TITLES[route.page] + " · ASAA Cloud Console";
   if (document.body.classList.contains("nav-open")) setNavigation(false);
   document.getElementById("signin-needed").hidden = signedIn() || !auth.config;
+  document.getElementById("signin-needed-button").hidden = !(auth.config && auth.config.authEnabled);
   const orgNeeded = signedIn() && !!workspace.me && !currentOrg() && route.key !== "iam/roles";
   document.getElementById("org-needed").hidden = !orgNeeded;
   if (orgNeeded) {
@@ -1462,6 +1648,8 @@ async function loadPage(route, refresh) {
     setText("ws-desc", view[2]);
     if (filterChanged) renderTypeOptions();
     if (filterChanged || refresh) await loadResources();
+    // The person opened another page meanwhile: that page has loaded its own sections, so leave them alone.
+    if (route !== currentRoute) return;
   }
   hidePageSections();
   try {
@@ -1471,6 +1659,7 @@ async function loadPage(route, refresh) {
     else if (route.key === "compute/instance" && route.id) await loadInstance(route.id);
     else if (route.page === "iam") await loadIam(route);
     else if (route.page === "monitoring") await loadMonitoring();
+    else if (route.page === "usage") await loadUsage();
     else if (route.page === "settings") await loadSettings();
   } catch (error) {
     console.error(error);
@@ -1508,13 +1697,23 @@ function orgPath() {
 
 function cell(text, className) {
   const td = document.createElement("td");
+  td.setAttribute("role", "cell");
   td.append(text == null ? "–" : text instanceof Node ? text : String(text));
   if (className) td.className = className;
   return td;
 }
 
+/** Fills a table; each cell carries its column name, which the stacked phone layout shows instead of the header. */
+function fillTable(id, rows) {
+  const table = document.getElementById(id);
+  const heads = [...table.querySelectorAll("thead th")].map(th => th.textContent);
+  rows.forEach(tr => [...tr.cells].forEach((td, i) => { if (tr.cells.length > 1) td.dataset.label = heads[i]; }));
+  table.tBodies[0].replaceChildren(...rows);
+}
+
 function row(...cells) {
   const tr = document.createElement("tr");
+  tr.setAttribute("role", "row");
   tr.append(...cells);
   return tr;
 }
@@ -1559,7 +1758,9 @@ function formatMs(ms) {
 
 // Times are shown in the browser's own time zone, with the zone named; the tooltip gives UTC, as the API and exports do.
 const DATE_TIME = new Intl.DateTimeFormat([], { year: "numeric", month: "short", day: "numeric",
-  hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short" });
+  hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+const DAY = new Intl.DateTimeFormat([], { year: "numeric", month: "short", day: "numeric" });
+const TIME_OF_DAY = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short" });
 
 function utcText(value) {
   return new Date(value).toISOString().slice(0, 19).replace("T", " ") + " UTC";
@@ -1583,6 +1784,14 @@ function fillMeta(element, parts) {
 
 const storage = { usage: null, bucket: null, prefix: "" };
 
+function files(count) {
+  return count + " file" + (count === 1 ? "" : "s");
+}
+
+function storageMeter(u) {
+  return limitMeter("File storage", u.usedBytes, u.limitBytes, formatBytes(u.usedBytes) + " of " + formatBytes(u.limitBytes) + " used");
+}
+
 function bucketsPath() {
   return projectsPath() + "/" + workspace.projectId + "/buckets";
 }
@@ -1595,11 +1804,11 @@ async function loadStorage() {
   const line = document.getElementById("storage-usage-line");
   if (storage.usage) {
     const u = storage.usage;
-    line.textContent = "Organization storage: " + formatBytes(u.usedBytes) + " of " + formatBytes(u.limitBytes)
-      + " in " + u.objectCount + " object" + (u.objectCount === 1 ? "" : "s") + " · at most " + formatBytes(u.maxObjectBytes)
-      + " per object · backend: " + u.backend + (u.persistent ? " (persistent)" : " (not persistent)");
-    line.classList.toggle("full", u.usedBytes >= u.limitBytes);
+    line.textContent = files(u.objectCount) + " · one file may be up to " + formatBytes(u.maxObjectBytes)
+      + " · storage: " + u.backend + (u.persistent ? "" : " (not permanent)");
+    document.getElementById("storage-meter").replaceChildren(storageMeter(u));
   } else {
+    document.getElementById("storage-meter").replaceChildren();
     line.textContent = await problemText(usageResponse);
   }
   const list = document.getElementById("bucket-list");
@@ -1623,14 +1832,20 @@ async function loadStorage() {
     const name = document.createElement("span");
     name.className = "org-name";
     const title = document.createElement("span");
-    title.textContent = b.name;
+    if (b.state === "ACTIVE") {
+      const link = document.createElement("a");
+      link.href = "#/storage/bucket/" + b.id;
+      link.textContent = b.name;
+      link.setAttribute("aria-label", "Open bucket " + b.name + ", " + files(b.objectCount));
+      title.append(link);
+    } else {
+      title.textContent = b.name + " (" + plain(b.state).toLowerCase() + ")";
+    }
     const meta = document.createElement("span");
     meta.className = "slug";
-    meta.textContent = b.objectCount + " object" + (b.objectCount === 1 ? "" : "s") + " · " + formatBytes(b.sizeBytes)
-      + " · read: " + b.readRole + "+ · write: " + b.writeRole + "+";
+    meta.textContent = files(b.objectCount) + " · " + formatBytes(b.sizeBytes);
     name.append(title, meta);
-    item.append(name, stateChip(b.state));
-    if (b.state === "ACTIVE") item.append(routeLink("Open", "#/storage/bucket/" + b.id, "Open bucket " + b.name));
+    item.append(name);
     return item;
   }));
 }
@@ -1646,21 +1861,20 @@ async function loadBucket(bucketId) {
     setText("bucket-title", "Bucket");
     setText("bucket-meta", await problemText(response));
     document.getElementById("upload-form").hidden = true;
-    document.getElementById("object-list").replaceChildren();
+    document.getElementById("object-list").replaceChildren(mutedItem("Choose a bucket from the list of all buckets."));
     return;
   }
   const bucket = await response.json();
   storage.bucket = bucket;
   setText("bucket-title", bucket.name);
-  setText("bucket-meta", bucket.objectCount + " object" + (bucket.objectCount === 1 ? "" : "s") + " · "
-    + formatBytes(bucket.sizeBytes) + " · read: " + bucket.readRole + "+ · write: " + bucket.writeRole + "+");
+  setText("bucket-meta", files(bucket.objectCount) + " · " + formatBytes(bucket.sizeBytes) + " · " + bucketAccess(bucket.readRole, bucket.writeRole));
   const canUpload = roleAtLeast(bucket.writeRole) && bucket.state === "ACTIVE";
   document.getElementById("upload-form").hidden = !canUpload;
   if (!storage.usage) {
     const usage = await apiFetch(orgPath() + "/storage/usage");
     storage.usage = usage.ok ? await usage.json() : null;
   }
-  setText("upload-limit", storage.usage ? "At most " + formatBytes(storage.usage.maxObjectBytes) + " per object." : "");
+  setText("upload-limit", storage.usage ? "Up to " + formatBytes(storage.usage.maxObjectBytes) + "." : "");
   await loadObjects();
 }
 
@@ -1669,7 +1883,7 @@ async function loadObjects() {
   const list = document.getElementById("object-list");
   if (!bucket) return;
   if (!roleAtLeast(bucket.readRole)) {
-    list.replaceChildren(mutedItem("Your role cannot list this bucket's objects (it needs " + bucket.readRole + " or higher)."));
+    list.replaceChildren(mutedItem("Your role cannot see this bucket's files. Only " + roleAndUp(bucket.readRole) + " can."));
     return;
   }
   const params = new URLSearchParams({ limit: "200" });
@@ -1681,7 +1895,7 @@ async function loadObjects() {
   }
   const objects = await response.json();
   if (objects.length === 0) {
-    list.replaceChildren(mutedItem(storage.prefix ? "No objects start with that prefix." : "This bucket is empty."));
+    list.replaceChildren(mutedItem(storage.prefix ? "No file path starts with that text." : "This bucket is empty." + (roleAtLeast(bucket.writeRole) ? " Upload the first file above." : "")));
     return;
   }
   const canWriteBucket = roleAtLeast(bucket.writeRole);
@@ -1694,8 +1908,8 @@ async function loadObjects() {
     title.textContent = o.key;
     const meta = document.createElement("span");
     meta.className = "slug";
-    fillMeta(meta, [formatBytes(o.sizeBytes), o.contentType, ["updated ", timeNode(o.updatedAt)], "sha256 " + o.sha256.slice(0, 12) + "…"]);
-    name.append(title, meta);
+    fillMeta(meta, [formatBytes(o.sizeBytes), o.contentType, ["updated ", timeNode(o.updatedAt)]]);
+    name.append(title, meta, idDetails(o.key, "SHA-256 checksum", o.sha256));
     const actions = document.createElement("span");
     actions.className = "actions";
     const download = button("Download", () => downloadObject(o), true);
@@ -1708,6 +1922,7 @@ async function loadObjects() {
     if (canWriteBucket) {
       const remove = button("Delete", () => deleteObject(o), true);
       remove.setAttribute("aria-label", "Delete " + o.key);
+      remove.classList.add("danger");
       actions.append(remove);
     }
     item.append(name, actions);
@@ -1751,8 +1966,9 @@ async function shareObject(object) {
 async function deleteObject(object) {
   if (!window.confirm("Delete " + object.key + "? This cannot be undone, and share links to it stop working.")) return;
   const response = await apiFetch(bucketsPath() + "/" + storage.bucket.id + "/objects/" + object.id, { method: "DELETE" });
-  if (!response.ok) document.getElementById("object-error").textContent = await problemText(response);
+  if (response.ok) notify(object.key + " deleted.");
   await loadBucket(storage.bucket.id);
+  if (!response.ok) document.getElementById("object-error").textContent = await problemText(response);
 }
 
 async function uploadObject(event) {
@@ -1783,6 +1999,7 @@ async function uploadObject(event) {
     }
     form.reset();
     storage.usage = null;
+    notify(key + " uploaded.");
     await loadBucket(storage.bucket.id);
   } catch (error) {
     errorBox.textContent = "Network error: the upload did not finish. Try again.";
@@ -1804,16 +2021,8 @@ function bindStorage() {
     loadObjects();
   });
   document.getElementById("link-done").addEventListener("click", closeShareLink);
-  document.getElementById("link-copy").addEventListener("click", async () => {
-    const value = document.getElementById("link-value").textContent;
-    try {
-      await navigator.clipboard.writeText(value);
-      document.getElementById("link-copy").textContent = "Copied";
-    } catch (error) {
-      window.getSelection().selectAllChildren(document.getElementById("link-value"));
-      document.getElementById("link-copy").textContent = "Selected: copy it by hand";
-    }
-  });
+  document.getElementById("link-copy").addEventListener("click", event =>
+    copyFrom(document.getElementById("link-value"), event.currentTarget));
 }
 
 /* ---------- Compute instance details ---------- */
@@ -1826,20 +2035,21 @@ async function loadInstance(resourceId) {
   const facts = document.getElementById("instance-facts");
   const actions = document.getElementById("instance-actions");
   if (!response.ok) {
-    setText("instance-title", "Instance");
+    setText("instance-title", "Virtual machine");
     setText("instance-meta", await problemText(response));
     facts.replaceChildren();
     actions.replaceChildren();
-    document.getElementById("instance-ops").replaceChildren();
+    document.getElementById("instance-ops").replaceChildren(mutedItem("Choose a machine from the list of all virtual machines."));
     return;
   }
   const r = await response.json();
   setText("instance-title", r.name);
   document.getElementById("instance-meta").replaceChildren("Created ", timeNode(r.createdAt), " by " + memberLabel(r.createdBy));
   document.getElementById("instance-sim").hidden = !r.simulated;
-  facts.replaceChildren(kv("State", r.state), kv("Power", r.powerState), kv("Provider", r.provider + (r.simulated ? " (simulated)" : "")),
-    kv("Image", r.spec.image), kv("vCPUs", r.spec.vcpus), kv("Memory", r.spec.memoryGb + " GiB"), kv("Boot disk", r.spec.diskGb + " GiB"),
-    kv("Provider id", r.providerResourceId), kv("Last error", r.failureReason));
+  facts.replaceChildren(kv("State", plain(r.state)), kv("Power", plain(r.powerState) + (r.simulated ? " (simulated)" : "")),
+    kv("Operating system", r.spec.image), kv("vCPUs", r.spec.vcpus), kv("Memory", r.spec.memoryGb + " GiB"), kv("Boot disk", r.spec.diskGb + " GiB"),
+    kv("Provider", r.provider + (r.simulated ? " (simulated)" : "")), kv("Provider id", r.providerResourceId),
+    ...(r.failureReason ? [kv("Last error", r.failureReason)] : []));
   const reload = () => loadInstance(resourceId);
   const buttons = [];
   if (canWrite() && !r.activeOperation && r.state === "ACTIVE") buttons.push(...powerActions(r, reload));
@@ -1851,8 +2061,10 @@ async function loadInstance(resourceId) {
         document.getElementById("instance-error").textContent = await problemText(del);
         return;
       }
+      notify(r.name + " is being deleted.");
       window.location.hash = "#/compute";
     }, true);
+    remove.classList.add("danger");
     remove.setAttribute("aria-label", "Delete " + r.name);
     buttons.push(remove);
   }
@@ -1866,10 +2078,10 @@ async function loadInstance(resourceId) {
       const name = document.createElement("span");
       name.className = "org-name";
       const title = document.createElement("span");
-      title.textContent = o.kind;
+      title.textContent = plain(o.kind);
       const meta = document.createElement("span");
       meta.className = "slug";
-      fillMeta(meta, [[timeNode(o.createdAt)], "attempts " + o.attempts, o.lastError]);
+      fillMeta(meta, [[timeNode(o.createdAt)], o.attempts > 1 ? o.attempts + " attempts" : null, o.lastError]);
       name.append(title, meta);
       item.append(name, stateChip(o.state));
       return item;
@@ -1887,7 +2099,7 @@ async function loadIam(route) {
   const admin = roleAtLeast("ADMIN");
   if (route.key === "iam") {
     document.getElementById("iam-overview").hidden = false;
-    setText("iam-role", myRole());
+    setText("iam-role", plain(myRole()));
     const members = await apiFetch(orgPath() + "/members");
     setText("iam-members", members.ok ? String((await members.json()).length) : "–");
     if (admin) {
@@ -1936,8 +2148,8 @@ async function loadMembersPage() {
     title.textContent = (m.displayName || m.email || "Unnamed user") + (workspace.me && m.userId === workspace.me.id ? " (you)" : "");
     const meta = document.createElement("span");
     meta.className = "slug";
-    meta.textContent = [m.email, m.userId].filter(Boolean).join(" · ");
-    name.append(title, meta);
+    meta.textContent = m.email || "No email on file";
+    name.append(title, meta, idDetails(m.email || m.displayName || "unnamed user", "User id", m.userId));
     item.append(name);
     const self = workspace.me && m.userId === workspace.me.id;
     const ownerOnly = m.role === "OWNER" && myRole() !== "OWNER";
@@ -1947,13 +2159,14 @@ async function loadMembersPage() {
       select.setAttribute("aria-label", "Role of " + (m.email || m.userId));
       ["VIEWER", "MEMBER", "ADMIN", "OWNER"].forEach(role => {
         if (role === "OWNER" && myRole() !== "OWNER") return;
-        select.append(option(role, role));
+        select.append(option(role, plain(role)));
       });
       select.value = m.role;
       select.addEventListener("change", () => setMemberRole(m.userId, select.value, m.role));
       const label = m.email || m.displayName || m.userId;
       const remove = button("Remove", () => removeMember(m.userId, label), true);
       remove.setAttribute("aria-label", "Remove " + label);
+      remove.classList.add("danger");
       const actions = document.createElement("span");
       actions.className = "actions";
       actions.append(select, remove);
@@ -1961,7 +2174,7 @@ async function loadMembersPage() {
     } else {
       const role = document.createElement("span");
       role.className = "role";
-      role.textContent = m.role;
+      role.textContent = plain(m.role);
       item.append(role);
     }
     return item;
@@ -1977,7 +2190,7 @@ async function loadInvitations() {
   }
   const invitations = await response.json();
   if (invitations.length === 0) {
-    list.replaceChildren(mutedItem("No invitations yet."));
+    list.replaceChildren(mutedItem("No invitations yet. Invite someone with the form above."));
     return;
   }
   list.replaceChildren(...invitations.map(i => {
@@ -1988,7 +2201,7 @@ async function loadInvitations() {
     title.textContent = i.email;
     const meta = document.createElement("span");
     meta.className = "slug";
-    fillMeta(meta, ["role " + i.role, ["invited ", timeNode(i.createdAt)],
+    fillMeta(meta, ["as " + plain(i.role).toLowerCase(), ["invited ", timeNode(i.createdAt)],
       ["PENDING", "EXPIRED"].includes(i.state) ? [i.state === "EXPIRED" ? "expired " : "expires ", timeNode(i.expiresAt)] : null]);
     name.append(title, meta);
     item.append(name, stateChip(i.state));
@@ -2029,6 +2242,7 @@ async function inviteMember(event) {
 async function withdrawInvitation(invitation) {
   if (!window.confirm("Withdraw the invitation for " + invitation.email + "?")) return;
   const response = await apiFetch(orgPath() + "/invitations/" + invitation.id, { method: "DELETE" });
+  if (response.ok) notify("Invitation withdrawn.");
   setText("invite-error", response.ok ? "" : await problemText(response));
   await loadInvitations();
 }
@@ -2036,14 +2250,15 @@ async function withdrawInvitation(invitation) {
 async function setMemberRole(userId, role, previous) {
   const errorBox = document.getElementById("member-form-error");
   errorBox.textContent = "";
-  if (role !== previous && !window.confirm("Change this member's role from " + previous + " to " + role + "?")) {
+  if (role !== previous && !window.confirm("Change this member's role from " + plain(previous) + " to " + plain(role) + "?")) {
     await loadMembersPage();
     return;
   }
   const response = await apiFetch(orgPath() + "/members/" + encodeURIComponent(userId), {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role })
   });
-  if (!response.ok) errorBox.textContent = await problemText(response);
+  if (response.ok) notify("Role changed to " + plain(role) + ".");
+  else errorBox.textContent = await problemText(response);
   await loadMembersPage();
 }
 
@@ -2051,6 +2266,7 @@ async function removeMember(userId, label) {
   if (!window.confirm("Remove " + label + " from this organization? They lose access at once.")) return;
   const response = await apiFetch(orgPath() + "/members/" + encodeURIComponent(userId), { method: "DELETE" });
   document.getElementById("member-form-error").textContent = response.ok ? "" : await problemText(response);
+  if (response.ok) notify(label + " removed.");
   await loadMembersPage();
 }
 
@@ -2073,7 +2289,18 @@ async function addMember(event) {
     return;
   }
   form.reset();
+  notify("Member added.");
   await loadMembersPage();
+}
+
+/** Plain words with the API's own code underneath, so it can still be matched with exports and the CLI. */
+function withCode(text, code) {
+  const wrap = document.createElement("span");
+  wrap.className = "with-code";
+  const small = document.createElement("code");
+  small.textContent = code;
+  wrap.append(text, small);
+  return wrap;
 }
 
 async function loadRoles() {
@@ -2089,10 +2316,10 @@ async function loadRoles() {
     const name = document.createElement("span");
     name.className = "org-name";
     const title = document.createElement("span");
-    title.textContent = r.role;
+    title.textContent = plain(r.role);
     const meta = document.createElement("span");
     meta.className = "slug";
-    meta.textContent = r.description;
+    meta.textContent = plainRoles(r.description);
     name.append(title, meta);
     item.append(name);
     if (r.role === myRole()) {
@@ -2103,51 +2330,216 @@ async function loadRoles() {
     }
     return item;
   }));
-  document.querySelector("#permission-table tbody").replaceChildren(...model.permissions.map(p => row(
-    cell(p.action, "mono"), cell(p.service), cell(p.minimumRole),
-    cell([p.description, p.peopleOnly ? "people only, not service accounts" : null,
-      p.scope === "BUCKET" ? "also the bucket's own rule" : null].filter(Boolean).join(" · ")))));
+  fillTable("permission-table", model.permissions.map(p => row(
+    cell(withCode(plainRoles(p.description), p.action)), cell(plain(p.minimumRole)),
+    cell([p.peopleOnly ? "People only, not service accounts" : null,
+      p.scope === "BUCKET" ? "Also follows the bucket's own rule" : null].filter(Boolean).join(" · ")), cell(plain(p.service)))));
+}
+
+/* The policy form covers every setting of the API's policy; the JSON editor below it edits the same document. */
+
+function checkRow(value, label, checked) {
+  const wrap = document.createElement("label");
+  wrap.className = "check-row";
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.value = value;
+  input.checked = checked;
+  const text = document.createElement("span");
+  text.textContent = label;
+  wrap.append(input, text);
+  return wrap;
+}
+
+/** Offers what the catalogue knows plus anything the stored policy already names, so saving never drops a value. */
+function fillChecks(id, known, chosen, labelOf, allWhenNull) {
+  const values = [...new Set([...known, ...(chosen || [])])];
+  document.getElementById(id).replaceChildren(...values.map(v => checkRow(v, labelOf(v), chosen ? chosen.includes(v) : allWhenNull)));
+}
+
+function checkedValues(id) {
+  const boxes = [...document.querySelectorAll("#" + id + " input")];
+  return { values: boxes.filter(b => b.checked).map(b => b.value), all: boxes.every(b => b.checked) };
+}
+
+function numberOrNull(id) {
+  const value = document.getElementById(id).value;
+  return value === "" ? null : Number(value);
+}
+
+function showApprovalChoices() {
+  document.getElementById("policy-some").hidden = document.getElementById("policy-always").checked;
+}
+
+function fillPolicyForm(policy) {
+  const types = (workspace.types || []).map(t => t.type);
+  const vm = (workspace.types || []).find(t => t.type === "compute.vm");
+  const images = vm ? vm.fields.find(f => f.name === "image").choices : [];
+  const approval = policy.approval || {};
+  const put = (id, value) => { document.getElementById(id).value = value == null ? "" : value; };
+  fillChecks("policy-types", types, policy.allowedTypes, typeLabel, true);
+  fillChecks("policy-images", images, policy.allowedImages, v => v, true);
+  fillChecks("policy-approval-types", types, approval.types, typeLabel, false);
+  put("policy-max-vcpus", policy.maxVcpusPerVm);
+  put("policy-max-memory", policy.maxMemoryGbPerVm);
+  put("policy-approval-vcpus", approval.vcpusAbove);
+  put("policy-approval-memory", approval.memoryGbAbove);
+  put("policy-ttl", policy.approvalTtlHours);
+  document.getElementById("policy-always").checked = !!approval.always;
+  showApprovalChoices();
+}
+
+/** The form as the API's policy document; settings left open are not sent. */
+function readPolicyForm() {
+  const types = checkedValues("policy-types");
+  const images = checkedValues("policy-images");
+  const approval = {
+    always: document.getElementById("policy-always").checked,
+    types: checkedValues("policy-approval-types").values,
+    vcpusAbove: numberOrNull("policy-approval-vcpus"),
+    memoryGbAbove: numberOrNull("policy-approval-memory")
+  };
+  const needsApproval = approval.always || approval.types.length > 0 || approval.vcpusAbove !== null || approval.memoryGbAbove !== null;
+  const policy = {
+    allowedTypes: types.all ? null : types.values,
+    allowedImages: images.all ? null : images.values,
+    maxVcpusPerVm: numberOrNull("policy-max-vcpus"),
+    maxMemoryGbPerVm: numberOrNull("policy-max-memory"),
+    approval: needsApproval ? approval : null,
+    approvalTtlHours: numberOrNull("policy-ttl")
+  };
+  return withoutNulls(policy);
+}
+
+function withoutNulls(value) {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null)
+    .map(([k, v]) => [k, v && typeof v === "object" && !Array.isArray(v) ? withoutNulls(v) : v]));
 }
 
 async function loadPolicyPage() {
   document.getElementById("iam-policies").hidden = false;
+  await loadCatalogue();
   const response = await apiFetch(orgPath() + "/policy");
   const summary = document.getElementById("policy-summary");
-  const form = document.getElementById("policy-form");
+  const editors = [document.getElementById("policy-form"), document.getElementById("policy-advanced")];
   if (!response.ok) {
     summary.textContent = await problemText(response);
-    form.hidden = true;
+    editors.forEach(e => { e.hidden = true; });
     return;
   }
   const view = await response.json();
-  summary.replaceChildren(...(view.isDefault ? ["The default policy applies: every type is allowed and nothing needs an approval."]
-    : ["Custom policy, last changed ", timeNode(view.updatedAt), " by " + memberLabel(view.updatedBy) + "."]),
-    roleAtLeast("ADMIN") ? "" : " Only admins can change it.");
-  form.hidden = !roleAtLeast("ADMIN");
-  const compact = Object.fromEntries(Object.entries(view.policy || {}).filter(([, v]) => v !== null));
-  document.getElementById("policy-json").value = JSON.stringify(compact, null, 2);
+  const admin = roleAtLeast("ADMIN");
+  summary.replaceChildren(...(view.isDefault ? ["The default policy applies: everything may be created and nothing needs an approval."]
+    : [policySentence(view.policy) === "no restrictions" ? "No restrictions: everything may be created and nothing needs an approval. Last changed "
+      : "Custom policy, last changed ", timeNode(view.updatedAt), " by " + memberLabel(view.updatedBy) + "."]));
+  if (!admin) summary.append(" Only admins can change it.", ...(view.isDefault ? [] : [" Rules: " + policySentence(view.policy) + "."]));
+  editors.forEach(e => { e.hidden = !admin; });
+  setText("policy-error", "");
+  setText("policy-json-error", "");
+  fillPolicyForm(view.policy || {});
+  document.getElementById("policy-json").value = JSON.stringify(withoutNulls(view.policy || {}), null, 2);
 }
 
-async function savePolicy(event) {
-  event.preventDefault();
-  const errorBox = document.getElementById("policy-error");
-  errorBox.textContent = "";
-  let body;
-  try {
-    body = JSON.parse(document.getElementById("policy-json").value || "{}");
-  } catch (error) {
-    errorBox.textContent = "This is not valid JSON.";
-    return;
-  }
-  if (!window.confirm("Replace the organization's provisioning policy?")) return;
+/** Saves a whole policy; the entered values stay in place when the server refuses them. */
+async function putPolicy(policy, question, errorId) {
+  setText("policy-error", "");
+  setText("policy-json-error", "");
+  if (!window.confirm(question)) return;
   const response = await apiFetch(orgPath() + "/policy", {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(policy)
   });
   if (!response.ok) {
-    errorBox.textContent = await problemText(response);
+    setText(errorId, await problemText(response));
     return;
   }
+  notify("Access policy saved.");
   await loadPolicyPage();
+}
+
+function bindPolicy() {
+  document.getElementById("policy-always").addEventListener("change", showApprovalChoices);
+  document.getElementById("policy-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const policy = readPolicyForm();
+    const nothing = policy.allowedTypes && policy.allowedTypes.length === 0;
+    return putPolicy(policy, nothing ? "Every kind is unticked, so nobody can create anything. Save this policy?"
+      : "Save this policy? It applies to everything created from now on.", "policy-error");
+  });
+  document.getElementById("policy-reset").addEventListener("click", () =>
+    putPolicy({}, "Restore the default policy? Everything may then be created without an approval.", "policy-error"));
+  document.getElementById("policy-json-form").addEventListener("submit", event => {
+    event.preventDefault();
+    let policy;
+    try {
+      policy = JSON.parse(document.getElementById("policy-json").value || "{}");
+    } catch (error) {
+      setText("policy-json-error", "This is not valid JSON.");
+      return;
+    }
+    return putPolicy(policy, "Replace the whole policy with this JSON?", "policy-json-error");
+  });
+}
+
+const ACTION_LABELS = {
+  "api_key.create": "Created an API key", "api_key.revoke": "Revoked an API key",
+  "approval.approve": "Approved a request", "approval.expire": "Request expired", "approval.reject": "Rejected a request",
+  "approval.request": "Asked for approval", "approval.withdraw": "Withdrew a request", "audit.export": "Exported the audit log",
+  "invitation.accept": "Accepted an invitation", "invitation.create": "Invited someone", "invitation.decline": "Declined an invitation",
+  "invitation.withdraw": "Withdrew an invitation", "membership.remove": "Removed a member", "membership.set_role": "Set a member's role",
+  "operation.cancel": "Asked to cancel an operation", "operation.cancelled": "Operation cancelled", "operation.failed": "Operation failed",
+  "organization.create": "Created the organization", "organization.rename": "Renamed the organization", "policy.update": "Changed the access policy",
+  "project.create": "Created a project", "project.rename": "Renamed a project", "resource.create": "Asked to create a resource",
+  "resource.delete": "Asked to delete a resource", "resource.provisioned": "Resource created", "resource.deprovisioned": "Resource deleted",
+  "resource.start": "Asked to start a machine", "resource.stop": "Asked to stop a machine", "resource.restart": "Asked to restart a machine",
+  "resource.started": "Machine started", "resource.stopped": "Machine stopped", "resource.restarted": "Machine restarted",
+  "service_account.create": "Created a service account", "service_account.disable": "Disabled a service account",
+  "storage.object.put": "Uploaded a file", "storage.object.delete": "Deleted a file", "storage.object.sign": "Created a download link"
+};
+const UUID_IN_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+function plainRoles(text) {
+  return text.replace(/\b(OWNER|ADMIN|MEMBER|VIEWER)\b/g, role => role.toLowerCase());
+}
+
+function auditTime(value) {
+  const time = timeNode(value);
+  const day = document.createElement("span");
+  day.textContent = DAY.format(new Date(value));
+  const clock = document.createElement("span");
+  clock.textContent = TIME_OF_DAY.format(new Date(value));
+  time.className = "two-lines";
+  time.replaceChildren(day, " ", clock);
+  return time;
+}
+
+/** What the event was about: names where the console knows them, otherwise a short id; the full one is under "Details". */
+function auditTarget(event) {
+  const names = { ...workspace.members };
+  if (workspace.me) names[workspace.me.id] = "you";
+  workspace.organizations.forEach(o => { names[o.id] = o.name; });
+  (workspace.projects || []).forEach(p => { names[p.id] = p.name; });
+  serviceAccounts.accounts.forEach(a => { names[a.id] = a.name; });
+  const wrap = document.createElement("span");
+  wrap.className = "with-code";
+  const id = (event.targetId || "").replace(UUID_IN_TEXT, u => names[u] || u.slice(0, 8) + "…")
+    .replace(/ -> /, " to ");
+  const text = [plain(event.targetType).replace("Api key", "API key"), plainRoles(id)].filter(Boolean).join(" ");
+  wrap.append(text);
+  if (id !== (event.targetId || "")) wrap.append(idDetails(text, "Full id", event.targetId));
+  return wrap;
+}
+
+function auditOutcome(event) {
+  const wrap = document.createElement("span");
+  wrap.className = "with-code";
+  const chip = stateChip(event.action === "operation.failed" ? "FAILED" : event.outcome);
+  wrap.append(chip);
+  if (event.detail) {
+    const detail = document.createElement("span");
+    detail.textContent = plainRoles(event.detail);
+    wrap.append(detail);
+  }
+  return wrap;
 }
 
 async function loadAudit() {
@@ -2155,16 +2547,15 @@ async function loadAudit() {
   const errorBox = document.getElementById("audit-error");
   errorBox.textContent = "";
   const response = await apiFetch(orgPath() + "/audit-events?limit=100");
-  const body = document.querySelector("#audit-table tbody");
   if (!response.ok) {
-    body.replaceChildren();
+    fillTable("audit-table", []);
     errorBox.textContent = await problemText(response);
     return;
   }
   const events = await response.json();
-  body.replaceChildren(...events.map(e => row(cell(timeNode(e.occurredAt)), cell(e.actorUserId ? memberLabel(e.actorUserId) : "system"),
-    cell(e.action, "mono"), cell([e.targetType, e.targetId].filter(Boolean).join(" ")),
-    cell(e.outcome + (e.detail ? ": " + e.detail : ""), e.outcome === "DENIED" ? "denied" : null))));
+  fillTable("audit-table", events.map(e => row(cell(auditTime(e.occurredAt)), cell(e.actorUserId ? memberLabel(e.actorUserId) : "the platform"),
+    cell(withCode(ACTION_LABELS[e.action] || plain(e.action.replace(/\./g, " ")), e.action)), cell(auditTarget(e)),
+    cell(auditOutcome(e)))));
 }
 
 async function exportAudit() {
@@ -2189,49 +2580,107 @@ async function loadMonitoring() {
   const section = document.getElementById("monitoring-section");
   section.hidden = false;
   const response = await apiFetch("/api/v1/platform/monitoring");
-  const health = document.querySelector("#health-table tbody");
   if (!response.ok) {
-    health.replaceChildren(row(cell(await problemText(response))));
+    fillTable("health-table", [row(cell(await problemText(response)))]);
     return;
   }
   const m = await response.json();
   renderNavStatuses(m.services);
-  health.replaceChildren(...m.services.map(s => {
-    const status = document.createElement("td");
+  fillTable("health-table", m.services.map(s => {
+    const status = document.createElement("div");
+    status.className = "chips";
     status.append(statusPill(s.status));
     if (s.simulated) {
       const sim = document.createElement("span");
       sim.className = "sim";
       sim.textContent = "Simulated";
-      status.append(" ", sim);
+      status.append(sim);
     }
-    const checks = document.createElement("td");
-    checks.append(checkList(s.checks));
-    const name = document.createElement("td");
+    const checks = cell(checkList(s.checks));
     const link = document.createElement("a");
     link.href = SERVICE_ROUTES[s.id] || "#/";
     link.textContent = s.name;
-    name.append(link);
-    return row(name, status, checks);
+    return row(cell(link), cell(status), checks);
   }));
   const h = m.http;
   document.getElementById("http-stats").replaceChildren(
     statTile("API requests", h ? h.requests : null),
-    statTile("Server error rate", h && h.serverErrorRate != null ? (h.serverErrorRate * 100).toFixed(2) + " %" : null),
-    statTile("Client errors (4xx)", h ? h.clientErrors : null),
-    statTile("Mean latency", h ? formatMs(h.meanMs) : null),
-    statTile("Max latency (recent)", h ? formatMs(h.maxMs) : null));
-  document.querySelector("#endpoint-table tbody").replaceChildren(...(m.endpoints || []).map(e => row(
+    statTile("Requests that failed here", h && h.serverErrorRate != null ? (h.serverErrorRate * 100).toFixed(2) + " %" : null),
+    statTile("Requests refused (4xx)", h ? h.clientErrors : null),
+    statTile("Average response", h ? formatMs(h.meanMs) : null),
+    statTile("Slowest recent response", h ? formatMs(h.maxMs) : null));
+  fillTable("endpoint-table", (m.endpoints || []).map(e => row(
     cell(e.method + " " + e.uri, "mono"), cell(e.requests), cell(e.serverErrors), cell(formatMs(e.meanMs)), cell(formatMs(e.maxMs)))));
   const r = m.resources || {};
   const o = m.operations || {};
   document.getElementById("runtime-stats").replaceChildren(
-    statTile("Uptime", r.uptimeSeconds != null ? Math.floor(r.uptimeSeconds / 3600) + " h " + Math.floor((r.uptimeSeconds % 3600) / 60) + " min" : null),
-    statTile("DB connections", r.databaseConnectionsActive != null ? r.databaseConnectionsActive + " / " + r.databaseConnectionsMax : null),
-    statTile("Heap in use", r.heapUsedBytes != null ? formatBytes(r.heapUsedBytes) : null),
-    statTile("Operations queued", o.pending),
-    statTile("Operations running", o.running),
+    statTile("Running for", r.uptimeSeconds != null ? Math.floor(r.uptimeSeconds / 3600) + " h " + Math.floor((r.uptimeSeconds % 3600) / 60) + " min" : null),
+    statTile("Database connections", r.databaseConnectionsActive != null ? r.databaseConnectionsActive + " / " + r.databaseConnectionsMax : null),
+    statTile("Memory in use", r.heapUsedBytes != null ? formatBytes(r.heapUsedBytes) : null),
+    statTile("Tasks waiting", o.pending),
+    statTile("Tasks running", o.running),
     statTile("Provider retries", o.retries));
+}
+
+/* ---------- Usage (BIL-01): measured lifetime of resources, no prices ---------- */
+
+/** The chosen period; months are UTC months, as in the API. */
+function usageWindow(period) {
+  const now = new Date();
+  const month = offset => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1));
+  if (period === "month") return { from: month(0), to: now };
+  if (period === "last-month") return { from: month(-1), to: month(0) };
+  return { from: new Date(now.getTime() - Number(period) * 86400000), to: now };
+}
+
+function formatHours(seconds) {
+  const hours = seconds / 3600;
+  if (seconds > 0 && hours < 0.1) return "under 0.1";
+  return hours.toLocaleString([], { maximumFractionDigits: hours < 100 ? 1 : 0 });
+}
+
+async function loadUsage() {
+  const admin = roleAtLeast("ADMIN");
+  document.getElementById("iam-admin-note").hidden = admin || !currentOrg();
+  if (!admin) return;
+  document.getElementById("usage-section").hidden = false;
+  setText("usage-error", "");
+  const period = document.getElementById("usage-period").value;
+  const orgAtStart = workspace.orgId;
+  const range = usageWindow(period);
+  await loadCatalogue();
+  const response = await apiFetch(orgPath() + "/usage?" + new URLSearchParams({ from: range.from.toISOString(), to: range.to.toISOString() }));
+  // Another organization or period was chosen meanwhile: its own request fills the page.
+  if (workspace.orgId !== orgAtStart || document.getElementById("usage-period").value !== period) return;
+  const empty = document.getElementById("usage-empty");
+  const table = document.getElementById("usage-table-wrap");
+  if (!response.ok) {
+    document.getElementById("usage-stats").replaceChildren();
+    empty.hidden = true;
+    table.hidden = true;
+    setText("usage-error", await problemText(response));
+    return;
+  }
+  const report = await response.json();
+  const utcDay = value => new Intl.DateTimeFormat([], { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(value));
+  setText("usage-range", "How long each resource existed from " + utcDay(report.from) + " to " + utcDay(new Date(report.to).getTime() - 1)
+    + " (UTC). There are no prices and nothing is charged.");
+  document.getElementById("usage-stats").replaceChildren(
+    statTile("Resources", report.lines.reduce((sum, l) => sum + l.resources, 0)),
+    statTile("Real hours", formatHours(report.billableResourceSeconds)),
+    statTile("Simulated hours", formatHours(report.simulatedResourceSeconds)));
+  empty.hidden = report.lines.length > 0;
+  table.hidden = report.lines.length === 0;
+  empty.textContent = "Nothing existed in this period. A resource counts from the moment it is ready until it is deleted.";
+  const projects = Object.fromEntries((workspace.projects || []).map(p => [p.id, p.name]));
+  const lines = report.lines.slice().sort((a, b) => b.resourceSeconds - a.resourceSeconds);
+  fillTable("usage-table", lines.map(l => {
+    const kind = document.createElement("span");
+    kind.className = l.simulated ? "sim" : "";
+    kind.textContent = l.simulated ? "Simulated" : "Real";
+    return row(cell(projects[l.projectId] || "Project " + l.projectId.slice(0, 8) + "…"), cell(typeLabel(l.resourceType)),
+      cell(l.resources, "num"), cell(formatHours(l.resourceSeconds), "num"), cell(kind));
+  }));
 }
 
 /* ---------- Settings ---------- */
@@ -2243,50 +2692,23 @@ async function loadSettings() {
   document.getElementById("settings-facts").replaceChildren(
     kv("Signed in as", me.email || me.displayName),
     kv("Your user id", me.id),
-    kv("Identity provider", config.issuer),
-    kv("Console client", config.clientId),
+    kv("Sign-in provider", config.issuer),
+    kv("Sign-in client", config.clientId),
     kv("Times are shown in", Intl.DateTimeFormat().resolvedOptions().timeZone + " (from this browser)"),
-    kv("Organization", currentOrg() ? currentOrg().name + " (" + currentOrg().role + ")" : null));
+    kv("Organization", currentOrg() ? currentOrg().name + " (" + plain(currentOrg().role) + ")" : null));
   const copy = button("Copy id", copyUserId);
   copy.className = "btn btn-secondary";
   document.querySelectorAll("#settings-facts dd")[1].append(" ", copy);
   const list = document.getElementById("settings-quotas");
   if (!currentOrg()) {
-    list.replaceChildren(mutedItem("Create or join an organization first."));
+    list.replaceChildren(emptyNote("Create or join an organization first."));
     return;
   }
   const [quotas, usage] = await Promise.all([apiFetch(orgPath() + "/quotas"), apiFetch(orgPath() + "/storage/usage")]);
   const items = [];
-  if (quotas.ok) {
-    (await quotas.json()).forEach(q => {
-      const item = document.createElement("li");
-      const name = document.createElement("span");
-      name.className = "org-name";
-      const title = document.createElement("span");
-      title.textContent = q.description;
-      const meta = document.createElement("span");
-      meta.className = "slug";
-      meta.textContent = q.used + " of " + q.limit + " used";
-      name.append(title, meta);
-      item.append(name);
-      items.push(item);
-    });
-  }
-  if (usage.ok) {
-    const u = await usage.json();
-    const item = document.createElement("li");
-    const name = document.createElement("span");
-    name.className = "org-name";
-    const title = document.createElement("span");
-    title.textContent = "Object storage";
-    const meta = document.createElement("span");
-    meta.className = "slug";
-    meta.textContent = formatBytes(u.usedBytes) + " of " + formatBytes(u.limitBytes) + " used · at most " + formatBytes(u.maxObjectBytes) + " per object";
-    name.append(title, meta);
-    item.append(name);
-    items.push(item);
-  }
-  list.replaceChildren(...(items.length ? items : [mutedItem("Limits could not be loaded.")]));
+  if (quotas.ok) (await quotas.json()).forEach(q => items.push(limitMeter(q.description, q.used, q.limit, q.used + " of " + q.limit + " used")));
+  if (usage.ok) items.push(storageMeter(await usage.json()));
+  list.replaceChildren(...(items.length ? items : [emptyNote("The limits could not be loaded.")]));
 }
 
 async function copyUserId(event) {
@@ -2303,7 +2725,9 @@ function bindPages() {
   document.getElementById("org-needed-copy").addEventListener("click", copyUserId);
   document.getElementById("member-form").addEventListener("submit", addMember);
   document.getElementById("invite-form").addEventListener("submit", inviteMember);
-  document.getElementById("policy-form").addEventListener("submit", savePolicy);
+  bindPolicy();
+  document.getElementById("usage-period").addEventListener("change", loadUsage);
+  document.getElementById("signin-needed-button").addEventListener("click", () => startSignIn(false));
   document.getElementById("audit-export").addEventListener("click", exportAudit);
   document.getElementById("monitoring-refresh").addEventListener("click", loadMonitoring);
 }
