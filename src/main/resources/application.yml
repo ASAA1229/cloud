@@ -81,6 +81,8 @@ asaa:
       compute.vcpus: 16
       compute.memory-gb: 32
       storage.bucket.count: 10
+      # How many organizations one person may create. Nobody loses access when it is lowered.
+      organizations-per-person: ${ASAA_CLOUD_MAX_ORGANIZATIONS_PER_PERSON:5}
     storage:
       # Where object bytes are kept: postgresql (default; the application database, persistent) or s3 (not implemented
       # in this release: reports its missing settings and refuses reads and writes).
@@ -88,6 +90,8 @@ asaa:
       # Limits sized for a free database tier (Neon free: 0.5 GB in total).
       max-object-bytes: ${ASAA_STORAGE_MAX_OBJECT_BYTES:5242880}
       max-bytes-per-organization: ${ASAA_STORAGE_MAX_BYTES_PER_ORG:104857600}
+      # All organizations together. Counts object bytes only: leave room for the other tables.
+      max-total-bytes: ${ASAA_STORAGE_MAX_TOTAL_BYTES:268435456}
       max-signed-url-seconds: 86400
       # HMAC key (32+ characters) for signed download links. Empty = a random per-process key: links stop working on
       # restart and the platform status shows storage as degraded.

@@ -53,16 +53,18 @@ Public: the console, `GET /api/v1/platform/overview`, `GET /api/v1/platform/cons
 | `PUT /api/v1/organizations/{id}` (rename), `GET/POST .../invitations`, `DELETE .../invitations/{invitationId}` (OWNER invitations need OWNER) | ADMIN |
 | `GET /api/v1/me/invitations`, `POST /api/v1/me/invitations/{id}/accept`, `.../decline` | signed in with the invited, verified email |
 | `PUT /api/v1/organizations/{id}/members/{userId}` (OWNER changes need OWNER) | ADMIN |
-| `GET /api/v1/organizations/{id}/audit-events` | ADMIN |
+| `GET /api/v1/organizations/{id}/audit-events`, `.../audit-events/verification` (hash chain check) | ADMIN |
 | `GET /api/v1/providers`, `GET /api/v1/resource-types` | signed in |
 | `GET .../projects/{projectId}/resources`, `.../resources/{resourceId}`, `.../resources/{resourceId}/operations` | VIEWER |
 | `GET /api/v1/organizations/{id}/operations/{operationId}`, `GET /api/v1/organizations/{id}/quotas` | VIEWER |
 | `POST .../projects/{projectId}/resources` (needs an `Idempotency-Key` header) | MEMBER |
 | `DELETE .../projects/{projectId}/resources/{resourceId}`, `POST /api/v1/organizations/{id}/operations/{operationId}/cancel` | MEMBER |
 
-Non-members get 404 for everything in an organization; errors use RFC 9457 problem details. The schema is managed by Flyway (`src/main/resources/db/migration`: V1 identity, tenancy and audit; V2 provisioning; V3 operations and quotas; V4 policies and approvals; V5 service accounts; V6 usage metering; V7 platform services; V8 invitations; V9 resource address).
+Non-members get 404 for everything in an organization; errors use RFC 9457 problem details. The schema is managed by Flyway (`src/main/resources/db/migration`: V1 identity, tenancy and audit; V2 provisioning; V3 operations and quotas; V4 policies and approvals; V5 service accounts; V6 usage metering; V7 platform services; V8 invitations; V9 resource address; V10 audit integrity and platform limits).
 
 Create and delete return 202 with a queued operation; a background worker runs it against the provider (`ASAA_CLOUD_OPERATIONS_WORKER_ENABLED`, default on; attempts, call timeout, deadline and backoff are in `application.yml`). Default quotas per organization are in `application.yml` (`asaa.cloud.quotas`); an operator can override one organization in the `organization_quota` table (no UI yet). `ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false` turns the simulated provider off. `GET /api/v1/organizations/{id}/resource-types` and `.../providers` (VIEWER) show what one organization can create and where: a real provider wins over the simulator for the organizations it serves, and a resource can only be attached to a network of the same provider.
+
+One person may create 5 organizations (`ASAA_CLOUD_MAX_ORGANIZATIONS_PER_PERSON`), and all organizations together may store 256 MiB of objects (`ASAA_STORAGE_MAX_TOTAL_BYTES`), besides 100 MiB per organization (`ASAA_STORAGE_MAX_BYTES_PER_ORG`). Over a limit the API answers 422 and says which one; nobody loses access to what they already have.
 
 `/api/**` is rate limited: 300 requests per minute per signed-in user and 60 per minute per address for anonymous callers (`ASAA_CLOUD_RATE_LIMIT_AUTHENTICATED`, `ASAA_CLOUD_RATE_LIMIT_ANONYMOUS`). Over the limit the API answers 429 with `Retry-After`. Limits are kept in memory per instance.
 
