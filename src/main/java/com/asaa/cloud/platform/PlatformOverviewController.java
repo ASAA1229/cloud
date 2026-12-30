@@ -3,6 +3,7 @@ package com.asaa.cloud.platform;
 import java.time.Instant;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -20,9 +21,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class PlatformOverviewController {
 
     private final ServiceStatusService statuses;
+    private final String environment;
 
-    PlatformOverviewController(ServiceStatusService statuses) {
+    /** Render sets RENDER=true in every service it runs, so the hosted copy is recognised without a setting of ours. */
+    PlatformOverviewController(ServiceStatusService statuses, @Value("${RENDER:}") String render) {
         this.statuses = statuses;
+        this.environment = "true".equalsIgnoreCase(render.trim()) ? "hosted-preview" : "local-development";
     }
 
     @Operation(operationId = "getPlatformOverview",
@@ -33,7 +37,7 @@ public class PlatformOverviewController {
             "platform", "ASAA Cloud",
             "release", "0.1.0-SNAPSHOT",
             "stage", "foundation",
-            "environment", "local-development",
+            "environment", environment,
             "generatedAt", Instant.now().toString(),
             "services", statuses.services()
         );

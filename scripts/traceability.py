@@ -137,7 +137,7 @@ ROWS = [
      "(drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest`",
      "Request-body validation"),
     ("DEV-03", "DEV", "Web console", "In development",
-     "Vanilla-JS console (`src/main/resources/static`) with hash-routed pages: Overview, Identity & Access (overview, users, roles & permissions, service accounts, API keys, access policies, audit logs), Compute, Object Storage (buckets, object browser, usage), Networking, Monitoring, Usage, Settings; access policies are edited in a form (JSON still available)",
+     "Vanilla-JS console (`src/main/resources/static`) with hash-routed pages: Overview, Identity & Access (overview, users, roles & permissions, service accounts, API keys, access policies, audit logs), Compute, Object Storage (buckets, object browser, usage), Networking, Monitoring, Usage, Settings; access policies are edited in a form (JSON still available); the environment label comes from the server (\"hosted preview\" on Render)",
      "Browser tests (`ConsoleSignInE2EIT`, `ConsoleFirstRunE2EIT`, `ServiceAccountConsoleE2EIT`, `ConsolePagesE2EIT`) cover every page, including users, access policies, approvals, usage, audit, compute power and networking, for an owner, an admin, a viewer and a person without an organization, and page width at 320, 375 and 1280 px; move to React + TypeScript + Vite"),
     ("DEV-04", "DEV", "Mobile app (React Native)", "Planned", "-", "Stage 5"),
     ("DEV-05", "DEV", "CLI", "Tested",

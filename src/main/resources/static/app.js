@@ -163,7 +163,10 @@ async function loadOverview() {
     setText("stat-available", String(available));
     setText("stat-planned", String(services.length - available));
     if (data.release) setText("release", data.release);
-    if (data.environment) setText("environment", data.environment.replace(/-/g, " "));
+    if (data.environment) {
+      setText("environment", data.environment.replace(/-/g, " "));
+      document.getElementById("environment-badge").hidden = false;
+    }
     updated.textContent = "Updated " + new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
     updated.title = utcText(data.generatedAt);
   } catch (error) {
@@ -1392,17 +1395,36 @@ async function revokeApiKey(account, key) {
   await loadApiKeys();
 }
 
-async function copySecret() {
-  const value = document.getElementById("sa-secret-value").textContent;
-  const copyButton = document.getElementById("sa-secret-copy");
+async function copyFrom(source, copyButton) {
   try {
-    await navigator.clipboard.writeText(value);
+    await navigator.clipboard.writeText(source.textContent);
     copyButton.textContent = "Copied";
   } catch (error) {
     // Clipboard blocked: select the text so the user can copy it by hand.
-    window.getSelection().selectAllChildren(document.getElementById("sa-secret-value"));
+    window.getSelection().selectAllChildren(source);
     copyButton.textContent = "Selected: copy it by hand";
   }
+}
+
+function copySecret() {
+  return copyFrom(document.getElementById("sa-secret-value"), document.getElementById("sa-secret-copy"));
+}
+
+/** A long id or checksum behind "Details", so that touch, keyboard and screen reader users reach it too. */
+function idDetails(subject, name, value) {
+  const details = document.createElement("details");
+  details.className = "id-details";
+  const summary = document.createElement("summary");
+  summary.textContent = "Details";
+  summary.setAttribute("aria-label", "Details of " + subject);
+  const label = document.createElement("span");
+  label.textContent = name;
+  const code = document.createElement("code");
+  code.textContent = value;
+  const copy = button("Copy", () => copyFrom(code, copy), true);
+  copy.classList.add("neutral");
+  details.append(summary, label, code, copy);
+  return details;
 }
 
 function bindServiceAccounts() {
@@ -1887,8 +1909,7 @@ async function loadObjects() {
     const meta = document.createElement("span");
     meta.className = "slug";
     fillMeta(meta, [formatBytes(o.sizeBytes), o.contentType, ["updated ", timeNode(o.updatedAt)]]);
-    meta.title = "SHA-256 checksum: " + o.sha256;
-    name.append(title, meta);
+    name.append(title, meta, idDetails(o.key, "SHA-256 checksum", o.sha256));
     const actions = document.createElement("span");
     actions.className = "actions";
     const download = button("Download", () => downloadObject(o), true);
@@ -2000,16 +2021,8 @@ function bindStorage() {
     loadObjects();
   });
   document.getElementById("link-done").addEventListener("click", closeShareLink);
-  document.getElementById("link-copy").addEventListener("click", async () => {
-    const value = document.getElementById("link-value").textContent;
-    try {
-      await navigator.clipboard.writeText(value);
-      document.getElementById("link-copy").textContent = "Copied";
-    } catch (error) {
-      window.getSelection().selectAllChildren(document.getElementById("link-value"));
-      document.getElementById("link-copy").textContent = "Selected: copy it by hand";
-    }
-  });
+  document.getElementById("link-copy").addEventListener("click", event =>
+    copyFrom(document.getElementById("link-value"), event.currentTarget));
 }
 
 /* ---------- Compute instance details ---------- */
@@ -2135,9 +2148,8 @@ async function loadMembersPage() {
     title.textContent = (m.displayName || m.email || "Unnamed user") + (workspace.me && m.userId === workspace.me.id ? " (you)" : "");
     const meta = document.createElement("span");
     meta.className = "slug";
-    meta.textContent = m.email || "No email on file · id " + m.userId.slice(0, 8) + "…";
-    meta.title = "User id " + m.userId;
-    name.append(title, meta);
+    meta.textContent = m.email || "No email on file";
+    name.append(title, meta, idDetails(m.email || m.displayName || "unnamed user", "User id", m.userId));
     item.append(name);
     const self = workspace.me && m.userId === workspace.me.id;
     const ownerOnly = m.role === "OWNER" && myRole() !== "OWNER";
@@ -2500,19 +2512,21 @@ function auditTime(value) {
   return time;
 }
 
-/** What the event was about: names where the console knows them, otherwise a short id with the full one as tooltip. */
+/** What the event was about: names where the console knows them, otherwise a short id; the full one is under "Details". */
 function auditTarget(event) {
   const names = { ...workspace.members };
   if (workspace.me) names[workspace.me.id] = "you";
   workspace.organizations.forEach(o => { names[o.id] = o.name; });
   (workspace.projects || []).forEach(p => { names[p.id] = p.name; });
   serviceAccounts.accounts.forEach(a => { names[a.id] = a.name; });
-  const span = document.createElement("span");
+  const wrap = document.createElement("span");
+  wrap.className = "with-code";
   const id = (event.targetId || "").replace(UUID_IN_TEXT, u => names[u] || u.slice(0, 8) + "…")
     .replace(/ -> /, " to ");
-  span.textContent = [plain(event.targetType).replace("Api key", "API key"), plainRoles(id)].filter(Boolean).join(" ");
-  span.title = event.targetId || "";
-  return span;
+  const text = [plain(event.targetType).replace("Api key", "API key"), plainRoles(id)].filter(Boolean).join(" ");
+  wrap.append(text);
+  if (id !== (event.targetId || "")) wrap.append(idDetails(text, "Full id", event.targetId));
+  return wrap;
 }
 
 function auditOutcome(event) {

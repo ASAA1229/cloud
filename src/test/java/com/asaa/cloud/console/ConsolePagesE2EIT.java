@@ -23,8 +23,10 @@ import com.microsoft.playwright.Dialog;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.FilePayload;
 
 /**
  * The access policy form, approvals, usage, audit log, compute power and networking pages in a real browser,
@@ -230,6 +232,75 @@ class ConsolePagesE2EIT {
             assertThat(audit).containsText("Machine stopped");
             assertThat(audit.locator("tr", new Locator.LocatorOptions().setHasText("usage.read")).first()).containsText("Denied");
             assertThat(audit).containsText("Project Web");
+        }
+    }
+
+    @Test
+    void longIdsAndChecksumsAreReadableWithoutAMouse() {
+        try (BrowserContext context = browser.newContext(new Browser.NewContextOptions().setHasTouch(true).setViewportSize(375, 800))) {
+            Page page = signIn(context, "Olga");
+            createOrganizationAndProject(page);
+            String userId = (String) page.evaluate("() => workspace.me.id");
+
+            // Closed until asked for; opened from the keyboard.
+            open(page, "#/iam/users");
+            Locator member = page.locator("#member-list li").first();
+            assertThat(member.locator("code")).isHidden();
+            member.getByText("Details", new Locator.GetByTextOptions().setExact(true)).press("Enter");
+            assertThat(member.locator("code")).isVisible();
+            assertThat(member.locator("code")).hasText(userId);
+            assertThat(member.locator("summary")).hasAttribute("aria-label", Pattern.compile("Details of olga-.*"));
+            // The copy button copies, or selects the text where the browser blocks the clipboard.
+            member.getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Copy")).tap();
+            assertThat(member.locator("details button")).hasText(Pattern.compile("Copied|Selected: copy it by hand"));
+
+            // A file's whole checksum, opened by touch.
+            open(page, "#/storage");
+            page.fill("#resource-name", "files");
+            click(page, "Create resource");
+            assertThat(page.locator("#resource-list")).containsText("Active", SLOW);
+            page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Open bucket files").setExact(true)).click();
+            page.setInputFiles("#upload-file", new FilePayload("a.txt", "text/plain", "abc".getBytes()));
+            click(page, "Upload");
+            Locator file = page.locator("#object-list li").first();
+            file.locator("summary").tap();
+            assertThat(file.locator("code")).isVisible();
+            assertThat(file.locator("code")).hasText("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+
+            // The audit log keeps names in the row and the whole id one tap away.
+            open(page, "#/iam/audit");
+            Locator event = page.locator("#audit-table tbody tr", new Page.LocatorOptions().setHasText("storage.object.put"));
+            event.locator("summary").tap();
+            assertThat(event.locator("details code")).isVisible();
+            assertThat(event.locator("details code")).hasText(Pattern.compile("[0-9a-f-]{36}.*"));
+            assertThat(((Number) page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")).intValue())
+                .isLessThanOrEqualTo(0);
+        }
+    }
+
+    @Test
+    void theEnvironmentLabelIsWhatTheServerReports() {
+        try (BrowserContext context = browser.newContext()) {
+            Page page = context.newPage();
+            page.navigate("http://localhost:" + port + "/");
+            assertThat(page.locator("#environment-badge")).isVisible();
+            assertThat(page.locator("#environment")).hasText("local development");
+
+            page.route("**/api/v1/platform/overview", route -> {
+                var response = route.fetch();
+                route.fulfill(new Route.FulfillOptions().setResponse(response)
+                    .setBody(response.text().replace("local-development", "hosted-preview")));
+            });
+            page.reload();
+            assertThat(page.locator("#environment")).hasText("hosted preview");
+            assertThat(page.locator("footer")).containsText("Not for production workloads");
+
+            // No answer from the server (it may be starting): claim nothing.
+            page.unroute("**/api/v1/platform/overview");
+            page.route("**/api/v1/platform/overview", route -> route.abort());
+            page.reload();
+            assertThat(page.locator("#updated")).hasText("Not available");
+            assertThat(page.locator("#environment-badge")).isHidden();
         }
     }
 
