@@ -156,7 +156,7 @@ ROWS = [
     ("BIL-01", "BIL", "Usage metering", "Tested",
      "`src/main/java/com/asaa/cloud/metering/` append-only ledger (V6 migration: START at ACTIVE, STOP at DELETED, written in the worker's transaction; unique per resource; UPDATE refused by a trigger); `GET /api/v1/organizations/{id}/usage` (ADMIN+, window clipping, simulated lines never billable); CLI `usage get`; console Usage page (`ConsolePagesE2EIT`); `UsageMeteringIT` (mutation-checked), `MainTest`",
      "Measures resource lifetime only; size dimensions (vCPU-hours, GB-months) need real adapters; no prices (BIL-03)"),
-    ("BIL-02", "BIL", "Quotas", "Tested", "`src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota`", "Overrides are set in the database; no operator UI yet"),
+    ("BIL-02", "BIL", "Quotas", "Tested", "`src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota`; platform limits on organizations per person (default 5) and on stored object bytes over all organizations (default 256 MiB): `PlatformLimitsIT` (24 concurrent requests)", "Overrides are set in the database; no operator UI yet; no limit on the number of accounts, projects or audit events"),
     ("BIL-03", "BIL", "Billing and subscriptions", "Planned", "-", "Only after usage is measurable"),
 
     ("OBS-01", "OBS", "Health and readiness probes", "Tested", "`CloudApplicationIT` `healthIsUp`; Compose smoke workflow", "-"),
@@ -174,7 +174,8 @@ ROWS = [
     ("OBS-07", "OBS", "Service-specific SLOs", "Planned", "-", "Need a running service to measure"),
 
     ("SEC-01", "SEC", "Append-only audit trail of changes and denied attempts", "Tested",
-     "`TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenantAndAttemptsAreAudited`", "Audit for sign-in events (from Keycloak)"),
+     "`TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenantAndAttemptsAreAudited`; V10 migration: triggers refuse UPDATE, DELETE and TRUNCATE, and a SHA-256 hash chain per organization shows a changed or missing event; `GET /api/v1/organizations/{id}/audit-events/verification` (ADMIN+); `AuditIntegrityIT` (every column, first/middle/last event missing, 16 concurrent writers), `AuditMigrationIT` (upgrade from V8 with data)",
+     "Audit for sign-in events (from Keycloak); the application's database role owns the tables, so the database owner can still switch the triggers off and recompute a chain, which only a chain end noted outside the database reveals"),
     ("SEC-02", "SEC", "Rate limiting per identity / per address on the API", "Tested",
      f"`{T}security/RateLimitIT.java` (mutation-checked), `RateLimiterTest`", "Shared store when the API scales out"),
     ("SEC-03", "SEC", "Input validation", "Tested", "`TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses`", "Per new endpoint"),
@@ -190,14 +191,14 @@ ROWS = [
      "`.github/workflows/image-scan.yml`: Trivy scans the built image on every PR, push and weekly; fails on fixable CRITICAL/HIGH (`.trivyignore` for reviewed exceptions); report uploaded as an artifact",
      "ASAA's own image only; customer registries/images do not exist yet"),
     ("SEC-09", "SEC", "Encryption in transit (TLS)", "In development", "Hosted instance is served over HTTPS terminated by Render and Vercel; local lab is HTTP on localhost only", "TLS owned by ASAA (no platform-terminated TLS) and database TLS checks; no test"),
-    ("SEC-10", "SEC", "Encryption at rest", "Planned", "-", "Disk/volume encryption, backup encryption"),
+    ("SEC-10", "SEC", "Encryption at rest", "In development", "Database dumps are encrypted with AES-256 (`scripts/backup-crypt.sh`); the CI drill restores one and refuses a wrong key", "Envelope encryption of stored objects, platform and customer keys, disk/volume encryption; the hosted database relies on its provider's encryption"),
     ("SEC-11", "SEC", "Secrets management", "In development",
      "No secrets in code; local-only defaults via environment", "Secrets store (OpenBao, RP-4)"),
     ("SEC-12", "SEC", "Threat model", "Implemented", "`docs/THREAT-MODEL.md` (draft)", "Needs a human review to count as validated"),
     ("SEC-13", "SEC", "Security testing (DAST, penetration test)", "Planned", "-", "-"),
     ("SEC-15", "SEC", "Audit log export for SIEM ingestion and external retention", "Tested",
      "`GET /api/v1/organizations/{id}/audit-events/export` (`src/main/java/com/asaa/cloud/tenancy/AuditExportController.java`): CSV or NDJSON, oldest first, resumable `afterId` cursor with `X-Next-After-Id`, window up to 366 days, ADMIN+, CSV formula neutralisation, every export audited; `AuditExportIT` (pagination mutation-checked), `AuditExportCsvTest`",
-     "Pull only: no push to a SIEM, no signed/hash-chained export, no retention policy or archive (STO-04)"),
+     "Pull only: no push to a SIEM, the export does not carry the chain's hashes, no retention policy or archive (STO-04)"),
     ("SEC-14", "SEC", "Zero-trust service-to-service authentication (mTLS)", "Planned", "-", "When there is more than one service"),
 
     ("PLT-01", "PLT", "CI: build, unit and integration tests on every PR and push", "Tested", "`.github/workflows/ci.yml`", "-"),
@@ -212,8 +213,8 @@ ROWS = [
     ("PLT-07", "PLT", "Deployment to a non-local environment", "Implemented", "`render.yaml` (Render free tier, Neon free PostgreSQL, deploys `main`) and Vercel console (`src/main/resources/static/vercel.json`, `/api` proxied to Render); health and overview answered 200 when checked by hand at 2026-12-18 22:30 UTC; `ops/oracle/` edge kit (Caddy + Let's Encrypt on an Oracle Always Free VM for JARVIS and Configuration, validated by `scripts/edge-smoke.sh`)", "Oracle VM not created yet (owner step), so the edge kit has not run on Oracle; no automated deployment check; later manual checks got 502 and timeouts (free tier sleeps; not diagnosed); provisioning (`new` only) not yet promoted to `main`"),
     ("PLT-08", "PLT", "Regions, availability zones, disaster recovery", "Planned", "-", "-"),
     ("PLT-09", "PLT", "Backups with tested restore", "Tested",
-     "`scripts/db-backup.sh` (custom-format dump + SHA-256 + manifest of schema version and row counts), `scripts/db-restore.sh` (checksum check, refuses a non-empty target, manifest comparison); CI job `backup-restore-drill` (`scripts/backup-restore-drill.sh`): seed, backup, destroy the volume, restore, application starts on restored data; tampered dump and restore-over-data refused; runbook `docs/BACKUP-AND-RESTORE.md`",
-     "No schedule (hosted preview never backed up by ASAA); dumps unencrypted (SEC-10); no off-site copy; no point-in-time recovery"),
+     "`scripts/db-backup.sh` (encrypted custom-format dump + SHA-256 + manifest of schema version and row counts), `scripts/db-restore.sh` (checksum and full decryption check before anything is restored, refuses a non-empty target, manifest comparison, audit chain check); CI job `backup-restore-drill` (`scripts/backup-restore-drill.sh`): seed, encrypted backup, destroy the volume, restore, application starts on restored data; wrong key, tampered dump and restore-over-data refused; runbook `docs/BACKUP-AND-RESTORE.md`",
+     "No schedule in this repository (the hosted database is covered by a separate daily task on the owner's laptop, not tested here); no off-site copy; restoring the hosted database to a point in time is documented but was never run"),
     ("PLT-10", "PLT", "Read-only integration with other ASAA projects", "Planned", "-", "Stage 5; no source copying"),
 ]
 

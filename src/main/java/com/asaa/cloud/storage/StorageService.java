@@ -22,6 +22,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.identity.AppUser;
@@ -53,15 +54,17 @@ public class StorageService {
     private final TenantAccess access;
     private final TenancyService tenancy;
     private final AuditService audit;
+    private final TransactionTemplate transaction;
 
     StorageService(JdbcClient jdbc, StorageBackend backend, StorageSettings settings, TenantAccess access,
-                   TenancyService tenancy, AuditService audit) {
+                   TenancyService tenancy, AuditService audit, TransactionTemplate transaction) {
         this.jdbc = jdbc;
         this.backend = backend;
         this.settings = settings;
         this.access = access;
         this.tenancy = tenancy;
         this.audit = audit;
+        this.transaction = transaction;
     }
 
     public record Bucket(UUID id, UUID organizationId, UUID projectId, String name, Role readRole, Role writeRole,
@@ -156,12 +159,32 @@ public class StorageService {
 
     /**
      * Stores an object, replacing one with the same key. Refused when the bucket is not ACTIVE, when the type or key
-     * is not acceptable, or when the organization's storage limit would be exceeded (checked under a lock on the
-     * organization, so concurrent uploads cannot overshoot it together).
+     * is not acceptable, or when it would take the organization or the whole platform over its storage limit (checked
+     * under locks, so concurrent uploads cannot overshoot together). Over a limit, reading, deleting and replacing an
+     * object with one that is not larger still work.
      */
-    @Transactional
     public Upload put(AppUser user, UUID organizationId, UUID projectId, UUID bucketId, String key, String contentType,
                       byte[] content) {
+        try {
+            return transaction.execute(status -> store(user, organizationId, projectId, bucketId, key, contentType, content));
+        } catch (LimitReached e) {
+            // Outside the transaction: recording it needs a connection, which must not be awaited while holding the locks.
+            audit.denied(user.getId(), organizationId, "storage.object.put", "bucket", bucketId, e.limit);
+            throw e;
+        }
+    }
+
+    private static final class LimitReached extends ApiExceptions.QuotaExceeded {
+        private final String limit;
+
+        LimitReached(String limit, String message) {
+            super(message);
+            this.limit = limit;
+        }
+    }
+
+    private Upload store(AppUser user, UUID organizationId, UUID projectId, UUID bucketId, String key, String contentType,
+                         byte[] content) {
         Bucket bucket = authorize(user, organizationId, projectId, bucketId, true, "storage.object.put");
         String validKey = validKey(key);
         String type = validContentType(contentType);
@@ -177,13 +200,24 @@ public class StorageService {
             .query(UUID.class).single();
         StoredObject existing = jdbc.sql(OBJECT_SELECT + " WHERE bucket_id = :bucket AND object_key = :key")
             .param("bucket", bucket.id()).param("key", validKey).query(StorageService::objectRow).optional().orElse(null);
-        long used = usedBytes(organizationId);
-        long after = used - (existing == null ? 0 : existing.sizeBytes()) + content.length;
-        if (after > settings.maxBytesPerOrganization) {
-            audit.denied(user.getId(), organizationId, "storage.object.put", "bucket", bucket.id(), "storage limit");
-            throw new ApiExceptions.QuotaExceeded("Storage limit exceeded: the organization may store "
-                + settings.maxBytesPerOrganization + " bytes, " + used + " are in use and this upload needs "
-                + content.length + ". Delete objects you no longer need.");
+        long growth = content.length - (existing == null ? 0 : existing.sizeBytes());
+        if (growth > 0) {
+            long used = usedBytes(organizationId);
+            if (used + growth > settings.maxBytesPerOrganization) {
+                throw new LimitReached("storage limit", "Storage limit exceeded: the organization may store "
+                    + settings.maxBytesPerOrganization + " bytes, " + used + " are in use and this upload needs "
+                    + growth + " more. Delete objects you no longer need.");
+            }
+            // One upload at a time, over all organizations, from this check until its commit.
+            jdbc.sql("SELECT count(*) FROM pg_advisory_xact_lock(hashtext('asaa-storage-total-limit'))")
+                .query(Long.class).single();
+            long total = jdbc.sql("SELECT coalesce(sum(size_bytes), 0) FROM storage_object").query(Long.class).single();
+            if (total + growth > settings.maxTotalBytes) {
+                // The figures of other organizations stay private.
+                throw new LimitReached("platform storage limit", "Platform storage limit exceeded: ASAA Cloud has no room "
+                    + "for this upload, although your organization is within its own limit. Everything already stored "
+                    + "stays available. Try a smaller file, or try again later.");
+            }
         }
         Timestamp now = Timestamp.from(Instant.now());
         String sha256 = HexFormat.of().formatHex(sha256(content));
@@ -207,8 +241,9 @@ public class StorageService {
                 .param("user", user.getId()).param("now", now).update();
         }
         backend.write(id, content);
-        audit.success(user.getId(), organizationId, "storage.object.put", "object", id);
-        return new Upload(findObject(bucket.id(), id), existing == null);
+        StoredObject stored = findObject(bucket.id(), id);
+        audit.successAtCommit(user.getId(), organizationId, "storage.object.put", "object", id);
+        return new Upload(stored, existing == null);
     }
 
     @Transactional

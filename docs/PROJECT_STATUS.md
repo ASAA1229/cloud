@@ -38,7 +38,7 @@ On `main` with passing automated tests. Not yet confirmed by use on the live sys
 - Renaming organizations and projects, and protection of the last owner when two changes arrive together.
 - Console improvements, released 2026-12-30: own projects first, a Usage page without prices, a form for access policies, plain wording, ids and checksums under "Details", and an environment label that says "Hosted preview" on Render. Compute and networking stay marked as simulated. Leaving Compute or Networking before it had loaded could blank the next page; fixed.
 - Times shown in the browser's time zone.
-- Backup and restore drill in CI.
+- Backup and restore drill in CI, with an encrypted dump and a wrong key (encryption on branch `fix-data-protection`).
 - Storage provider: tests stop the placeholder from ever claiming to be ready.
 - Base images pinned by digest; image scan passes.
 

@@ -18,9 +18,9 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 48%** of 97 requirements (40 planned, 11 in development, 5 implemented, 41 tested).
+**Overall: 48%** of 97 requirements (39 planned, 12 in development, 5 implemented, 41 tested).
 
-- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **54%** (63 requirements)
+- Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **55%** (63 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **35%** (34 requirements)
 
 The overall figure is mostly control-plane foundation. The only customer-facing data service is small-object storage kept in the control-plane PostgreSQL; compute and networking run only in the simulator, and databases and AI do not exist yet, which is what the second figure shows.
@@ -43,7 +43,7 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 | Marketplace (MKT) | 1 | 0 | 0% |
 | Billing, metering and quotas (BIL) | 3 | 2 | 67% |
 | Monitoring, observability and operations (OBS) | 8 | 3 | 44% |
-| Security and audit (SEC) | 15 | 8 | 63% |
+| Security and audit (SEC) | 15 | 8 | 65% |
 | Platform engineering, delivery and resilience (PLT) | 10 | 4 | 52% |
 
 ## Matrix
@@ -184,7 +184,7 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
 | BIL-01 | Usage metering | Tested | `src/main/java/com/asaa/cloud/metering/` append-only ledger (V6 migration: START at ACTIVE, STOP at DELETED, written in the worker's transaction; unique per resource; UPDATE refused by a trigger); `GET /api/v1/organizations/{id}/usage` (ADMIN+, window clipping, simulated lines never billable); CLI `usage get`; console Usage page (`ConsolePagesE2EIT`); `UsageMeteringIT` (mutation-checked), `MainTest` | Measures resource lifetime only; size dimensions (vCPU-hours, GB-months) need real adapters; no prices (BIL-03) |
-| BIL-02 | Quotas | Tested | `src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota` | Overrides are set in the database; no operator UI yet |
+| BIL-02 | Quotas | Tested | `src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota`; platform limits on organizations per person (default 5) and on stored object bytes over all organizations (default 256 MiB): `PlatformLimitsIT` (24 concurrent requests) | Overrides are set in the database; no operator UI yet; no limit on the number of accounts, projects or audit events |
 | BIL-03 | Billing and subscriptions | Planned | - | Only after usage is measurable |
 
 ### Monitoring, observability and operations (OBS)
@@ -204,7 +204,7 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| SEC-01 | Append-only audit trail of changes and denied attempts | Tested | `TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenantAndAttemptsAreAudited` | Audit for sign-in events (from Keycloak) |
+| SEC-01 | Append-only audit trail of changes and denied attempts | Tested | `TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenantAndAttemptsAreAudited`; V10 migration: triggers refuse UPDATE, DELETE and TRUNCATE, and a SHA-256 hash chain per organization shows a changed or missing event; `GET /api/v1/organizations/{id}/audit-events/verification` (ADMIN+); `AuditIntegrityIT` (every column, first/middle/last event missing, 16 concurrent writers), `AuditMigrationIT` (upgrade from V8 with data) | Audit for sign-in events (from Keycloak); the application's database role owns the tables, so the database owner can still switch the triggers off and recompute a chain, which only a chain end noted outside the database reveals |
 | SEC-02 | Rate limiting per identity / per address on the API | Tested | `src/test/java/com/asaa/cloud/security/RateLimitIT.java` (mutation-checked), `RateLimiterTest` | Shared store when the API scales out |
 | SEC-03 | Input validation | Tested | `TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses` | Per new endpoint |
 | SEC-04 | Security headers (CSP, Referrer-Policy, frame denial, nosniff) | Tested | `CloudApplicationIT` `consoleIsPublicAndServedWithSecurityHeaders`, `ContentSecurityPolicyTest` | HSTS once TLS exists |
@@ -213,11 +213,11 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 | SEC-07 | Software bill of materials | Tested | CycloneDX SBOM built and uploaded by `ci.yml` | - |
 | SEC-08 | Container image vulnerability scanning | Tested | `.github/workflows/image-scan.yml`: Trivy scans the built image on every PR, push and weekly; fails on fixable CRITICAL/HIGH (`.trivyignore` for reviewed exceptions); report uploaded as an artifact | ASAA's own image only; customer registries/images do not exist yet |
 | SEC-09 | Encryption in transit (TLS) | In development | Hosted instance is served over HTTPS terminated by Render and Vercel; local lab is HTTP on localhost only | TLS owned by ASAA (no platform-terminated TLS) and database TLS checks; no test |
-| SEC-10 | Encryption at rest | Planned | - | Disk/volume encryption, backup encryption |
+| SEC-10 | Encryption at rest | In development | Database dumps are encrypted with AES-256 (`scripts/backup-crypt.sh`); the CI drill restores one and refuses a wrong key | Envelope encryption of stored objects, platform and customer keys, disk/volume encryption; the hosted database relies on its provider's encryption |
 | SEC-11 | Secrets management | In development | No secrets in code; local-only defaults via environment | Secrets store (OpenBao, RP-4) |
 | SEC-12 | Threat model | Implemented | `docs/THREAT-MODEL.md` (draft) | Needs a human review to count as validated |
 | SEC-13 | Security testing (DAST, penetration test) | Planned | - | - |
-| SEC-15 | Audit log export for SIEM ingestion and external retention | Tested | `GET /api/v1/organizations/{id}/audit-events/export` (`src/main/java/com/asaa/cloud/tenancy/AuditExportController.java`): CSV or NDJSON, oldest first, resumable `afterId` cursor with `X-Next-After-Id`, window up to 366 days, ADMIN+, CSV formula neutralisation, every export audited; `AuditExportIT` (pagination mutation-checked), `AuditExportCsvTest` | Pull only: no push to a SIEM, no signed/hash-chained export, no retention policy or archive (STO-04) |
+| SEC-15 | Audit log export for SIEM ingestion and external retention | Tested | `GET /api/v1/organizations/{id}/audit-events/export` (`src/main/java/com/asaa/cloud/tenancy/AuditExportController.java`): CSV or NDJSON, oldest first, resumable `afterId` cursor with `X-Next-After-Id`, window up to 366 days, ADMIN+, CSV formula neutralisation, every export audited; `AuditExportIT` (pagination mutation-checked), `AuditExportCsvTest` | Pull only: no push to a SIEM, the export does not carry the chain's hashes, no retention policy or archive (STO-04) |
 | SEC-14 | Zero-trust service-to-service authentication (mTLS) | Planned | - | When there is more than one service |
 
 ### Platform engineering, delivery and resilience (PLT)
@@ -232,5 +232,5 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 | PLT-06 | Failure and recovery testing | In development | Compose smoke: container restart and data persistence | Fault injection in provisioning |
 | PLT-07 | Deployment to a non-local environment | Implemented | `render.yaml` (Render free tier, Neon free PostgreSQL, deploys `main`) and Vercel console (`src/main/resources/static/vercel.json`, `/api` proxied to Render); health and overview answered 200 when checked by hand at 2026-12-18 22:30 UTC; `ops/oracle/` edge kit (Caddy + Let's Encrypt on an Oracle Always Free VM for JARVIS and Configuration, validated by `scripts/edge-smoke.sh`) | Oracle VM not created yet (owner step), so the edge kit has not run on Oracle; no automated deployment check; later manual checks got 502 and timeouts (free tier sleeps; not diagnosed); provisioning (`new` only) not yet promoted to `main` |
 | PLT-08 | Regions, availability zones, disaster recovery | Planned | - | - |
-| PLT-09 | Backups with tested restore | Tested | `scripts/db-backup.sh` (custom-format dump + SHA-256 + manifest of schema version and row counts), `scripts/db-restore.sh` (checksum check, refuses a non-empty target, manifest comparison); CI job `backup-restore-drill` (`scripts/backup-restore-drill.sh`): seed, backup, destroy the volume, restore, application starts on restored data; tampered dump and restore-over-data refused; runbook `docs/BACKUP-AND-RESTORE.md` | No schedule (hosted preview never backed up by ASAA); dumps unencrypted (SEC-10); no off-site copy; no point-in-time recovery |
+| PLT-09 | Backups with tested restore | Tested | `scripts/db-backup.sh` (encrypted custom-format dump + SHA-256 + manifest of schema version and row counts), `scripts/db-restore.sh` (checksum and full decryption check before anything is restored, refuses a non-empty target, manifest comparison, audit chain check); CI job `backup-restore-drill` (`scripts/backup-restore-drill.sh`): seed, encrypted backup, destroy the volume, restore, application starts on restored data; wrong key, tampered dump and restore-over-data refused; runbook `docs/BACKUP-AND-RESTORE.md` | No schedule in this repository (the hosted database is covered by a separate daily task on the owner's laptop, not tested here); no off-site copy; restoring the hosted database to a point in time is documented but was never run |
 | PLT-10 | Read-only integration with other ASAA projects | Planned | - | Stage 5; no source copying |
