@@ -82,12 +82,12 @@ public class ProvisioningController {
                                boolean simulated, ResourceState state, Map<String, Object> spec, String providerResourceId,
                                String failureReason, UUID createdBy, Instant createdAt, Instant updatedAt,
                                OperationView activeOperation, ApprovalService.ApprovalView pendingApproval,
-                               PowerState powerState) {
+                               PowerState powerState, String address) {
         static ResourceView of(CloudResource r, ResourceOperation active, ApprovalRequest approval) {
             return new ResourceView(r.getId(), r.getOrganizationId(), r.getProjectId(), r.getType(), r.getName(),
                 r.getProviderId(), r.isSimulated(), r.getState(), ProvisioningService.specOf(r), r.getProviderResourceId(),
                 r.getFailureReason(), r.getCreatedBy(), r.getCreatedAt(), r.getUpdatedAt(), OperationView.of(active),
-                ApprovalService.ApprovalView.of(approval, r), r.getPowerState());
+                ApprovalService.ApprovalView.of(approval, r), r.getPowerState(), r.getAddress());
         }
 
         static ResourceView of(ProvisioningService.Tracked t) {
@@ -98,15 +98,33 @@ public class ProvisioningController {
     @Operation(operationId = "listProviders", summary = "Enabled infrastructure providers and the resource types they support")
     @GetMapping("/providers")
     List<ProviderView> providers() {
-        return catalog.providers().stream()
-            .map(p -> new ProviderView(p.id(), p.displayName(), p.simulated(), p.supportedTypes().stream().sorted().toList()))
-            .toList();
+        return views(catalog.providers());
     }
 
     @Operation(operationId = "listResourceTypes", summary = "Resource types that can be created now, with their settings")
     @GetMapping("/resource-types")
     List<ResourceTypeSpec> resourceTypes() {
-        return catalog.availableTypes();
+        return catalog.availableTypes(null);
+    }
+
+    @Operation(operationId = "listOrganizationProviders",
+        summary = "Providers that serve this organization, in the order they are chosen (VIEWER+)")
+    @GetMapping("/organizations/{organizationId}/providers")
+    List<ProviderView> organizationProviders(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
+        return views(catalog.providers(provisioning.readable(currentUser.resolve(jwt), organizationId)));
+    }
+
+    @Operation(operationId = "listOrganizationResourceTypes",
+        summary = "Resource types this organization can create now, with the settings its provider accepts (VIEWER+)")
+    @GetMapping("/organizations/{organizationId}/resource-types")
+    List<ResourceTypeSpec> organizationResourceTypes(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
+        return catalog.availableTypes(provisioning.readable(currentUser.resolve(jwt), organizationId));
+    }
+
+    private static List<ProviderView> views(List<ProviderAdapter> providers) {
+        return providers.stream()
+            .map(p -> new ProviderView(p.id(), p.displayName(), p.simulated(), p.supportedTypes().stream().sorted().toList()))
+            .toList();
     }
 
     private String base(UUID organizationId, UUID projectId) {

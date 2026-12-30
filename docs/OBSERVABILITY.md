@@ -17,7 +17,7 @@ Besides Spring Boot's HTTP, JVM and connection-pool metrics (all tagged `applica
 | `asaa_auth_api_key_attempts_total` | `outcome` (accepted, rejected) | API key authentications |
 
 Labels never carry organization, user or resource ids. Counters inside a transaction are recorded only after it commits.
-Provisioning numbers come from the local simulator until a real provider exists.
+Provisioning numbers come from the local simulator unless a real provider is connected.
 
 ## Local stack
 

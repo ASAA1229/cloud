@@ -1,0 +1,127 @@
+# Connecting Oracle Cloud
+
+With this set up, ASAA Cloud creates real virtual machines, networks, subnets and firewall rules in your Oracle Cloud account. Without it, compute and networking stay simulated.
+
+**Status:** built and tested against a local stand-in for the Oracle API. It has not been run against a real Oracle account yet, so treat the first use as a trial (see [First run](#first-run)).
+
+## What it does and does not do
+
+| Resource | At Oracle |
+|---|---|
+| Virtual network | A VCN with an internet gateway, a route to it and one security group. No incoming port is open. Outgoing traffic is allowed. |
+| Subnet | A subnet in that VCN |
+| Firewall rule | One incoming allow rule for all machines of the network. No deny rules and no outgoing rules. |
+| Virtual machine | Ubuntu 24.04 on a free Arm machine, with your SSH key and (unless switched off) a public address. Start, stop, restart and delete work. |
+| Public IP address (reserved) | Not offered: it is not on Oracle's list of Always Free resources |
+| Debian 13, Rocky 10 | Not offered: the adapter only uses the Ubuntu images Oracle publishes |
+
+Safety rules in the code:
+
+- Only one compartment is used. The tenancy root is refused.
+- Everything it creates is tagged with its ASAA resource id. It never changes or deletes anything without that tag, so your other machines are left alone.
+- Only Always Free machine types are possible. By default: 1 machine, 2 vCPU and 12 GB memory in total, 50 GB disk. The settings can lower these limits, not raise them above the free allowance.
+- Only the organizations you list can create real resources. Everyone else keeps the simulator.
+
+## Before you start
+
+**Check what is still free.** Oracle's free allowance belongs to the whole account: 2 Arm OCPUs, 12 GB of Arm memory and 200 GB of disk, shared with machines you already run. ASAA Cloud cannot see machines outside its own compartment. If your existing machines use part of the allowance, lower the limits below to what is left. If they use all of it, Oracle answers that the limit is reached.
+
+Do not upgrade the account to paid for this. While it is a free account, Oracle refuses anything beyond the allowance instead of charging for it. A free account also has at most 2 VCNs, so there is probably room for only one ASAA network next to your existing one.
+
+Free machines exist only in your home region.
+
+## 1. Create a compartment
+
+Oracle console: **Identity & Security > Compartments > Create Compartment**. Name it `asaa-cloud` and use it for nothing else. Copy its OCID.
+
+## 2. Create a separate user and group
+
+Do not use your own administrator user.
+
+1. Create a group `asaa-cloud-provisioner`.
+2. Create a user `asaa-cloud-api` and add it to that group only. It needs no console password.
+
+## 3. Allow only what is needed
+
+**Identity & Security > Policies > Create Policy**, placed in the root compartment:
+
+```
+Allow group asaa-cloud-provisioner to manage virtual-network-family in compartment asaa-cloud
+Allow group asaa-cloud-provisioner to manage instance-family in compartment asaa-cloud
+Allow group asaa-cloud-provisioner to use volume-family in compartment asaa-cloud
+Allow group asaa-cloud-provisioner to inspect compartments in compartment asaa-cloud
+```
+
+If your group is in another identity domain than Default, write it as `'DomainName'/'asaa-cloud-provisioner'`.
+
+The last line lets it look up the availability domain. You can leave it out and set `ASAA_OCI_AVAILABILITY_DOMAIN` instead.
+
+Recommended second barrier, enforced by Oracle itself: **Governance > Quota Policies**:
+
+```
+zero compute-core quotas in compartment asaa-cloud
+zero compute-memory quotas in compartment asaa-cloud
+set compute-core quota standard-a1-core-count to 2 in compartment asaa-cloud
+set compute-memory quota standard-a1-memory-count to 12 in compartment asaa-cloud
+```
+
+## 4. Create the API key
+
+Open the user `asaa-cloud-api` > **API keys** > **Add API key** > generate a key pair. Download the private key (Oracle shows it once) and keep the configuration preview open: it lists the user, fingerprint, tenancy and region.
+
+Keep the key out of Git, chat and e-mail.
+
+## 5. Set the variables in Render
+
+Service `asaa-cloud` > **Environment**:
+
+| Variable | Value |
+|---|---|
+| `ASAA_OCI_ENABLED` | `true` |
+| `ASAA_OCI_REGION` | Your home region, for example `ap-hyderabad-1` |
+| `ASAA_OCI_TENANCY_ID` | Tenancy OCID |
+| `ASAA_OCI_USER_ID` | OCID of `asaa-cloud-api` |
+| `ASAA_OCI_KEY_FINGERPRINT` | Fingerprint of the API key |
+| `ASAA_OCI_PRIVATE_KEY` | The whole content of the private key file, with its BEGIN and END lines |
+| `ASAA_OCI_COMPARTMENT_ID` | OCID of the `asaa-cloud` compartment |
+| `ASAA_OCI_ALLOWED_ORGANIZATIONS` | Ids of the organizations that may create real resources, separated by commas. The console shows the id under **Settings**. |
+
+Instead of `ASAA_OCI_PRIVATE_KEY` you can add the key as a Render secret file and set `ASAA_OCI_PRIVATE_KEY_FILE` to its path, for example `/etc/secrets/oci.pem`.
+
+Optional:
+
+| Variable | Default | Allowed |
+|---|---|---|
+| `ASAA_OCI_MAX_INSTANCES` | 1 | 1 to 2 |
+| `ASAA_OCI_MAX_OCPUS` | 2 | 1 to 2 |
+| `ASAA_OCI_MAX_MEMORY_GB` | 12 | 1 to 12 |
+| `ASAA_OCI_MAX_BOOT_DISK_GB` | 50 | 50 to 100, per machine |
+| `ASAA_OCI_AVAILABILITY_DOMAIN` | the first one Oracle lists | The full name, as the Oracle console shows it |
+| `ASAA_OCI_SHAPE` | `VM.Standard.A1.Flex` | also `VM.Standard.E2.1.Micro` (1 vCPU and 1 GB per machine) |
+
+If a value is missing or wrong, the application still starts and compute stays simulated. The Compute card on the overview page names the variable to fix; it never shows its value.
+
+## First run
+
+1. Open the overview page. The Compute card should say **Operational** with the check "Provider reachable".
+2. In a listed organization, create in this order: a virtual network, a subnet, a firewall rule (tcp, ports 22 to 22, from your own address, for example `203.0.113.7/32`), and a virtual machine with your SSH public key.
+3. When the machine is active, its details page shows the address: `ssh ubuntu@<address>`.
+4. Check in the Oracle console that everything is in the `asaa-cloud` compartment and tagged `asaa-managed-by`.
+5. Delete the machine, the rule, the subnet and the network in ASAA Cloud, and check that the compartment is empty.
+
+## If something goes wrong
+
+| Message | Meaning |
+|---|---|
+| No free machine available right now | Oracle has no free Arm capacity at the moment. This is common. Delete the failed machine and try again later. |
+| The account's limit is reached | The free allowance or the VCN limit is used up. Nothing was charged. |
+| Oracle did not accept the server's API key | Check the user, fingerprint, key and region |
+| Oracle does not permit this | Check the policy and the compartment OCID |
+
+A failed resource stays in the list. Deleting it also removes whatever Oracle had already created for it.
+
+Oracle may reclaim free machines that stay idle for 7 days. ASAA Cloud does not notice that by itself yet, and still shows the machine as active.
+
+## Switching it off
+
+Delete the real resources in ASAA Cloud first. Then set `ASAA_OCI_ENABLED` to `false`. If you switch it off earlier, the resources keep running at Oracle and cannot be controlled from ASAA Cloud until it is on again. To revoke access at once, delete the API key in the Oracle console.

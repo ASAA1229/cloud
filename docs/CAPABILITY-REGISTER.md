@@ -16,7 +16,7 @@ A capability is **verified** only when its label is Real or Control-plane and ev
 
 ## Summary
 
-**Verified: 21 of 74 capabilities (28%)**. 0 Real, 25 Control-plane, 3 Simulated, 3 Prototype, 43 Missing.
+**Verified: 21 of 74 capabilities (28%)**. 0 Real, 25 Control-plane, 3 Simulated, 4 Prototype, 42 Missing.
 
 No capability is Real: ASAA Cloud does not yet provision any infrastructure for customers. Everything verified is control-plane foundation (identity, tenancy, policy, audit, provisioning engine, API/CLI/SDK).
 
@@ -25,7 +25,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | Organizations, hierarchy and tenancy (ORG) | 5 | 0 | 3 | 0 | 0 | 2 | 2 (40%) |
 | Identity and access (IAM) | 7 | 0 | 3 | 0 | 1 | 3 | 3 (43%) |
 | Governance, policy and audit (GOV) | 5 | 0 | 5 | 0 | 0 | 0 | 5 (100%) |
-| Compute and provisioning engine (CMP) | 8 | 0 | 2 | 1 | 0 | 5 | 2 (25%) |
+| Compute and provisioning engine (CMP) | 8 | 0 | 2 | 1 | 1 | 4 | 2 (25%) |
 | Storage (STO) | 4 | 0 | 1 | 0 | 0 | 3 | 1 (25%) |
 | Networking (NET) | 6 | 0 | 0 | 2 | 1 | 3 | 0 (0%) |
 | Managed databases (DB) | 3 | 0 | 0 | 0 | 0 | 3 | 0 (0%) |
@@ -76,14 +76,14 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-CMP-01 | Virtual machines | EC2 | Virtual Machines | Compute instances | Simulated | CMP-01 (In development), PRV-02 (Tested) | no | Type `compute.vm` (create, start, stop, restart, delete) exists only in the local simulator; it creates nothing |
+| CLD-CMP-01 | Virtual machines | EC2 | Virtual Machines | Compute instances | Simulated | CMP-01 (In development), PRV-02 (Tested) | no | Type `compute.vm` (create, start, stop, restart, delete) runs in the local simulator, which creates nothing. An Oracle Cloud adapter exists, is off by default and has not been verified against a real tenancy |
 | CLD-CMP-02 | Machine images and snapshots | AMIs, EBS snapshots | Images, snapshots | Custom images, boot volume backups | Missing | CMP-01 (In development) | no | - |
 | CLD-CMP-03 | Autoscaling groups | EC2 Auto Scaling | VM scale sets | Instance pools + autoscaling | Missing | CMP-01 (In development) | no | - |
 | CLD-CMP-04 | Dedicated hosts and bare metal | Dedicated Hosts, metal instances | Dedicated Host | Bare metal, dedicated VM hosts | Missing | CMP-02 (Planned) | no | - |
 | CLD-CMP-05 | ASAA-owned hypervisor adapter (KVM/libvirt) | Nitro | Azure hypervisor | OCI hypervisor | Missing | PRV-03 (Planned) | no | Needs a host (owner decision; no paid infrastructure) |
 | CLD-CMP-06 | Async, idempotent, retried, audited provisioning operations | CloudFormation/Cloud Control API | Azure Resource Manager | Resource Manager, work requests | Control-plane | RES-02 (Tested), RES-03 (Tested), RES-04 (Tested), RES-05 (Tested) | yes | Exercised end to end only through the simulator |
 | CLD-CMP-07 | Provider adapter framework with capability discovery | Cloud Control API registry | Resource providers | Service APIs | Control-plane | PRV-01 (Tested), RES-01 (Tested) | yes | - |
-| CLD-CMP-08 | Hybrid / third-party infrastructure adapters | Outposts | Azure Arc | Cloud@Customer | Missing | PRV-04 (Planned) | no | - |
+| CLD-CMP-08 | Hybrid / third-party infrastructure adapters | Outposts | Azure Arc | Cloud@Customer | Prototype | PRV-04 (In development) | no | Oracle Cloud adapter: tested against a fake server only, off by default, never run against a real tenancy |
 
 ### Storage (STO)
 
@@ -98,8 +98,8 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-NET-01 | Virtual networks, subnets, routing | VPC | Virtual Network | VCN | Simulated | NET-01 (In development), PRV-02 (Tested) | no | Networks, subnets and public IPs exist only in the local simulator; CIDR rules are validated, nothing is created |
-| CLD-NET-02 | Firewall rules / security groups | Security groups, NACLs | NSGs | Security lists, NSGs | Simulated | NET-02 (In development), PRV-02 (Tested) | no | Rules are validated and stored; nothing enforces them |
+| CLD-NET-01 | Virtual networks, subnets, routing | VPC | Virtual Network | VCN | Simulated | NET-01 (In development), PRV-02 (Tested) | no | Networks, subnets and public IPs run in the local simulator; CIDR rules are validated, nothing is created. Oracle Cloud adapter (VCN, subnet; no reserved public IPs): not verified live |
+| CLD-NET-02 | Firewall rules / security groups | Security groups, NACLs | NSGs | Security lists, NSGs | Simulated | NET-02 (In development), PRV-02 (Tested) | no | Rules are validated and stored; the simulator enforces nothing. Oracle Cloud adapter (incoming allow rules): not verified live |
 | CLD-NET-03 | DNS | Route 53 | Azure DNS | OCI DNS | Missing | NET-03 (Planned) | no | - |
 | CLD-NET-04 | Load balancing | Elastic Load Balancing | Load Balancer, App Gateway | Load Balancer | Missing | NET-03 (Planned) | no | - |
 | CLD-NET-05 | CDN and edge | CloudFront | Front Door | (partner CDN) | Missing | NET-04 (Planned) | no | - |
@@ -147,7 +147,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
 | CLD-MKT-01 | Marketplace (third-party, paid, private offers) | AWS Marketplace | Azure Marketplace | OCI Marketplace | Missing | MKT-01 (Planned) | no | - |
-| CLD-MKT-02 | Curated service catalogue of resource types | Service Catalog | Managed applications | Service Catalog | Control-plane | RES-01 (Tested) | yes | Six types: `storage.bucket` on the object-store provider; `compute.vm` and four network types simulated |
+| CLD-MKT-02 | Curated service catalogue of resource types | Service Catalog | Managed applications | Service Catalog | Control-plane | RES-01 (Tested) | yes | Six types: `storage.bucket` on the object-store provider; `compute.vm` and four network types simulated unless Oracle Cloud is connected (not verified live) |
 
 ### Metering, billing and cost (BIL)
 

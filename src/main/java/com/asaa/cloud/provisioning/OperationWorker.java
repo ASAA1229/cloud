@@ -1,7 +1,9 @@
 package com.asaa.cloud.provisioning;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -134,9 +136,37 @@ class OperationWorker {
             resource.moveTo(ResourceState.PROVISIONING);
         }
         ProviderAdapter.Request request = new ProviderAdapter.Request(resource.getId(), resource.getOrganizationId(),
-            resource.getProjectId(), resource.getType(), resource.getName(), ProvisioningService.specOf(resource));
+            resource.getProjectId(), resource.getType(), resource.getName(), ProvisioningService.specOf(resource),
+            references(resource));
         return new Claim(new Attempt(op.getId(), op.getAttempts(), op.getKind(), op.getProviderId(), resource.getType(),
             resource.getProviderResourceId(), request));
+    }
+
+    /** The network and subnet the resource names, so a provider can place it (a machine's network comes from its subnet). */
+    private Map<String, ProviderAdapter.Reference> references(CloudResource resource) {
+        Map<String, Object> spec = ProvisioningService.specOf(resource);
+        Map<String, ProviderAdapter.Reference> found = new HashMap<>();
+        if (spec.get("network") == null && spec.get("subnet") == null) {
+            return found;
+        }
+        Map<String, CloudResource> byName = new HashMap<>();
+        resources.findByOrganizationIdAndProjectIdAndStateNotOrderByCreatedAt(resource.getOrganizationId(),
+            resource.getProjectId(), ResourceState.DELETED).forEach(r -> byName.put(r.getName(), r));
+        CloudResource subnet = parent(byName, spec.get("subnet"), ResourceCatalog.NETWORK_SUBNET, resource);
+        if (subnet != null) {
+            found.put("subnet", new ProviderAdapter.Reference(subnet.getId(), subnet.getProviderResourceId()));
+        }
+        CloudResource network = parent(byName, subnet == null ? spec.get("network") : ProvisioningService.specOf(subnet).get("network"),
+            ResourceCatalog.NETWORK_VPC, resource);
+        if (network != null) {
+            found.put("network", new ProviderAdapter.Reference(network.getId(), network.getProviderResourceId()));
+        }
+        return found;
+    }
+
+    private static CloudResource parent(Map<String, CloudResource> byName, Object name, String type, CloudResource child) {
+        CloudResource found = name == null ? null : byName.get(name);
+        return found != null && found.getType().equals(type) && found.getProviderId().equals(child.getProviderId()) ? found : null;
     }
 
     private ProviderAdapter.Outcome call(Attempt attempt) {
@@ -144,7 +174,8 @@ class OperationWorker {
         if (provider == null) {
             return ProviderAdapter.Outcome.failed("Provider '" + attempt.providerId() + "' is not enabled");
         }
-        if (attempt.kind() == OperationKind.DELETE && attempt.providerResourceId() == null) {
+        if (attempt.kind() == OperationKind.DELETE && attempt.providerResourceId() == null
+                && !provider.mayLeaveRemains()) {
             return ProviderAdapter.Outcome.ok(null); // never created at the provider: nothing to remove
         }
         if (attempt.kind().isPowerAction() && attempt.providerResourceId() == null) {
@@ -152,8 +183,9 @@ class OperationWorker {
         }
         Future<ProviderAdapter.Outcome> future = calls.submit(() -> switch (attempt.kind()) {
             case CREATE -> provider.provision(attempt.request());
-            case DELETE -> provider.deprovision(attempt.providerResourceId(), attempt.type());
-            case START, STOP, RESTART -> provider.power(attempt.providerResourceId(), attempt.type(), attempt.kind());
+            case DELETE -> provider.deprovision(attempt.request(), attempt.providerResourceId());
+            case START, STOP, RESTART -> provider.power(attempt.request(), attempt.providerResourceId(),
+                attempt.kind(), attempt.operationId());
         });
         try {
             ProviderAdapter.Outcome outcome = future.get(settings.callTimeout.toMillis(), TimeUnit.MILLISECONDS);
@@ -180,7 +212,12 @@ class OperationWorker {
         CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
         Instant now = Instant.now();
         RetryPolicy.Decision decision = RetryPolicy.decide(outcome, op.getAttempts(), op.getMaxAttempts(),
-            op.isCancelRequested(), now, op.getDeadlineAt(), settings.backoff(op.getAttempts()));
+            op.isCancelRequested(), now, op.getDeadlineAt(),
+            outcome.inProgress() ? settings.waitDelay() : settings.backoff(op.getAttempts()));
+        if (decision.action() == RetryPolicy.Action.WAIT) {
+            op.waitUntil(decision.retryAt(), decision.reason());
+            return;
+        }
         if (decision.action() == RetryPolicy.Action.RETRY) {
             op.retryAt(decision.retryAt(), decision.reason());
             metrics.operationRetried(op.getKind().name());
@@ -200,7 +237,7 @@ class OperationWorker {
                 return;
             }
             if (op.getKind() == OperationKind.CREATE) {
-                resource.markActive(outcome.providerResourceId());
+                resource.markActive(outcome.providerResourceId(), outcome.address());
                 usage.start(resource.getOrganizationId(), resource.getProjectId(), resource.getId(), resource.getType(),
                     resource.getProviderId(), resource.isSimulated(), resource.getUpdatedAt());
             } else {

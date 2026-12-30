@@ -25,6 +25,14 @@ interface CloudResourceRepository extends JpaRepository<CloudResource, UUID> {
     boolean existsByOrganizationIdAndProjectIdAndNameAndStateNotIn(UUID organizationId, UUID projectId, String name,
                                                                     Collection<ResourceState> excluded);
 
+    /** Every live resource of one type at one provider, whatever its organization: for platform-wide limits only. */
+    List<CloudResource> findByProviderIdAndTypeAndStateNot(String providerId, String type, ResourceState excluded);
+
+    /** Serializes platform-wide limit checks of one provider until the transaction ends. */
+    @Query(value = "SELECT count(*) FROM pg_advisory_xact_lock(hashtext('asaa-provider-limit:' || :providerId))",
+        nativeQuery = true)
+    long lockProviderLimits(@Param("providerId") String providerId);
+
     /** Everything that still counts against quota. */
     List<CloudResource> findByOrganizationIdAndStateNot(UUID organizationId, ResourceState excluded);
 }
@@ -56,6 +64,9 @@ interface ResourceOperationRepository extends JpaRepository<ResourceOperation, U
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM ResourceOperation o WHERE o.id = :id AND o.organizationId = :organizationId")
     Optional<ResourceOperation> lockByIdAndOrganizationId(@Param("id") UUID id, @Param("organizationId") UUID organizationId);
+
+    /** True when a worker ever called the provider for this resource. */
+    boolean existsByResourceIdAndStartedAtIsNotNull(UUID resourceId);
 
     Optional<ResourceOperation> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
