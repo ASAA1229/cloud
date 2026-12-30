@@ -80,7 +80,7 @@ Branches `new`, `dev` and `main` are all unprotected; no check is required befor
 - Asynchronous operations: background worker with `SKIP LOCKED` claims, leases, per-call timeout, overall deadline, retry backoff, cancellation and reclaim; per-organization quotas safe under concurrent creates (PR #37).
 - Policies and approvals with separation of duties (PR #38); OpenAPI contract with contract tests (#40); service accounts and API keys (#42, console #55); SDKs (#43); CLI (#44); metrics and dashboards (#46); image scanning (#47).
 - Capability register (#56), usage metering ledger (#57), audit export (#58), control-plane backup with a CI restore drill (#59).
-- Branch `fix-ui-polish` (2026-12-30, not released): console Usage page (BIL-01), access policy form, plain wording, limits as bars, stacked tables on phones, full ids and checksums under "Details", an environment label that says "hosted preview" on Render (from the `RENDER` variable Render sets itself), and browser tests for every page.
+- Released to `main` as `7196fe27` on 2026-12-30: console Usage page (BIL-01), access policy form, plain wording, limits as bars, stacked tables on phones, full ids and checksums under "Details", an environment label that says "hosted preview" on Render (from the `RENDER` variable Render sets itself), and browser tests for every page.
 - Branch `fix-platform-services`: computed service statuses; Identity & Access pages (users, roles & permissions, service accounts, API keys, access policies, audit logs); object storage with ACLs, limits and signed links; simulated compute power actions and networking with validation; monitoring API; console pages per service.
 
 ## 6. Pending work
