@@ -137,7 +137,7 @@ CAPABILITIES = [
     ("CLD-APP-03", "Versioned API with contract, CLI and SDKs", "AWS APIs, CLI, SDKs", "ARM REST, az CLI, SDKs",
      "OCI APIs, oci CLI, SDKs", "Control-plane", ["DEV-01", "DEV-02", "DEV-05", "DEV-06"], "Java and TypeScript SDKs"),
     ("CLD-APP-04", "Web console", "AWS Management Console", "Azure portal", "OCI Console", "Control-plane", ["DEV-03"],
-     "Vanilla JS with a page per service; browser tests cover sign-in, service accounts, monitoring, roles, settings and object storage"),
+     "Vanilla JS with a page per service; browser tests cover every page"),
     ("CLD-APP-05", "Infrastructure as code", "CloudFormation, CDK", "Bicep/ARM", "Resource Manager (Terraform)",
      "Missing", ["DEV-07"], "-"),
     ("CLD-APP-06", "CI/CD and artifact services", "CodePipeline, CodeArtifact", "Azure DevOps, Artifacts", "OCI DevOps, Artifact Registry",

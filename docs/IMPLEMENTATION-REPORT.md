@@ -80,12 +80,13 @@ Branches `new`, `dev` and `main` are all unprotected; no check is required befor
 - Asynchronous operations: background worker with `SKIP LOCKED` claims, leases, per-call timeout, overall deadline, retry backoff, cancellation and reclaim; per-organization quotas safe under concurrent creates (PR #37).
 - Policies and approvals with separation of duties (PR #38); OpenAPI contract with contract tests (#40); service accounts and API keys (#42, console #55); SDKs (#43); CLI (#44); metrics and dashboards (#46); image scanning (#47).
 - Capability register (#56), usage metering ledger (#57), audit export (#58), control-plane backup with a CI restore drill (#59).
+- Branch `fix-ui-polish` (2026-12-30, not released): console Usage page (BIL-01), access policy form, plain wording, limits as bars, stacked tables on phones, and browser tests for every page.
 - Branch `fix-platform-services`: computed service statuses; Identity & Access pages (users, roles & permissions, service accounts, API keys, access policies, audit logs); object storage with ACLs, limits and signed links; simulated compute power actions and networking with validation; monitoring API; console pages per service.
 
 ## 6. Pending work
 
 ### Development
-1. Usage view in the console; size-based metering dimensions once a real adapter reports allocations (BIL-01).
+1. Size-based metering dimensions once a real adapter reports allocations (BIL-01).
 2. Departments and teams under organizations; role scope per level (TEN-01, RBAC-03).
 3. Custom roles built on the permission catalogue (RBAC-02).
 4. Scheduled, encrypted backups of the hosted preview database, with an off-site copy (PLT-09, SEC-10; needs an owner decision on storage).
@@ -96,7 +97,7 @@ Branches `new`, `dev` and `main` are all unprotected; no check is required befor
 9. S3-compatible storage backend (the adapter is a stub that reports Configuration Required; needs an owner-approved free endpoint and credentials).
 
 ### Testing
-1. Browser tests for the users, access policies, audit, compute power and networking pages of the console.
+1. Automated accessibility checks (axe) in CI; the console was checked by hand with axe on 2026-12-30.
 2. Migration upgrade-path test with data from an older schema (every IT today migrates an empty database).
 3. Request-id-in-logs test (OBS-02).
 4. Load test baseline for the API now that Stage 2 endpoints exist.
@@ -143,7 +144,7 @@ Branches `new`, `dev` and `main` are all unprotected; no check is required befor
 In order, each one a separate pull request into `new`. The Missing rows of [CAPABILITY-REGISTER.md](CAPABILITY-REGISTER.md) are the backlog.
 
 1. **Hierarchy and permissions (TEN-01, RBAC-02/03).** Departments and teams, custom roles and scoped role assignment. These close CLD-ORG-02 and CLD-IAM-03.
-2. **Operator console (OBS-06).** Quota overrides, operations and usage across organizations, plus a console view of usage (BIL-01).
+2. **Operator console (OBS-06).** Quota overrides, operations and usage across organizations.
 3. **First real provider adapter (PRV-03).** A KVM/libvirt host turns CLD-CMP-01 and CLD-NET-01/02 from Simulated to Real. This needs an owner-approved host, with no purchase.
 4. **Scheduled, encrypted backups (PLT-09, SEC-10).** For the hosted preview's database. This needs an owner decision on where encrypted copies are stored.
 5. **Security.** Extend the threat model to provisioning, metering and export; add a secrets store (SEC-11) and central logging with delivered alerts (OBS-05).

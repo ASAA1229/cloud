@@ -137,8 +137,8 @@ ROWS = [
      "(drift and lint), every API IT validates responses via `ContractValidation`, `ApiContractTest`",
      "Request-body validation"),
     ("DEV-03", "DEV", "Web console", "In development",
-     "Vanilla-JS console (`src/main/resources/static`) with hash-routed pages: Overview, Identity & Access (overview, users, roles & permissions, service accounts, API keys, access policies, audit logs), Compute, Object Storage (buckets, object browser, usage), Networking, Monitoring, Settings",
-     "Browser tests (`ConsoleSignInE2EIT`, `ServiceAccountConsoleE2EIT`) cover sign-in, service accounts, Monitoring, Roles & permissions, Settings and the object upload/share/delete flow; users, policies, audit, compute power and networking pages are not browser-tested; move to React + TypeScript + Vite"),
+     "Vanilla-JS console (`src/main/resources/static`) with hash-routed pages: Overview, Identity & Access (overview, users, roles & permissions, service accounts, API keys, access policies, audit logs), Compute, Object Storage (buckets, object browser, usage), Networking, Monitoring, Usage, Settings; access policies are edited in a form (JSON still available)",
+     "Browser tests (`ConsoleSignInE2EIT`, `ConsoleFirstRunE2EIT`, `ServiceAccountConsoleE2EIT`, `ConsolePagesE2EIT`) cover every page, including users, access policies, approvals, usage, audit, compute power and networking, for an owner, an admin, a viewer and a person without an organization, and page width at 320, 375 and 1280 px; move to React + TypeScript + Vite"),
     ("DEV-04", "DEV", "Mobile app (React Native)", "Planned", "-", "Stage 5"),
     ("DEV-05", "DEV", "CLI", "Tested",
      "`cli/` (Java 21, no dependencies; API-key auth, https-only except localhost, slug resolution, --wait, json/table output); `MainTest`, `JsonTest`, `CliEndToEndIT`",
@@ -152,8 +152,8 @@ ROWS = [
     ("MKT-01", "MKT", "Marketplace (official, third-party, community, paid, free, private)", "Planned", "-", "-"),
 
     ("BIL-01", "BIL", "Usage metering", "Tested",
-     "`src/main/java/com/asaa/cloud/metering/` append-only ledger (V6 migration: START at ACTIVE, STOP at DELETED, written in the worker's transaction; unique per resource; UPDATE refused by a trigger); `GET /api/v1/organizations/{id}/usage` (ADMIN+, window clipping, simulated lines never billable); CLI `usage get`; `UsageMeteringIT` (mutation-checked), `MainTest`",
-     "Measures resource lifetime only; size dimensions (vCPU-hours, GB-months) need real adapters; no console view; no prices (BIL-03)"),
+     "`src/main/java/com/asaa/cloud/metering/` append-only ledger (V6 migration: START at ACTIVE, STOP at DELETED, written in the worker's transaction; unique per resource; UPDATE refused by a trigger); `GET /api/v1/organizations/{id}/usage` (ADMIN+, window clipping, simulated lines never billable); CLI `usage get`; console Usage page (`ConsolePagesE2EIT`); `UsageMeteringIT` (mutation-checked), `MainTest`",
+     "Measures resource lifetime only; size dimensions (vCPU-hours, GB-months) need real adapters; no prices (BIL-03)"),
     ("BIL-02", "BIL", "Quotas", "Tested", "`src/main/java/com/asaa/cloud/provisioning/QuotaService.java`; `ProvisioningIT` `quotasLimitWhatAnOrganizationCanCreateAndAreFreedByDeletion`, `concurrentCreatesCannotOvershootAQuota`", "Overrides are set in the database; no operator UI yet"),
     ("BIL-03", "BIL", "Billing and subscriptions", "Planned", "-", "Only after usage is measurable"),
 
