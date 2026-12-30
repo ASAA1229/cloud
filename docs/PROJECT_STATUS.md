@@ -7,22 +7,22 @@
 
 ## Testing status — 2026-12-30
 
-This is the current status. Older sections below are kept as history. Results come from the organization-wide test audit of 2026-12-29, the release of 2026-12-30 and the CI runs named here. Feature counts come from [CAPABILITY-REGISTER.md](CAPABILITY-REGISTER.md); they were not recounted on 2026-12-29.
+This is the current status. Older sections below are kept as history. Results come from the organization-wide test audit of 2026-12-29, the releases of 2026-12-30 and the CI runs named here. Feature counts come from [CAPABILITY-REGISTER.md](CAPABILITY-REGISTER.md); they were not recounted on 2026-12-29.
 
 | Measure | Result |
 |---|---|
-| Release on `main` | `1dbb7129` (2026-12-30); later commits change documentation only |
+| Release on `main` | `7196fe27` (2026-12-30); later commits change documentation only |
 | Live on | API on Render, console on Vercel |
-| Automated tests | API and integration: 160 passed, 0 failed, 5 skipped locally (they run in CI). Command-line client: 14 passed |
+| Automated tests | In CI on the release: API 69 unit and 103 integration tests passed, command-line client 14 passed; 0 failed, 0 skipped |
 | Coverage | Lines 95%, branches 84% (measured on 2026-12-29, before the newest features) |
-| CI | CI 52597930961, CodeQL 52597930791, Compose smoke 52597930710, Image scan 52597930836: all passed |
+| CI | CI 52717706803, CodeQL 52717706508, Compose smoke 52717706463, Image scan 52717706479: all passed |
 | Features | 21 of 74 capabilities verified: 25 control-plane, 3 simulated, 3 prototype, 43 not built, 0 on real infrastructure |
 
 ### Finalised
 
 On `main`, covered by checks, and confirmed working where it runs.
 
-- Release `1dbb7129`: the API started with migration `V8`, health and readiness answer UP, and the live console serves the same script as `main`.
+- Release `7196fe27`: the API answers ready and the live console loads without errors at 1280 and 375 px.
 - Console pages and computed service statuses on the live site.
 - The sign-in button opens the Auth0 login page, and the owner has signed in (2026-12-29).
 - API health on the live service.
@@ -36,6 +36,7 @@ On `main` with passing automated tests. Not yet confirmed by use on the live sys
 - Identity, tenancy, policy, audit export and the provisioning engine.
 - Inviting people by email with a role. The person accepts or declines after signing in with that verified email; an invitation expires after seven days. The console sends no email itself.
 - Renaming organizations and projects, and protection of the last owner when two changes arrive together.
+- Console improvements, released 2026-12-30: own projects first, a Usage page without prices, a form for access policies, plain wording, ids and checksums under "Details", and an environment label that says "Hosted preview" on Render. Compute and networking stay marked as simulated. Leaving Compute or Networking before it had loaded could blank the next page; fixed.
 - Times shown in the browser's time zone.
 - Backup and restore drill in CI.
 - Storage provider: tests stop the placeholder from ever claiming to be ready.
