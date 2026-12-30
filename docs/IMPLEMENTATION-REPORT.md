@@ -8,10 +8,10 @@ This report is the authoritative record of progress. Percentages come from [REQU
 
 | Measure | Value |
 |---|---|
-| Overall, all 97 requirements | **47%** (41 tested) |
+| Overall, all 97 requirements | **48%** (41 tested) |
 | Control-plane foundation (identity, tenancy, authorization, security, observability, developer platform, delivery) | **54%** |
 | Cloud services and business (provisioning, compute, storage, network, databases, AI, marketplace, billing) | **35%** (resource control plane, quotas, metering and small-object storage; compute and networking simulated) |
-| Capability register vs AWS / Azure / OCI (74 capabilities) | **21 verified (28%)**: 0 Real, 25 Control-plane, 3 Simulated, 3 Prototype, 43 Missing |
+| Capability register vs AWS / Azure / OCI (74 capabilities) | **21 verified (28%)**: 0 Real, 25 Control-plane, 3 Simulated, 4 Prototype, 42 Missing |
 | Release readiness | **Not release ready.** `dev` and `main` exist, but no release candidate has been validated. Required checks are enforced on `new`, `dev` and `main` since 2026-12-29. |
 | Production readiness | **Not production ready.** A free-tier hosted preview of `main` exists (Render + Neon, Vercel console, Auth0 development tenant), with no scheduled backups, monitoring or operations. |
 
@@ -42,13 +42,13 @@ Platform service statuses are computed from live checks (`ServiceStatusService`)
 | Tenant, hierarchy and project management | 56% | Organization > Project > Resource, with tested API-layer isolation. Department and team levels and resource-layer isolation are open |
 | Authorization (RBAC) | 42% | Four predefined roles, deny by default, tested. A read-only permission catalogue and per-bucket read/write roles exist. Custom roles are open |
 | Resource catalogue and provisioning | 100% | Catalogue, lifecycle, async operations, idempotency, validation, audit, quotas, policies and approvals are tested, all through the simulator |
-| Infrastructure provider adapters | 50% | The adapter interface with discovery and the simulated local provider are tested. There is no real (KVM/libvirt or third-party) adapter |
+| Infrastructure provider adapters | 56% | The adapter interface with discovery and the simulated local provider are tested. An Oracle Cloud adapter is built, off by default and tested only against a fake Oracle server; it has not run against a real tenancy. There is no KVM/libvirt adapter |
 | Billing, metering and quotas | 67% | Quotas and a usage ledger with a usage report are tested (resource lifetime only, with simulated usage non-billable). Prices, invoices and budgets are open |
 | Security and audit | 63% | Tested: audit trail and export, rate limits, validation, headers, SBOM, image scanning. CodeQL is green; dependency review is blocked (HTTP 403). Encryption at rest, the secrets store and DAST are open |
 | Monitoring and operations | 44% | Health probes, metrics/dashboards, computed service status and the monitoring API (request rates, errors, latency) are tested, and request ids are implemented. Tracing, central logging, delivered alerts and SLOs are open |
 | Developer platform and clients | 53% | REST API v1, OpenAPI contract, CLI and SDKs are tested. The console is vanilla JS. IaC, mobile and CI/CD services are open |
 | Platform engineering and resilience | 52% | CI, Compose lab, migrations, and backup with a restore drill are tested. Promotion and the hosted preview exist but are not enforced or monitored. Scheduled backups, DR and load tests are open |
-| Compute, storage, networking, databases, apps, AI | 5% / 25% / 12% / 0% | Object storage (PostgreSQL-backed, small objects) is tested. VMs (with start/stop/restart), networks, subnets, firewall rules and public IPs exist only in the simulator. Databases, apps and AI do not exist |
+| Compute, storage, networking, databases, apps, AI | 5% / 25% / 12% / 0% | Object storage (PostgreSQL-backed, small objects) is tested. VMs (with start/stop/restart), networks, subnets, firewall rules and public IPs run in the simulator; the Oracle Cloud adapter for them is not verified live. Databases, apps and AI do not exist |
 | Marketplace | 0% | Later |
 
 ## 4. CI status
@@ -122,7 +122,7 @@ Branches `new`, `dev` and `main` are all unprotected; no check is required befor
 | Threat model not independently reviewed (SEC-12) | Medium | Draft exists | Stage 1 completion |
 | Rate limits per instance (SEC-02) | Low | Single instance | Running more than one API instance |
 | Unenforced promotion (PLT-04) | Medium | Promotions so far went through PRs with green CI | Before the next promotion |
-| Threat model does not cover provisioning or the hosted preview | Medium | The only provider is simulated | Before a real provider adapter |
+| Threat model does not cover the hosted preview | Medium | Provisioning and the Oracle Cloud provider are covered (T19 to T27), awaiting human review | Review before connecting Oracle Cloud |
 | No DAST or penetration test (SEC-13) | Medium | Only a free-tier preview is exposed, with no customer data | Public release |
 
 ## 8. Blockers and risks
@@ -130,7 +130,7 @@ Branches `new`, `dev` and `main` are all unprotected; no check is required befor
 | Item | Type | Impact | Action |
 |---|---|---|---|
 | Branch protection and Dependency Graph (issue #26) | Blocker for release readiness | Merges are not gated; dependency review cannot run | Maintainers enable both |
-| No infrastructure host | Blocker for Stage 3 | Real compute and networking cannot be built or tested; Compute and Networking stay Configuration Required | Approve a Linux host with KVM/libvirt (or a free cloud tenancy with API credentials) and a provider adapter; no purchase made |
+| No connected infrastructure | Blocker for Stage 3 | The Oracle Cloud adapter cannot be verified; Compute and Networking stay Configuration Required | The owner follows [ORACLE-PROVIDER.md](ORACLE-PROVIDER.md) (free tenancy, no purchase) and does the first run |
 | `ASAA_STORAGE_SIGNING_KEY` not set on Render | Owner configuration | Hosted Object Storage reports Degraded; signed links stop working on every restart | Owner sets a random value of at least 32 characters in the Render dashboard |
 | SMTP server | Blocker for password recovery | Users who lose a password need admin help | Approve a mail service or a self-hosted relay |
 | Docker on the lead developer's Windows machine does not start containers | Risk | Keycloak and browser tests run only in CI; other ITs run locally against a throwaway PostgreSQL via `ASAA_TEST_DATABASE_URL` | Restart Docker Desktop; CI remains the gate |
@@ -145,6 +145,6 @@ In order, each one a separate pull request into `new`. The Missing rows of [CAPA
 
 1. **Hierarchy and permissions (TEN-01, RBAC-02/03).** Departments and teams, custom roles and scoped role assignment. These close CLD-ORG-02 and CLD-IAM-03.
 2. **Operator console (OBS-06).** Quota overrides, operations and usage across organizations.
-3. **First real provider adapter (PRV-03).** A KVM/libvirt host turns CLD-CMP-01 and CLD-NET-01/02 from Simulated to Real. This needs an owner-approved host, with no purchase.
+3. **First real provider adapter (PRV-03).** A successful first run of the Oracle Cloud adapter (PRV-04), or a KVM/libvirt host, turns CLD-CMP-01 and CLD-NET-01/02 from Simulated to Real. Both need the owner, with no purchase.
 4. **Scheduled, encrypted backups (PLT-09, SEC-10).** For the hosted preview's database. This needs an owner decision on where encrypted copies are stored.
 5. **Security.** Extend the threat model to provisioning, metering and export; add a secrets store (SEC-11) and central logging with delivered alerts (OBS-05).

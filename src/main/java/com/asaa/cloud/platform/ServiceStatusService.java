@@ -22,6 +22,7 @@ import com.asaa.cloud.platform.ServiceStatus.Check;
 import com.asaa.cloud.platform.ServiceStatus.Kind;
 import com.asaa.cloud.provisioning.ProviderAdapter;
 import com.asaa.cloud.provisioning.ResourceCatalog;
+import com.asaa.cloud.provisioning.oci.OciSettings;
 import com.asaa.cloud.storage.StorageBackend;
 import com.asaa.cloud.storage.StorageSettings;
 
@@ -49,6 +50,7 @@ public class ServiceStatusService {
     private final ObjectProvider<StorageBackend> storageBackend;
     private final ObjectProvider<StorageSettings> storageSettings;
     private final ObjectProvider<MeterRegistry> meters;
+    private final ObjectProvider<OciSettings> oracle;
     private final String issuer;
     private final String jwkSetUri;
     private final boolean scrapeTokenConfigured;
@@ -64,7 +66,7 @@ public class ServiceStatusService {
 
     public ServiceStatusService(ObjectProvider<DataSource> dataSource, ObjectProvider<ResourceCatalog> catalog,
                                 ObjectProvider<StorageBackend> storageBackend, ObjectProvider<StorageSettings> storageSettings,
-                                ObjectProvider<MeterRegistry> meters,
+                                ObjectProvider<MeterRegistry> meters, ObjectProvider<OciSettings> oracle,
                                 @Value("${asaa.cloud.oidc.issuer-uri:}") String issuer,
                                 @Value("${asaa.cloud.oidc.jwk-set-uri:}") String jwkSetUri,
                                 @Value("${asaa.cloud.metrics.scrape-token:}") String scrapeToken) {
@@ -73,6 +75,7 @@ public class ServiceStatusService {
         this.storageBackend = storageBackend;
         this.storageSettings = storageSettings;
         this.meters = meters;
+        this.oracle = oracle;
         this.issuer = issuer == null ? "" : issuer.strip().replaceAll("/+$", "");
         this.jwkSetUri = jwkSetUri == null ? "" : jwkSetUri.strip();
         this.scrapeTokenConfigured = scrapeToken != null && !scrapeToken.isBlank();
@@ -111,8 +114,8 @@ public class ServiceStatusService {
         checks.add(databaseCheck());
         Optional<ProviderAdapter> provider = providerFor(ResourceCatalog.COMPUTE_VM);
         checks.add(providerCheck(provider, "Real compute provider",
-            "Only the local simulator is enabled: instances are records and no server runs. A real provider adapter "
-                + "and its infrastructure (for example a Docker host or cloud credentials) are required"));
+            "Only the local simulator is connected: no server runs. " + setupHint()));
+        providerHealth(provider).ifPresent(checks::add);
         return view("compute", "Compute", provider.map(ProviderAdapter::simulated).orElse(false), checks);
     }
 
@@ -123,8 +126,8 @@ public class ServiceStatusService {
         checks.add(databaseCheck());
         Optional<ProviderAdapter> provider = providerFor(ResourceCatalog.NETWORK_VPC);
         checks.add(providerCheck(provider, "Real network provider",
-            "Only the local simulator is enabled: networks and rules are records and no traffic is filtered. A real "
-                + "provider adapter and its infrastructure are required"));
+            "Only the local simulator is connected: no network exists. " + setupHint()));
+        providerHealth(provider).ifPresent(checks::add);
         return view("network", "Networking", provider.map(ProviderAdapter::simulated).orElse(false), checks);
     }
 
@@ -169,7 +172,17 @@ public class ServiceStatusService {
 
     private Optional<ProviderAdapter> providerFor(String type) {
         ResourceCatalog resourceCatalog = catalog.getIfAvailable();
-        return resourceCatalog == null ? Optional.empty() : resourceCatalog.providerFor(type);
+        return resourceCatalog == null ? Optional.empty() : resourceCatalog.connectedProvider(type);
+    }
+
+    private String setupHint() {
+        OciSettings settings = oracle.getIfAvailable();
+        return settings == null ? "A real provider is not configured" : settings.setupHint();
+    }
+
+    private static Optional<Check> providerHealth(Optional<ProviderAdapter> provider) {
+        return provider.filter(p -> !p.simulated()).map(ProviderAdapter::health)
+            .map(h -> Check.of("Provider reachable", Kind.HEALTH, h.ok(), h.detail()));
     }
 
     private static Check providerCheck(Optional<ProviderAdapter> provider, String name, String simulatedDetail) {

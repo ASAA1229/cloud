@@ -86,7 +86,7 @@ CAPABILITIES = [
      "Control-plane", ["BIL-02"], "Overrides set in the database; no operator UI"),
 
     ("CLD-CMP-01", "Virtual machines", "EC2", "Virtual Machines", "Compute instances", "Simulated", ["CMP-01", "PRV-02"],
-     "Type `compute.vm` (create, start, stop, restart, delete) exists only in the local simulator; it creates nothing"),
+     "Type `compute.vm` (create, start, stop, restart, delete) runs in the local simulator, which creates nothing. An Oracle Cloud adapter exists, is off by default and has not been verified against a real tenancy"),
     ("CLD-CMP-02", "Machine images and snapshots", "AMIs, EBS snapshots", "Images, snapshots", "Custom images, boot volume backups",
      "Missing", ["CMP-01"], "-"),
     ("CLD-CMP-03", "Autoscaling groups", "EC2 Auto Scaling", "VM scale sets", "Instance pools + autoscaling", "Missing", ["CMP-01"], "-"),
@@ -100,7 +100,7 @@ CAPABILITIES = [
     ("CLD-CMP-07", "Provider adapter framework with capability discovery", "Cloud Control API registry",
      "Resource providers", "Service APIs", "Control-plane", ["PRV-01", "RES-01"], "-"),
     ("CLD-CMP-08", "Hybrid / third-party infrastructure adapters", "Outposts", "Azure Arc", "Cloud@Customer",
-     "Missing", ["PRV-04"], "-"),
+     "Prototype", ["PRV-04"], "Oracle Cloud adapter: tested against a fake server only, off by default, never run against a real tenancy"),
 
     ("CLD-STO-01", "Object storage buckets", "S3", "Blob Storage", "Object Storage", "Control-plane", ["STO-01"],
      "Objects stored persistently in the control-plane PostgreSQL (small objects, free-tier limits); no S3 API; S3 backend not implemented"),
@@ -109,9 +109,9 @@ CAPABILITIES = [
     ("CLD-STO-04", "Archive tier", "S3 Glacier", "Archive tier", "Archive Storage", "Missing", ["STO-04"], "-"),
 
     ("CLD-NET-01", "Virtual networks, subnets, routing", "VPC", "Virtual Network", "VCN", "Simulated", ["NET-01", "PRV-02"],
-     "Networks, subnets and public IPs exist only in the local simulator; CIDR rules are validated, nothing is created"),
+     "Networks, subnets and public IPs run in the local simulator; CIDR rules are validated, nothing is created. Oracle Cloud adapter (VCN, subnet; no reserved public IPs): not verified live"),
     ("CLD-NET-02", "Firewall rules / security groups", "Security groups, NACLs", "NSGs", "Security lists, NSGs",
-     "Simulated", ["NET-02", "PRV-02"], "Rules are validated and stored; nothing enforces them"),
+     "Simulated", ["NET-02", "PRV-02"], "Rules are validated and stored; the simulator enforces nothing. Oracle Cloud adapter (incoming allow rules): not verified live"),
     ("CLD-NET-03", "DNS", "Route 53", "Azure DNS", "OCI DNS", "Missing", ["NET-03"], "-"),
     ("CLD-NET-04", "Load balancing", "Elastic Load Balancing", "Load Balancer, App Gateway", "Load Balancer",
      "Missing", ["NET-03"], "-"),
@@ -152,7 +152,7 @@ CAPABILITIES = [
     ("CLD-MKT-01", "Marketplace (third-party, paid, private offers)", "AWS Marketplace", "Azure Marketplace",
      "OCI Marketplace", "Missing", ["MKT-01"], "-"),
     ("CLD-MKT-02", "Curated service catalogue of resource types", "Service Catalog", "Managed applications",
-     "Service Catalog", "Control-plane", ["RES-01"], "Six types: `storage.bucket` on the object-store provider; `compute.vm` and four network types simulated"),
+     "Service Catalog", "Control-plane", ["RES-01"], "Six types: `storage.bucket` on the object-store provider; `compute.vm` and four network types simulated unless Oracle Cloud is connected (not verified live)"),
 
     ("CLD-BIL-01", "Usage metering ledger and usage report", "Cost and Usage Report", "Usage details", "Usage reports",
      "Control-plane", ["BIL-01"], "Resource-seconds per project/type/provider; simulated usage labelled and never billable"),

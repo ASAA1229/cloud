@@ -47,6 +47,7 @@ public class CloudResource {
     @Enumerated(EnumType.STRING)
     @Column(name = "power_state")
     private PowerState powerState;
+    private String address;
 
     protected CloudResource() {
     }
@@ -73,10 +74,11 @@ public class CloudResource {
         updatedAt = Instant.now();
     }
 
-    void markActive(String providerResourceId) {
+    void markActive(String providerResourceId, String address) {
         moveTo(ResourceState.ACTIVE);
         this.providerResourceId = providerResourceId;
         this.failureReason = null;
+        this.address = address;
         if (ResourceCatalog.COMPUTE_VM.equals(type)) {
             this.powerState = PowerState.RUNNING;
         }
@@ -107,4 +109,5 @@ public class CloudResource {
     public UUID getCreatedBy() { return createdBy; }
     public Instant getUpdatedAt() { return updatedAt; }
     public PowerState getPowerState() { return powerState; }
+    public String getAddress() { return address; }
 }

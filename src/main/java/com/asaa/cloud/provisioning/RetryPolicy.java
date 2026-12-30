@@ -8,7 +8,7 @@ import java.time.Instant;
  */
 final class RetryPolicy {
 
-    enum Action { SUCCEED, RETRY, FAIL, CANCEL }
+    enum Action { SUCCEED, RETRY, WAIT, FAIL, CANCEL }
 
     record Decision(Action action, Instant retryAt, String reason) {
     }
@@ -28,6 +28,12 @@ final class RetryPolicy {
         }
         if (!outcome.retryable()) {
             return new Decision(Action.FAIL, null, reason);
+        }
+        if (outcome.inProgress()) {
+            Instant next = now.plus(backoff);
+            return next.isAfter(deadline)
+                ? new Decision(Action.FAIL, null, reason + " (operation deadline reached)")
+                : new Decision(Action.WAIT, next, reason);
         }
         if (attempts >= maxAttempts) {
             return new Decision(Action.FAIL, null, reason + " (gave up after " + attempts + " attempts)");
