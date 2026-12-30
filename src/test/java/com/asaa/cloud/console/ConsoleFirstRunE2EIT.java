@@ -98,7 +98,7 @@ class ConsoleFirstRunE2EIT {
                 assertThat(page.locator("#storage-section")).isHidden();
             }
             open(page, "#/iam/roles");
-            assertThat(page.locator("#role-list")).containsText("OWNER");
+            assertThat(page.locator("#role-list")).containsText("Owner");
             assertThat(page.locator("#org-needed")).isHidden();
 
             open(page, "#/compute");
@@ -159,11 +159,11 @@ class ConsoleFirstRunE2EIT {
                 page.selectOption("#invite-role", role);
                 click(page, "Invite");
                 assertThat(page.locator("#invite-done")).containsText("No email is sent");
-                assertThat(page.locator("#invitation-list li").first()).containsText("PENDING");
+                assertThat(page.locator("#invitation-list li").first()).containsText("Pending");
                 if ("ADMIN".equals(role)) {
                     page.onceDialog(dialog -> dialog.accept());
                     click(page, "Withdraw the invitation for " + mate.email());
-                    assertThat(page.locator("#invitation-list")).containsText("WITHDRAWN");
+                    assertThat(page.locator("#invitation-list")).containsText("Withdrawn");
                 }
             }
             Locator time = page.locator("#invitation-list time").first();
@@ -175,12 +175,12 @@ class ConsoleFirstRunE2EIT {
             assertThat(matePage.locator("#my-invitation-list")).containsText("First Org");
             assertThat(matePage.locator("#my-invitation-list li")).hasCount(1);
             click(matePage, "Accept the invitation to First Org");
-            assertThat(matePage.locator("#org-list")).containsText("VIEWER");
+            assertThat(matePage.locator("#org-list")).containsText("Viewer");
             assertThat(matePage.locator("#my-invitations")).isHidden();
             open(page, "#/iam");
             open(page, "#/iam/users");
             assertThat(page.locator("#member-list")).containsText(mate.email());
-            assertThat(page.locator("#invitation-list")).containsText("ACCEPTED");
+            assertThat(page.locator("#invitation-list")).containsText("Accepted");
         }
     }
 
@@ -190,6 +190,11 @@ class ConsoleFirstRunE2EIT {
             Page page = signIn(context, user("Rena"));
             createOrganization(page);
             for (String slug : List.of("web", "ops")) {
+                if ("ops".equals(slug)) {
+                    // The form is open for the first project and behind its button afterwards.
+                    assertThat(page.locator("#project-form")).isHidden();
+                    click(page, "New project");
+                }
                 page.fill("#project-slug", slug);
                 page.fill("#project-name", slug);
                 click(page, "Create project");
@@ -227,7 +232,7 @@ class ConsoleFirstRunE2EIT {
             open(page, "#/network");
             page.fill("#resource-name", "net-1");
             click(page, "Create resource");
-            assertThat(page.locator("#resource-list")).containsText("ACTIVE", slow);
+            assertThat(page.locator("#resource-list")).containsText("Active", slow);
             page.selectOption("#resource-type", "network.subnet");
             assertThat(page.locator("#spec-network")).hasAttribute("list", "network-names");
             assertThat(page.locator("#network-names option")).hasAttribute("value", "net-1");
@@ -236,7 +241,7 @@ class ConsoleFirstRunE2EIT {
             page.fill("#resource-name", "web-1");
             page.selectOption("#spec-image", "debian-13");
             click(page, "Create resource");
-            assertThat(page.locator("#resource-list")).containsText("ACTIVE", slow);
+            assertThat(page.locator("#resource-list")).containsText("Active", slow);
             page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Details of web-1")).click();
             page.onceDialog(dialog -> dialog.accept());
             page.locator("#instance-actions").getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Delete web-1")).click();

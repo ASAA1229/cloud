@@ -121,7 +121,7 @@ class ConsoleSignInE2EIT {
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create organization")).click();
             PlaywrightAssertions.assertThat(page.locator("#org-list")).containsText(slug);
             PlaywrightAssertions.assertThat(page.locator("#org-list")).containsText("E2E Org");
-            PlaywrightAssertions.assertThat(page.locator("#org-list")).containsText("OWNER");
+            PlaywrightAssertions.assertThat(page.locator("#org-list")).containsText("Owner");
 
             // Projects & resources: create a project, a simulated VM, then delete it.
             String projectSlug = "prj-" + UUID.randomUUID().toString().substring(0, 8);
@@ -137,9 +137,9 @@ class ConsoleSignInE2EIT {
             page.fill("#spec-vcpus", "2");
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create resource")).click();
             PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("web-1");
-            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("ACTIVE");
+            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("Active");
             PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("Simulated");
-            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("vcpus 2");
+            PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("2 vCPUs");
             PlaywrightAssertions.assertThat(page.locator("#simulated-note")).isVisible();
             PlaywrightAssertions.assertThat(page.locator("#quota-line")).containsText("VMs 1/5");
             PlaywrightAssertions.assertThat(page.locator("#quota-line")).containsText("vCPUs 2/16");
