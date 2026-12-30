@@ -683,6 +683,9 @@
           "state" : {
             "enum" : [ "PENDING", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED" ],
             "type" : "string"
+          },
+          "waitingForCapacity" : {
+            "type" : "boolean"
           }
         },
         "type" : "object"

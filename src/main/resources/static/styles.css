@@ -192,7 +192,7 @@ button:disabled { opacity: .6; cursor: progress; transform: none; }
 .resource-form .resource-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 14px; }
 .resource-fields:empty { display: none; }
 .approval-area { padding-top: 18px; }
-.state-AWAITING_APPROVAL { color: #b9c8ff; background: rgba(140, 160, 255, .12); }
+.state-AWAITING_APPROVAL, .state-WAITING_FOR_CAPACITY { color: #b9c8ff; background: rgba(140, 160, 255, .12); }
 .resource-list .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .resource-list button.approve { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .resource-list button.approve:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-ink); }

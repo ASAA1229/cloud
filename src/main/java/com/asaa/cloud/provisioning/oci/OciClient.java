@@ -190,10 +190,13 @@ class OciClient {
                     response.headers().firstValue("opc-next-page").filter(p -> !p.isBlank()).orElse(null));
             }
             String code = body.path("code").asString("");
+            String message = body.path("message").asString("");
             // For operators: Oracle's own request id finds the call in their support tools. No body, no identifiers.
-            log.warn("Oracle Cloud {} {} answered {} {} (opc-request-id {})", method, masked(path), status, plain(code),
-                plain(response.headers().firstValue("opc-request-id").orElse("-")));
-            throw OciException.of(status, code, body.path("message").asString(""));
+            log.warn("Oracle Cloud {} {} answered {} {}: {} (opc-request-id {})", method, masked(path), status, plain(code),
+                sanitized(message), plain(response.headers().firstValue("opc-request-id").orElse("-")));
+            OciException failure = OciException.of(status, code, message);
+            failure.retryAfter = retryAfter(response.headers().firstValue("retry-after").orElse(null), Instant.now());
+            throw failure;
         }
     }
 
@@ -258,6 +261,40 @@ class OciClient {
 
     private static String masked(String path) {
         return path.replaceAll("ocid1\\.([a-z]+)\\.[A-Za-z0-9._-]+", "<$1>");
+    }
+
+    /**
+     * Oracle's explanation without anything that identifies the account or comes from a person: identifiers, keys,
+     * addresses, e-mail addresses, quoted values and the names given to resources are replaced.
+     */
+    static String sanitized(String message) {
+        String text = message.substring(0, Math.min(2000, message.length()))
+            .replaceAll("(?s)-----BEGIN.*", "<key>")
+            .replaceAll("[^\\x20-\\x7E]+", " ")
+            .replaceAll("(?i)ocid1\\.[A-Za-z0-9._-]+", "<id>")
+            .replaceAll("(?i)\\b(ssh|ecdsa|sk)-[a-z0-9@.-]+ +\\S+( +\\S+)?", "<key>")
+            .replaceAll("\"[^\"]*\"|'[^']*'|`[^`]*`", "<value>")
+            .replaceAll("\\S+@\\S+", "<address>")
+            .replaceAll("(?i)\\b(?:[0-9a-f]{2}:){5,}[0-9a-f]{2}\\b", "<key>")
+            .replaceAll("\\b\\d{1,3}(?:\\.\\d{1,3}){3}(?:/\\d+)?", "<address>")
+            .replaceAll("(?i)\\basaa-[A-Za-z0-9-]+", "<name>")
+            .replaceAll("[A-Za-z0-9+/=_-]{25,}", "<value>").strip();
+        return text.isEmpty() ? "no explanation" : text.length() > 200 ? text.substring(0, 200) + "..." : text;
+    }
+
+    /** The pause a Retry-After header asks for (seconds or a date), at most a day; null without a usable one. */
+    static Duration retryAfter(String header, Instant now) {
+        if (header == null) {
+            return null;
+        }
+        Duration pause;
+        try {
+            pause = header.strip().matches("[0-9]{1,9}") ? Duration.ofSeconds(Long.parseLong(header.strip()))
+                : Duration.between(now, ZonedDateTime.parse(header.strip(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant());
+        } catch (java.time.DateTimeException e) {
+            return null;
+        }
+        return pause.isNegative() ? null : pause.compareTo(Duration.ofDays(1)) > 0 ? Duration.ofDays(1) : pause;
     }
 
     private static String plain(String value) {

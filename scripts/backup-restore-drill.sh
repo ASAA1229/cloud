@@ -47,9 +47,11 @@ wait_healthy() {
   fail "application did not report health UP within ${TIMEOUT}s"
 }
 
+# Over TCP: on its first start the postgres image runs a temporary server that listens only on the socket and is shut
+# down again, so a check over the socket succeeds too early.
 wait_pg() {
   for _ in $(seq 1 60); do
-    compose exec -T postgres pg_isready -U asaa -d asaacloud >/dev/null 2>&1 && return 0
+    compose exec -T postgres pg_isready -h 127.0.0.1 -U asaa -d asaacloud >/dev/null 2>&1 && return 0
     sleep 2
   done
   fail "postgres did not become ready"

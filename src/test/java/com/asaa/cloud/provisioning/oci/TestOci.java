@@ -28,6 +28,11 @@ public final class TestOci {
         return SERVER.live("instances").size();
     }
 
+    /** Whether the fake Oracle answers every launch with "Out of host capacity". */
+    public static void noCapacity(boolean full) {
+        SERVER.refuseLaunches = full ? FakeOci.Refusal.NO_CAPACITY : null;
+    }
+
     static OciSettings settings(String organizations, String maxInstances) {
         return new OciSettings("true", "ap-test-1", FakeOci.TENANCY, FakeOci.USER, FakeOci.FINGERPRINT, FakeOci.pem(), "",
             FakeOci.COMPARTMENT, organizations, "", "", maxInstances, "", "", "");
@@ -35,8 +40,18 @@ public final class TestOci {
 
     /** At most two machines with two vCPUs in total, for the organizations given to {@link #allow}. */
     public static ProviderAdapter provider() {
+        return provider(OciProvider.ID, SERVER);
+    }
+
+    /** With an id and a server of its own, only the workers of the test context that has this provider use it. */
+    static ProviderAdapter provider(String id, FakeOci server) {
         OciSettings settings = settings(UUID.randomUUID().toString(), "2");
-        return new OciProvider(settings, new OciClient(settings, SERVER.uri(), SERVER.uri(), Duration.ofSeconds(5))) {
+        return new OciProvider(settings, new OciClient(settings, server.uri(), server.uri(), Duration.ofSeconds(5))) {
+            @Override
+            public String id() {
+                return id;
+            }
+
             @Override
             public boolean serves(UUID organizationId) {
                 return organizationId != null && ALLOWED.contains(organizationId);

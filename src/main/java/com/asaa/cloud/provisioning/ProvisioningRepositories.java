@@ -65,6 +65,14 @@ interface ResourceOperationRepository extends JpaRepository<ResourceOperation, U
     @Query("SELECT o FROM ResourceOperation o WHERE o.id = :id AND o.organizationId = :organizationId")
     Optional<ResourceOperation> lockByIdAndOrganizationId(@Param("id") UUID id, @Param("organizationId") UUID organizationId);
 
+    /** Locks a create that waits for capacity; a worker recording its result finishes first. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT o FROM ResourceOperation o WHERE o.resourceId = :resourceId AND o.organizationId = :organizationId
+          AND o.waitingForCapacity = true AND o.state IN :states""")
+    Optional<ResourceOperation> lockWaitingForCapacity(@Param("resourceId") UUID resourceId,
+        @Param("organizationId") UUID organizationId, @Param("states") Collection<OperationState> states);
+
     /** True when a worker ever called the provider for this resource. */
     boolean existsByResourceIdAndStartedAtIsNotNull(UUID resourceId);
 

@@ -120,7 +120,8 @@ class OperationWorker {
         CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
         boolean leaseExpired = op.getState() == OperationState.RUNNING;
         if (now.isAfter(op.getDeadlineAt())) {
-            settle(op, resource, RetryPolicy.Action.FAIL, "Operation deadline reached");
+            settle(op, resource, RetryPolicy.Action.FAIL, op.isWaitingForCapacity() ? RetryPolicy.capacityWaitOver(op.getFirstError())
+                : op.getFirstError() == null ? "Operation deadline reached" : op.getFirstError() + " (operation deadline reached)");
             return new Claim(null);
         }
         if (leaseExpired && op.isCancelRequested()) {
@@ -211,14 +212,28 @@ class OperationWorker {
         }
         CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
         Instant now = Instant.now();
+        // Counted from the request, not from this answer: Oracle forgets a retry token 24 hours after its first use.
+        Instant waitUntil = op.getCapacityWaitUntil() != null ? op.getCapacityWaitUntil() : op.getCreatedAt().plus(settings.capacityWait);
         RetryPolicy.Decision decision = RetryPolicy.decide(outcome, op.getAttempts(), op.getMaxAttempts(),
             op.isCancelRequested(), now, op.getDeadlineAt(),
-            outcome.inProgress() ? settings.waitDelay() : settings.backoff(op.getAttempts()));
+            outcome.inProgress() ? settings.waitDelay() : settings.backoff(op.getAttempts()),
+            new RetryPolicy.CapacityWait(op.getKind() == OperationKind.CREATE, op.isWaitingForCapacity(), waitUntil,
+                settings.capacityDelay(), op.getFirstError()));
         if (decision.action() == RetryPolicy.Action.WAIT) {
-            op.waitUntil(decision.retryAt(), decision.reason());
+            op.waitUntil(decision.retryAt(), decision.reason(), settings.deadline);
+            return;
+        }
+        if (decision.action() == RetryPolicy.Action.WAIT_FOR_CAPACITY) {
+            op.waitForCapacity(decision.retryAt(), waitUntil, decision.reason());
+            metrics.operationRetried(op.getKind().name());
+            log.info("Operation {} waits for free capacity at {}: next try {}, until {}", op.getId(), op.getProviderId(),
+                decision.retryAt(), waitUntil);
             return;
         }
         if (decision.action() == RetryPolicy.Action.RETRY) {
+            if (outcome.obstacle() != ProviderAdapter.Obstacle.RATE_LIMITED) {
+                op.noteFailure(decision.reason());
+            }
             op.retryAt(decision.retryAt(), decision.reason());
             metrics.operationRetried(op.getKind().name());
             return;
