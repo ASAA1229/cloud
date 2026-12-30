@@ -16,32 +16,42 @@ public record ResourceTypeSpec(String type, String displayName, String descripti
 
     /**
      * One setting. For INTEGER, {@code min}/{@code max} bound the value; for CHOICE, {@code choices} lists the
-     * allowed values; for TEXT, the value must match {@code pattern} (and be at most 100 characters).
-     * A field without a default is required.
+     * allowed values; for TEXT, the value must match {@code pattern} and be at most {@code maxLength} characters.
+     * A field without a default is required unless it is {@code optional}; an optional field that is not given is
+     * left out of the stored settings.
      */
     public record Field(String name, Kind kind, String description, Integer min, Integer max, List<String> choices,
-                        Object defaultValue, String pattern) {
+                        Object defaultValue, String pattern, Integer maxLength, boolean optional) {
 
         static final int MAX_TEXT = 100;
 
-        static Field integer(String name, String description, int min, int max, Integer defaultValue) {
-            return new Field(name, Kind.INTEGER, description, min, max, List.of(), defaultValue, null);
+        public static Field integer(String name, String description, int min, int max, Integer defaultValue) {
+            return new Field(name, Kind.INTEGER, description, min, max, List.of(), defaultValue, null, null, false);
         }
 
-        static Field bool(String name, String description, boolean defaultValue) {
-            return new Field(name, Kind.BOOLEAN, description, null, null, List.of(), defaultValue, null);
+        public static Field bool(String name, String description, Boolean defaultValue) {
+            return new Field(name, Kind.BOOLEAN, description, null, null, List.of(), defaultValue, null, null, false);
         }
 
-        static Field choice(String name, String description, List<String> choices, String defaultValue) {
-            return new Field(name, Kind.CHOICE, description, null, null, List.copyOf(choices), defaultValue, null);
+        public static Field choice(String name, String description, List<String> choices, String defaultValue) {
+            return new Field(name, Kind.CHOICE, description, null, null, List.copyOf(choices), defaultValue, null, null, false);
         }
 
-        static Field text(String name, String description, String pattern, String defaultValue) {
-            return new Field(name, Kind.TEXT, description, null, null, List.of(), defaultValue, pattern);
+        public static Field text(String name, String description, String pattern, String defaultValue) {
+            return text(name, description, pattern, defaultValue, MAX_TEXT);
+        }
+
+        public static Field text(String name, String description, String pattern, String defaultValue, int maxLength) {
+            return new Field(name, Kind.TEXT, description, null, null, List.of(), defaultValue, pattern, maxLength, false);
+        }
+
+        /** The same setting, but a request may leave it out. */
+        public Field asOptional() {
+            return new Field(name, kind, description, min, max, choices, null, pattern, maxLength, true);
         }
 
         public boolean required() {
-            return defaultValue == null;
+            return defaultValue == null && !optional;
         }
 
         Object validate(Object value) {
@@ -69,7 +79,7 @@ public record ResourceTypeSpec(String type, String displayName, String descripti
                     return s;
                 }
                 case TEXT -> {
-                    if (!(value instanceof String s) || s.length() > MAX_TEXT || !s.matches(pattern)) {
+                    if (!(value instanceof String s) || s.length() > maxLength || !s.matches(pattern)) {
                         throw new InvalidSpecException("'" + name + "' is not valid: " + description);
                     }
                     return s;
@@ -101,7 +111,9 @@ public record ResourceTypeSpec(String type, String displayName, String descripti
                 if (field.required()) {
                     throw new InvalidSpecException("'" + field.name() + "' is required for " + type);
                 }
-                normalized.put(field.name(), field.defaultValue());
+                if (field.defaultValue() != null) {
+                    normalized.put(field.name(), field.defaultValue());
+                }
             } else {
                 normalized.put(field.name(), field.validate(value));
             }

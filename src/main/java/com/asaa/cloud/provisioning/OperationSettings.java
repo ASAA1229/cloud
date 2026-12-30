@@ -43,6 +43,11 @@ public class OperationSettings {
         return d.compareTo(backoffMax) > 0 ? backoffMax : d;
     }
 
+    /** Pause before asking a provider again whether work it accepted has finished. */
+    Duration waitDelay() {
+        return backoff(3);
+    }
+
     /** A worker lease outlives the provider call, so an expired lease means the worker is gone. */
     Duration lease() {
         return callTimeout.plusSeconds(30);

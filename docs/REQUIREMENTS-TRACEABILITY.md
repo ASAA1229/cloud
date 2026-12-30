@@ -18,7 +18,7 @@ A module's percentage is the average credit of its rows; the overall figure is t
 
 ## Summary
 
-**Overall: 47%** of 97 requirements (41 planned, 10 in development, 5 implemented, 41 tested).
+**Overall: 48%** of 97 requirements (40 planned, 11 in development, 5 implemented, 41 tested).
 
 - Control-plane foundation (IAM, ORG, TEN, RBAC, SEC, OBS, DEV, PLT): **54%** (63 requirements)
 - Cloud services and business (RES, PRV, CMP, STO, NET, DB, APP, AI, MKT, BIL): **35%** (34 requirements)
@@ -32,7 +32,7 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 | Tenant, hierarchy and project management (TEN) | 4 | 2 | 56% |
 | Authorization (RBAC) (RBAC) | 3 | 1 | 42% |
 | Resource catalogue and provisioning (RES) | 6 | 6 | 100% |
-| Infrastructure provider adapters (PRV) | 4 | 2 | 50% |
+| Infrastructure provider adapters (PRV) | 4 | 2 | 56% |
 | Compute (CMP) | 5 | 0 | 5% |
 | Storage (STO) | 4 | 1 | 25% |
 | Networking (NET) | 4 | 0 | 12% |
@@ -108,13 +108,13 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 | PRV-01 | Provider adapter interface with capability discovery | Tested | `src/main/java/com/asaa/cloud/provisioning/ProviderAdapter.java`; `GET /api/v1/providers`, `GET /api/v1/resource-types` | - |
 | PRV-02 | Local development adapter, clearly labelled as simulated | Tested | `src/main/java/com/asaa/cloud/provisioning/LocalSimulatedProvider.java`: creates no infrastructure; every resource shows `simulated: true` | Disable with ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false |
 | PRV-03 | ASAA-owned infrastructure adapter (Linux + KVM/libvirt) | Planned | - | Stage 3; needs a host |
-| PRV-04 | Third-party infrastructure adapters (hybrid/private cloud) | Planned | - | After PRV-03 |
+| PRV-04 | Third-party infrastructure adapters (hybrid/private cloud) | In development | Oracle Cloud adapter `src/main/java/com/asaa/cloud/provisioning/oci/` (machines, networks, subnets, incoming rules): off by default, one compartment, Always Free limits, listed organizations only, tag check before every change; tested only against a local fake Oracle server (`OciProviderTest`, `OciProvisioningIT`), never against a real tenancy; `OracleConsoleE2EIT` | Not verified: needs one run in the owner's tenancy (docs/ORACLE-PROVIDER.md). No drift detection; other clouds missing |
 
 ### Compute (CMP)
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| CMP-01 | Virtual machines | In development | Control plane only: `compute.vm` create/delete plus start/stop/restart operations (`POST .../resources/{id}/actions/{action}`, power state in V7 migration, MEMBER+, audited) run through `LocalSimulatedProvider`, which creates nothing; Compute status is computed as Configuration Required while only the simulator exists; `PlatformServicesIT` | Needs a real compute adapter (PRV-03) on a host the owner authorizes; no images, consoles or sizing |
+| CMP-01 | Virtual machines | In development | `compute.vm` create/delete plus start/stop/restart operations (`POST .../resources/{id}/actions/{action}`, power state in V7 migration, MEMBER+, audited) run through `LocalSimulatedProvider`, which creates nothing, unless the operator connects Oracle Cloud (PRV-04, not verified live); Compute status is computed as Configuration Required while only the simulator exists; `PlatformServicesIT` | A run against a real provider (PRV-04 needs the owner's Oracle settings); no images, consoles or resizing |
 | CMP-02 | Dedicated servers | Planned | - | - |
 | CMP-03 | Containers | Planned | - | Stage 4 |
 | CMP-04 | Serverless functions | Planned | - | - |
@@ -133,8 +133,8 @@ The overall figure is mostly control-plane foundation. The only customer-facing 
 
 | ID | Requirement | Status | Evidence | Gap / next step |
 |---|---|---|---|---|
-| NET-01 | Virtual networks, subnets, routing | In development | Control plane only: `network.vpc`, `network.subnet`, `network.public-ip` types with CIDR validation (canonical blocks, subnet inside its network, parent must be ACTIVE, network with dependents cannot be deleted; `NetworkRules`); provisioned only by `LocalSimulatedProvider`, which creates nothing; `NetworkRulesTest`, `PlatformServicesIT` | Needs a real network adapter (Linux bridges/VXLAN or a cloud VCN) the owner authorizes; no routing tables |
-| NET-02 | Firewall / security groups | In development | Control plane only: `network.firewall-rule` (direction, protocol, port range, source CIDR, action) validated and stored; simulated provider only; `PlatformServicesIT` | Rules are not enforced anywhere until a real network adapter exists |
+| NET-01 | Virtual networks, subnets, routing | In development | `network.vpc`, `network.subnet`, `network.public-ip` types with CIDR validation (canonical blocks, subnet inside its network, parent must be ACTIVE, network with dependents cannot be deleted; `NetworkRules`); provisioned by `LocalSimulatedProvider`, which creates nothing, or by the Oracle Cloud adapter as a VCN with gateway and route (PRV-04, not verified live; no reserved public IPs); `NetworkRulesTest`, `PlatformServicesIT` | A run against a real provider; no routing tables of one's own |
+| NET-02 | Firewall / security groups | In development | `network.firewall-rule` (direction, protocol, port range, source CIDR, action) validated and stored; the simulator enforces nothing; the Oracle Cloud adapter turns incoming allow rules into security group rules and refuses deny and outgoing rules (PRV-04, not verified live); `PlatformServicesIT` | Enforcement seen at a real provider |
 | NET-03 | DNS and load balancing | Planned | - | Stage 4 |
 | NET-04 | Edge locations / CDN | Planned | - | - |
 

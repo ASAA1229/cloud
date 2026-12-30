@@ -26,6 +26,8 @@ All of it runs in Docker Compose on one developer machine. Ports are published o
 | Access and refresh tokens | Bearer credentials for the API |
 | Tenant data (organizations, memberships, projects) | Cross-tenant leakage is the most damaging failure for a cloud provider |
 | Audit log | Evidence of who did what; must not be altered or silently skipped |
+| Oracle Cloud API key (only when that provider is connected) | Creates and deletes infrastructure in the ASAA compartment of the owner's account |
+| The owner's other Oracle workloads | Production machines in the same tenancy that ASAA Cloud must never touch |
 | Signing keys (Keycloak realm keys) | Anyone holding them can mint tokens |
 | Build pipeline and dependencies | A compromised dependency or workflow runs with repository permissions |
 
@@ -37,6 +39,8 @@ All of it runs in Docker Compose on one developer machine. Ports are published o
 4. API ↔ PostgreSQL (application credentials)
 5. Host network ↔ Compose services (port publishing)
 6. GitHub ↔ repository (CI workflows, third-party actions, dependencies)
+7. API worker ↔ Oracle Cloud API (signed HTTPS; only when connected, off by default)
+8. Tenant machines at Oracle ↔ internet, and ↔ the rest of the owner's tenancy
 
 ## 4. Threats
 
@@ -60,12 +64,21 @@ All of it runs in Docker Compose on one developer machine. Ports are published o
 | T16 | Elevation of privilege | Unauthenticated access to protected endpoints | Deny by default; only console files, overview, console config and health are public | `CloudApplicationIT` `tenancyApiRequiresBearerToken`, `TenancyIsolationIT` `requestsWithoutTokenAreRejected` | - |
 | T17 | Elevation of privilege | Malicious or vulnerable dependency | Versions pinned, Maven Wrapper checksum pinned, SBOM per build, CodeQL, dependency review (high/critical and disallowed licences), Dependabot | `ci.yml`, `codeql.yml`, `dependency-review.yml`, `dependabot.yml` | Make these required checks; image scanning; pin third-party actions by commit SHA |
 | T18 | Elevation of privilege | Compromised CI workflow writing to the repository | Workflows run with `contents: read` (CodeQL adds `security-events: write` only) | Workflow files | Branch protection and required reviews on `new`, `dev`, `main` (repository settings, maintainers) |
+| T19 | Elevation of privilege | A tenant creates, changes or deletes another tenant's infrastructure through provisioning | Every operation is scoped by organization, project and role before it is queued; parent network and subnet are looked up in the same project only and must belong to the same provider; Oracle objects are matched by ASAA resource id, not by a client-supplied id | `TenancyIsolationIT`, `OciProvisioningIT`, `OciProviderTest` | Independent review |
+| T20 | Tampering | ASAA Cloud changes or deletes the owner's other Oracle machines | Tenancy root refused; dedicated compartment; before each change or delete the object is read again and must be in that compartment and carry our tag and this ASAA resource id; deletes use `if-match`; the Oracle policy limits the API user to the compartment | `OciProviderTest` `resourcesWithoutOurTagAreNeverTouched`, `OciSettingsTest` `theTenancyRootIsRefusedAsCompartment` | The policy is set by the owner and cannot be checked from the code |
+| T21 | Information disclosure | The Oracle API key leaks through logs, errors, the API or Git | Read from an environment variable or file; kept only as a key object; settings errors name variables, never values; Oracle's own error text is not shown or logged; no key in the repository | `OciSettingsTest` `wrongValuesAreNamedButNeverRepeated`, `OciProviderTest` `capacityLimitAndKeyErrorsHavePlainMessages` | Key rotation is manual; a secrets store (RP-4) |
+| T22 | Spoofing | Somebody else answers as the Oracle API, or a request is replayed or altered | HTTPS with JDK certificate checks; host built from a validated region name, with no setting for another address; redirects not followed; requests signed over date, target, host and body hash | `OciProviderTest` (the fake server rejects unsigned or altered requests) | - |
+| T23 | Denial of service | Costs, or the owner's free allowance used up | Always Free shapes only; limits per platform that cannot be raised above the free allowance; checked under a database lock when requested and again against Oracle's list before launch; retry token per resource, so a lost reply does not start a second machine | `OciProviderTest`, `OciProvisioningIT` | Machines outside the compartment share the allowance but are not visible; an Oracle quota policy is recommended |
+| T24 | Elevation of privilege | Any person who signs in creates an organization and runs their own software on the owner's account | Real resources only for organizations the operator lists (`ASAA_OCI_ALLOWED_ORGANIZATIONS`, required); checked when requested and again by the worker | `OciSettingsTest`, `OracleConsoleE2EIT` | Members of a listed organization are trusted; use the approval policy for more control |
+| T25 | Information disclosure | A new machine is open to the internet | Oracle's default incoming SSH rule is removed; nothing comes in without an explicit rule; SSH keys only; the old metadata endpoint is off | `OciProviderTest` `aNetworkHasARouteAGroupAndNoOpenPort` | Rules apply to every machine of a network; patching the machine is the user's job |
+| T26 | Denial of service | Oracle is slow, silent or sends huge answers and blocks the worker | Time limit per request and per call, 2 MB response limit, operation deadline, bounded attempts, SKIP LOCKED leases | `OciProviderTest` `aSilentServerAndAnUnreachableOneAreTemporaryFailures`, `OperationWorkerIT` | One operation at a time per instance |
+| T27 | Repudiation | Leftovers after a failed create keep running unnoticed | Deleting a failed resource looks for its tag at Oracle; it is reported deleted only when a successful list no longer shows it | `OciProvisioningIT` `aFailedCreateIsCleanedUpAtOracleWhenDeleted`, `OciProviderTest` `losingAccessIsNotMistakenForDeleted` | No drift detection: changes made in the Oracle console are not noticed |
 
 ## 5. Not yet in scope
 
-These have no attack surface yet, because the features do not exist: real provider adapters and hypervisor access, customer workloads, object storage, tenant networks, billing data, mobile devices, and multi-instance deployment. Each will add boundaries and must extend this document before it ships.
+These have no attack surface yet, because the features do not exist: hypervisor access, billing data, mobile devices, and multi-instance deployment. Each will add boundaries and must extend this document before it ships.
 
-Added since this draft and **not yet modelled here** (2026-12-19): the provisioning API with its background operation worker and the simulated local provider (PRs #35, #37), and the free-tier hosted preview of `main` (Render API with Neon PostgreSQL, Vercel console proxying `/api`, Auth0 development tenant). They need their own rows before a real provider adapter ships.
+Provisioning and the Oracle Cloud provider were added as T19 to T27 on 2026-12-30. The provider is off by default and has not been verified against a real tenancy. **Not yet modelled here:** object storage in PostgreSQL, and the free-tier hosted preview of `main` (Render API with Neon PostgreSQL, Vercel console proxying `/api`, Auth0 development tenant). They need their own rows.
 
 ## 6. Review
 

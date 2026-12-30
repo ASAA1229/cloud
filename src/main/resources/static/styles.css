@@ -172,6 +172,10 @@ button:disabled { opacity: .6; cursor: progress; transform: none; }
 .field select:disabled { opacity: .6; }
 .field.check { flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
 .field.check input { width: 20px; min-height: 20px; height: 20px; accent-color: var(--accent); }
+.provider-tag { font-size: 12px; font-weight: 700; color: var(--accent); border: 1px solid var(--control); padding: 3px 8px; border-radius: 999px; }
+.more-fields { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+.more-fields summary { cursor: pointer; padding: 8px 0; }
+.more-fields .field { margin-top: 10px; }
 .sim-note { margin-top: 16px; border-color: rgba(242, 198, 109, .35); background: rgba(242, 198, 109, .08); color: var(--text-soft); font-size: 13px; }
 .resource-list .org-name .slug { white-space: normal; }
 .state { font-size: 12px; font-weight: 600; white-space: nowrap; padding: 4px 10px; border-radius: 999px; color: var(--text-soft); background: #223149; }

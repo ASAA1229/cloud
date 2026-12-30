@@ -96,6 +96,12 @@ public class ResourceOperation {
         updatedAt = Instant.now();
     }
 
+    /** The provider is still working: ask again later. The attempt is given back, so waiting never uses them up. */
+    void waitUntil(Instant when, String what) {
+        retryAt(when, what);
+        attempts--;
+    }
+
     void finish(OperationState outcome, String error) {
         state = outcome;
         leaseUntil = null;

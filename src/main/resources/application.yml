@@ -36,6 +36,29 @@ asaa:
       local-simulator:
         # Local development provider: creates NO real infrastructure; resources it owns show simulated=true.
         enabled: ${ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED:true}
+      oci:
+        # Oracle Cloud: real machines and networks in one dedicated compartment, Always Free only. Off by default; used
+        # only when every required value is valid (the platform status names what is missing). docs/ORACLE-PROVIDER.md
+        enabled: ${ASAA_OCI_ENABLED:false}
+        region: ${ASAA_OCI_REGION:}
+        tenancy-id: ${ASAA_OCI_TENANCY_ID:}
+        user-id: ${ASAA_OCI_USER_ID:}
+        key-fingerprint: ${ASAA_OCI_KEY_FINGERPRINT:}
+        # The API key: its PEM text, or the path of a file that holds it. Never logged or returned.
+        private-key: ${ASAA_OCI_PRIVATE_KEY:}
+        private-key-file: ${ASAA_OCI_PRIVATE_KEY_FILE:}
+        # Never the tenancy root.
+        compartment-id: ${ASAA_OCI_COMPARTMENT_ID:}
+        # Ids of the organizations that may create real resources, separated by commas. Everyone else keeps the simulator.
+        allowed-organizations: ${ASAA_OCI_ALLOWED_ORGANIZATIONS:}
+        # Optional: empty = the first one Oracle lists.
+        availability-domain: ${ASAA_OCI_AVAILABILITY_DOMAIN:}
+        # Optional limits over all organizations; they can only be lowered below the Always Free allowance.
+        shape: ${ASAA_OCI_SHAPE:VM.Standard.A1.Flex}
+        max-instances: ${ASAA_OCI_MAX_INSTANCES:}
+        max-ocpus: ${ASAA_OCI_MAX_OCPUS:}
+        max-memory-gb: ${ASAA_OCI_MAX_MEMORY_GB:}
+        max-boot-disk-gb: ${ASAA_OCI_MAX_BOOT_DISK_GB:}
       operations:
         # Background worker that runs queued create/delete operations. Every instance may run one; SKIP LOCKED
         # keeps them from running the same operation twice.

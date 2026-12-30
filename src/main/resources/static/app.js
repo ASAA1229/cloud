@@ -136,6 +136,14 @@ function renderNavStatuses(services) {
   });
 }
 
+/** Why compute is still simulated and what an operator must set: the server's own words, shown to admins. */
+function rememberSetupHint(services) {
+  const compute = services.find(s => s.id === "compute");
+  if (!compute) return;
+  workspace.setupHint = compute.simulated ? compute.summary
+    : "A real provider is connected, but not for this organization (ASAA_OCI_ALLOWED_ORGANIZATIONS on the server).";
+}
+
 async function loadOverview() {
   const target = document.getElementById("services");
   const updated = document.getElementById("updated");
@@ -153,6 +161,7 @@ async function loadOverview() {
       target.replaceChildren(...services.map(serviceCard));
     }
     renderNavStatuses(services);
+    rememberSetupHint(services);
     const simulated = services.filter(service => service.simulated).map(service => service.name);
     if (simulated.length) {
       setText("hero-text", "Organize people and projects, store files, and try out virtual machines and networks. "
@@ -453,7 +462,7 @@ function renderOrganizations(organizations) {
 /* ---------- Projects & resources ---------- */
 
 const ROLE_RANK = { VIEWER: 0, MEMBER: 1, ADMIN: 2, OWNER: 3 };
-const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null, pollTimer: null, me: null, members: {}, typeFilter: null };
+const workspace = { organizations: [], orgId: null, projectId: null, types: null, providers: null, pollTimer: null, me: null, members: {}, typeFilter: null, setupHint: null };
 const IN_FLIGHT = ["REQUESTED", "PROVISIONING", "DELETING"];
 const QUOTA_LABELS = {
   "compute.vm.count": ["VMs", ""], "compute.vcpus": ["vCPUs", ""], "compute.memory-gb": ["Memory", " GiB"],
@@ -567,7 +576,14 @@ function typeLabel(type) {
   return known ? known.displayName : type;
 }
 
-/** The provider that would create a type (the server picks the first enabled one by id). */
+/** Short name of the provider that owns a resource. */
+function providerLabel(resource) {
+  if (resource.simulated) return "Simulated";
+  const known = (workspace.providers || []).find(p => p.id === resource.provider);
+  return known ? known.displayName : resource.provider === "oci" ? "Oracle Cloud" : resource.provider;
+}
+
+/** The provider that would create a type (the server lists them in the order it picks them). */
 function providerForType(type) {
   return (workspace.providers || []).find(p => (p.supportedTypes || []).includes(type));
 }
@@ -582,8 +598,13 @@ function renderResources(allResources) {
   document.getElementById("network-names").replaceChildren(...allResources
     .filter(r => r.type === "network.vpc" && r.state === "ACTIVE").map(r => option(r.name, r.name)));
   const offered = (workspace.types || []).filter(t => inFilter(t.type));
-  document.getElementById("simulated-note").hidden = !resources.some(r => r.simulated)
-    && !offered.some(t => (providerForType(t.type) || {}).simulated);
+  document.getElementById("subnet-names").replaceChildren(...allResources
+    .filter(r => r.type === "network.subnet" && r.state === "ACTIVE").map(r => option(r.name, r.name)));
+  const nextSimulated = offered.some(t => (providerForType(t.type) || {}).simulated);
+  document.getElementById("simulated-note").hidden = !resources.some(r => r.simulated) && !nextSimulated;
+  const setup = document.getElementById("simulated-setup");
+  setup.hidden = !(canAdmin() && nextSimulated && workspace.setupHint);
+  setup.textContent = setup.hidden ? "" : " " + workspace.setupHint;
   if (resources.length === 0) {
     const empty = document.createElement("li");
     empty.className = "muted";
@@ -611,19 +632,19 @@ function renderResources(allResources) {
         + (op.lastError ? ": " + op.lastError : "");
     }
     meta.textContent = typeLabel(r.type) + " · " + specSummary(r.type, r.spec)
-      + (r.powerState ? " · " + r.powerState.toLowerCase() : "") + progress
+      + (r.powerState ? " · " + r.powerState.toLowerCase() : "") + (r.address ? " · " + r.address : "") + progress
       + (r.failureReason ? " · " + r.failureReason : "");
     name.append(title, meta);
     const state = document.createElement("span");
     state.className = "state state-" + r.state;
     state.textContent = plain(r.state);
     item.append(name);
-    if (r.simulated) {
-      const sim = document.createElement("span");
-      sim.className = "sim";
-      sim.textContent = "Simulated";
-      sim.title = "Created by the local simulator: no real infrastructure exists";
-      item.append(sim);
+    if (r.simulated || r.type !== "storage.bucket") {
+      const provider = document.createElement("span");
+      provider.className = r.simulated ? "sim" : "provider-tag";
+      provider.textContent = providerLabel(r);
+      provider.title = r.simulated ? "Created by the local simulator: no real infrastructure exists" : "Really exists at this provider";
+      item.append(provider);
     }
     item.append(state);
     if (approval && (canAdmin() || (workspace.me && approval.requestedBy === workspace.me.id))) {
@@ -859,15 +880,21 @@ async function cancelOperation(op) {
 }
 
 async function loadCatalogue() {
-  if (workspace.types) return;
-  const [types, providers] = await Promise.all([apiFetch("/api/v1/resource-types"), apiFetch("/api/v1/providers")]);
+  // Which provider serves a type, and with which settings, can differ between organizations.
+  if (workspace.types && workspace.catalogueOrg === workspace.orgId) return;
+  const orgId = workspace.orgId;
+  const base = "/api/v1/organizations/" + orgId;
+  const [types, providers] = await Promise.all([apiFetch(base + "/resource-types"), apiFetch(base + "/providers")]);
+  if (workspace.orgId !== orgId) return; // the user switched organization meanwhile
+  workspace.catalogueOrg = orgId;
   workspace.types = types.ok ? await types.json() : [];
   workspace.providers = providers.ok ? await providers.json() : [];
   renderTypeOptions();
 }
 
 const FIELD_LABELS = { readRole: "Who may see and download files", writeRole: "Who may upload and delete files",
-  source: "From or to which addresses (0.0.0.0/0 means anywhere)", network: "Virtual network" };
+  source: "From or to which addresses (0.0.0.0/0 means anywhere)", network: "Virtual network", subnet: "Subnet",
+  sshPublicKey: "Your SSH public key (one line; never the private key)", publicAddress: "Reachable from the internet (firewall rules still apply)" };
 
 function choiceLabel(field, value) {
   if (field.name === "readRole" || field.name === "writeRole") return value === "OWNER" ? "Owners only" : plain(value) + "s and up";
@@ -893,7 +920,7 @@ function renderTypeFields() {
     container.replaceChildren();
     return;
   }
-  container.replaceChildren(...type.fields.map(f => {
+  const inputs = type.fields.map(f => {
     const wrap = document.createElement("div");
     wrap.className = "field";
     const id = "spec-" + f.name;
@@ -914,11 +941,12 @@ function renderTypeFields() {
     } else if (f.kind === "TEXT") {
       input = document.createElement("input");
       input.type = "text";
-      input.maxLength = 100;
+      input.maxLength = f.maxLength || 100;
       input.autocomplete = "off";
       input.spellcheck = false;
       if (f.pattern) input.pattern = f.pattern.replace(/^\^/, "").replace(/\$$/, "");
       if (f.name === "network") input.setAttribute("list", "network-names");
+      if (f.name === "subnet") input.setAttribute("list", "subnet-names");
       if (f.defaultValue != null) input.value = f.defaultValue;
     } else {
       input = document.createElement("input");
@@ -932,17 +960,29 @@ function renderTypeFields() {
     input.id = id;
     input.name = "spec." + f.name;
     input.dataset.kind = f.kind;
-    if (f.defaultValue == null) input.required = true;
+    if (f.defaultValue == null && !f.optional) input.required = true;
+    if (f.optional) input.dataset.optional = "true";
     if (f.kind === "BOOLEAN") wrap.append(input, label); else wrap.append(label, input);
     return wrap;
-  }));
+  });
+  // Settings that can be left out stay folded away.
+  const optional = inputs.filter((_, i) => type.fields[i].optional);
+  container.replaceChildren(...inputs.filter((_, i) => !type.fields[i].optional));
+  if (optional.length > 0) {
+    const more = document.createElement("details");
+    more.className = "more-fields";
+    const summary = document.createElement("summary");
+    summary.textContent = "More options";
+    more.append(summary, ...optional);
+    container.append(more);
+  }
 }
 
 function readSpec(form) {
   const spec = {};
   form.querySelectorAll("[name^='spec.']").forEach(input => {
     const key = input.name.slice(5);
-    if (input.dataset.kind === "BOOLEAN") spec[key] = input.checked;
+    if (input.dataset.kind === "BOOLEAN") { if (input.checked || !input.dataset.optional) spec[key] = input.checked; }
     else if (input.value === "") return;
     else if (input.dataset.kind === "INTEGER") spec[key] = Number(input.value);
     else spec[key] = input.value;
@@ -2048,7 +2088,9 @@ async function loadInstance(resourceId) {
   document.getElementById("instance-sim").hidden = !r.simulated;
   facts.replaceChildren(kv("State", plain(r.state)), kv("Power", plain(r.powerState) + (r.simulated ? " (simulated)" : "")),
     kv("Operating system", r.spec.image), kv("vCPUs", r.spec.vcpus), kv("Memory", r.spec.memoryGb + " GiB"), kv("Boot disk", r.spec.diskGb + " GiB"),
-    kv("Provider", r.provider + (r.simulated ? " (simulated)" : "")), kv("Provider id", r.providerResourceId),
+    kv("Provider", r.simulated ? r.provider + " (simulated)" : providerLabel(r)), kv("Provider id", r.providerResourceId),
+    ...(r.address ? [kv("Address", r.address), kv("Sign in", "ssh ubuntu@" + r.address)] : []),
+    ...(r.spec.subnet ? [kv("Subnet", r.spec.subnet)] : []),
     ...(r.failureReason ? [kv("Last error", r.failureReason)] : []));
   const reload = () => loadInstance(resourceId);
   const buttons = [];
@@ -2586,6 +2628,7 @@ async function loadMonitoring() {
   }
   const m = await response.json();
   renderNavStatuses(m.services);
+  rememberSetupHint(m.services);
   fillTable("health-table", m.services.map(s => {
     const status = document.createElement("div");
     status.className = "chips";
@@ -2695,7 +2738,8 @@ async function loadSettings() {
     kv("Sign-in provider", config.issuer),
     kv("Sign-in client", config.clientId),
     kv("Times are shown in", Intl.DateTimeFormat().resolvedOptions().timeZone + " (from this browser)"),
-    kv("Organization", currentOrg() ? currentOrg().name + " (" + plain(currentOrg().role) + ")" : null));
+    kv("Organization", currentOrg() ? currentOrg().name + " (" + plain(currentOrg().role) + ")" : null),
+    kv("Organization id", currentOrg() ? currentOrg().id : null));
   const copy = button("Copy id", copyUserId);
   copy.className = "btn btn-secondary";
   document.querySelectorAll("#settings-facts dd")[1].append(" ", copy);

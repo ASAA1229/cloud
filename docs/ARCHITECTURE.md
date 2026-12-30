@@ -10,7 +10,7 @@ One Spring Boot application (Java 21) serving a static browser console and a ver
 | `identity` | Maps the token subject to a local user record |
 | `tenancy` | Organizations, projects, memberships, roles OWNER/ADMIN/MEMBER/VIEWER, server-side tenant access checks |
 | `audit` | Append-only audit log, including denied attempts |
-| `provisioning` | Resource catalogue, provider adapter interface (`ProviderAdapter`), the simulated local provider, resource lifecycle, asynchronous operations (`OperationWorker`: `SKIP LOCKED` claims, leases, call timeout, deadline, retry backoff, cancellation), idempotency records, quotas |
+| `provisioning` | Resource catalogue, provider adapter interface (`ProviderAdapter`), the simulated local provider, the Oracle Cloud provider (`provisioning.oci`: signed REST calls with the JDK HTTP client, off by default, not verified live), resource lifecycle, asynchronous operations (`OperationWorker`: `SKIP LOCKED` claims, leases, call timeout, deadline, retry backoff, waiting for slow providers without using up attempts, cancellation), idempotency records, quotas |
 | `platform` | Public platform overview, console configuration and the ASAA service manifest (`/.well-known/asaa-service`) |
 | `web` | RFC 9457 error model and request ids |
 
@@ -21,7 +21,7 @@ Deployments: the Docker Compose local lab (app, PostgreSQL, Keycloak) and a free
 - **Console:** browser UI for platform operators.
 - **API edge:** versioned HTTP API; authentication and authorization are mandatory before any customer or mutating API is exposed.
 - **Identity & tenant management (built in part):** users, organizations, projects, roles, MFA (in the identity provider) and audit exist; departments, teams, custom roles and policy evaluation do not.
-- **Resource control plane (built in part):** resource metadata, lifecycle orchestration, asynchronous operations, quotas and the provider adapter interface exist; policy checks and approvals are in an open PR; the only adapter is simulated.
+- **Resource control plane (built in part):** resource metadata, lifecycle orchestration, asynchronous operations, quotas and the provider adapter interface exist; policy checks and approvals exist. The adapters are the local simulator (default), the PostgreSQL object store, and Oracle Cloud (off by default, not verified live).
 - **Compute (future):** instance lifecycle, images, placement, and hypervisor/container integrations.
 - **Object storage (future):** bucket/object metadata, access policies, and an S3-compatible adapter.
 - **Observability:** health, metrics, structured logs, traces, and audit events.
@@ -44,4 +44,4 @@ Deployments: the Docker Compose local lab (app, PostgreSQL, Keycloak) and a free
 
 ## Current limitations
 
-No real infrastructure is provisioned: the only provider is the local simulator, and its resources are labelled `simulated: true`. There is no compute, storage, networking, billing, resource-layer tenant isolation or production-grade operation (backups, monitoring, owned TLS). The platform overview endpoint still returns a static service list. The Compose credentials are local development defaults only. Requirement-level status is in [REQUIREMENTS-TRACEABILITY.md](REQUIREMENTS-TRACEABILITY.md).
+No real compute or network is provisioned by default: the local simulator is used, and its resources are labelled `simulated: true`. The Oracle Cloud provider ([ORACLE-PROVIDER.md](ORACLE-PROVIDER.md)) has only run against a fake Oracle server in tests. There is no billing, resource-layer tenant isolation or production-grade operation (backups, monitoring, owned TLS). The Compose credentials are local development defaults only. Requirement-level status is in [REQUIREMENTS-TRACEABILITY.md](REQUIREMENTS-TRACEABILITY.md).
