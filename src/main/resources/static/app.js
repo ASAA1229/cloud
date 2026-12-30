@@ -1626,6 +1626,8 @@ async function loadPage(route, refresh) {
     setText("ws-desc", view[2]);
     if (filterChanged) renderTypeOptions();
     if (filterChanged || refresh) await loadResources();
+    // The person opened another page meanwhile: that page has loaded its own sections, so leave them alone.
+    if (route !== currentRoute) return;
   }
   hidePageSections();
   try {

@@ -201,6 +201,21 @@ class ConsolePagesE2EIT {
                 assertThat(viewer.locator("#usage-section")).isHidden();
                 assertThat(viewer.locator("#iam-audit")).isHidden();
             }
+            // A slow page that finishes after the person moved on must not blank the page they are now on.
+            assertThat(viewer.evaluate("""
+                async () => {
+                  const real = loadResources;
+                  let finish;
+                  loadResources = () => new Promise(resolve => { finish = resolve; });
+                  history.replaceState(null, '', '#/network');
+                  const slow = applyRoute(true);
+                  history.replaceState(null, '', '#/usage');
+                  await applyRoute();
+                  loadResources = real;
+                  finish();
+                  await slow;
+                  return document.getElementById('iam-admin-note').hidden;
+                }""")).isEqualTo(false);
             open(viewer, "#/iam/policies");
             assertThat(viewer.locator("#policy-summary")).containsText("approval needed for more than 2 vCPUs");
             assertThat(viewer.locator("#policy-form")).isHidden();
