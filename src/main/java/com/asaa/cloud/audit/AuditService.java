@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
+import com.asaa.cloud.rowsecurity.PlatformPath;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.asaa.cloud.web.RequestIdFilter;
 
 /**
@@ -18,9 +20,11 @@ import com.asaa.cloud.web.RequestIdFilter;
 public class AuditService {
 
     private final AuditEventRepository events;
+    private final RowSecurity rowSecurity;
 
-    public AuditService(AuditEventRepository events) {
+    public AuditService(AuditEventRepository events, RowSecurity rowSecurity) {
         this.events = events;
+        this.rowSecurity = rowSecurity;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -45,8 +49,14 @@ public class AuditService {
 
     private void record(UUID actor, UUID organizationId, String action, String targetType, Object targetId,
                         AuditEvent.Outcome outcome, String detail) {
-        events.save(new AuditEvent(actor, organizationId, action, targetType,
-            targetId == null ? null : targetId.toString(), outcome, currentRequestId(), detail));
+        AuditEvent event = new AuditEvent(actor, organizationId, action, targetType,
+            targetId == null ? null : targetId.toString(), outcome, currentRequestId(), detail);
+        if (organizationId == null) {
+            rowSecurity.platform(PlatformPath.AUDIT_WITHOUT_ORGANIZATION, () -> events.save(event));
+        } else {
+            rowSecurity.enter(organizationId);
+            events.save(event);
+        }
     }
 
     private static String currentRequestId() {

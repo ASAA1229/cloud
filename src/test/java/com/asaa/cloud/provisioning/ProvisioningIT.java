@@ -62,8 +62,7 @@ class ProvisioningIT {
     @Autowired
     MockMvc mvc;
 
-    @Autowired
-    JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = PostgresSupport.owner();
 
     private static final String ISSUER = "https://idp.test/realms/asaa";
     private static final String VM = "{\"type\":\"compute.vm\",\"name\":\"%s\",\"spec\":{\"image\":\"debian-13\",\"vcpus\":2}}";

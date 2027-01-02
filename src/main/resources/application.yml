@@ -27,6 +27,14 @@ asaa:
       authorization-endpoint: ${ASAA_CLOUD_OIDC_AUTHORIZATION_ENDPOINT:}
       token-endpoint: ${ASAA_CLOUD_OIDC_TOKEN_ENDPOINT:}
       end-session-endpoint: ${ASAA_CLOUD_OIDC_END_SESSION_ENDPOINT:}
+    # Row-level security in PostgreSQL between organizations (docs/ROW-LEVEL-SECURITY.md): auto = use it when the database
+    # lets the application set up its restricted role, and say in the platform status when not; required = refuse to start
+    # without it; off = do not use it (the application's own checks remain).
+    row-security:
+      mode: ${ASAA_CLOUD_ROW_SECURITY:auto}
+      # Created by the application. Roles belong to the whole database server: give a second installation on the same
+      # server, with another owner, its own name.
+      role: ${ASAA_CLOUD_ROW_SECURITY_ROLE:asaa_cloud_tenant}
     rate-limit:
       # Requests per minute per client on /api/** (burst up to the same number). In memory, per app instance.
       enabled: ${ASAA_CLOUD_RATE_LIMIT_ENABLED:true}

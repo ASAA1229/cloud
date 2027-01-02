@@ -10,6 +10,7 @@ One Spring Boot application (Java 21) serving a static browser console and a ver
 | `identity` | Maps the token subject to a local user record |
 | `tenancy` | Organizations, projects, memberships, roles OWNER/ADMIN/MEMBER/VIEWER, server-side tenant access checks |
 | `audit` | Append-only audit log, including denied attempts; enforced by database triggers and a hash chain per organization |
+| `rowsecurity` | PostgreSQL row-level security as a second layer between organizations: the scope of each transaction and the listed exceptions ([ROW-LEVEL-SECURITY.md](ROW-LEVEL-SECURITY.md)) |
 | `provisioning` | Resource catalogue, provider adapter interface (`ProviderAdapter`), the simulated local provider, the Oracle Cloud provider (`provisioning.oci`: signed REST calls with the JDK HTTP client, off by default, not verified live), resource lifecycle, asynchronous operations (`OperationWorker`: `SKIP LOCKED` claims, leases, call timeout, deadline, retry backoff, waiting for slow providers without using up attempts, cancellation), idempotency records, quotas |
 | `platform` | Public platform overview, console configuration and the ASAA service manifest (`/.well-known/asaa-service`) |
 | `web` | RFC 9457 error model and request ids |

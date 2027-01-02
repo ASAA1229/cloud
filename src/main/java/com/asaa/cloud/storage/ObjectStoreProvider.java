@@ -8,10 +8,12 @@ import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.provisioning.OperationKind;
 import com.asaa.cloud.provisioning.ProviderAdapter;
 import com.asaa.cloud.provisioning.ResourceCatalog;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 
 /**
  * Provider of {@code storage.bucket} resources (PRV-01 adapter): buckets are created through the provisioning API like
@@ -27,10 +29,14 @@ class ObjectStoreProvider implements ProviderAdapter {
 
     private final JdbcClient jdbc;
     private final StorageBackend backend;
+    private final RowSecurity rowSecurity;
+    private final TransactionTemplate transaction;
 
-    ObjectStoreProvider(JdbcClient jdbc, StorageBackend backend) {
+    ObjectStoreProvider(JdbcClient jdbc, StorageBackend backend, RowSecurity rowSecurity, TransactionTemplate transaction) {
         this.jdbc = jdbc;
         this.backend = backend;
+        this.rowSecurity = rowSecurity;
+        this.transaction = transaction;
     }
 
     @Override
@@ -61,6 +67,14 @@ class ObjectStoreProvider implements ProviderAdapter {
             return Outcome.failed("The object store only provides " + ResourceCatalog.STORAGE_BUCKET);
         }
         Map<String, Object> spec = request.spec();
+        transaction.executeWithoutResult(status -> {
+            rowSecurity.enter(request.organizationId());
+            insert(request, spec);
+        });
+        return Outcome.ok(request.resourceId().toString());
+    }
+
+    private void insert(Request request, Map<String, Object> spec) {
         jdbc.sql("""
                 INSERT INTO storage_bucket (resource_id, organization_id, project_id, name, read_role, write_role, created_at)
                 VALUES (:id, :org, :project, :name, :read, :write, :now)
@@ -74,15 +88,22 @@ class ObjectStoreProvider implements ProviderAdapter {
             .param("write", String.valueOf(spec.getOrDefault("writeRole", "MEMBER")))
             .param("now", java.sql.Timestamp.from(Instant.now()))
             .update();
-        return Outcome.ok(request.resourceId().toString());
     }
 
     /** Removes the bucket row; deletion is only queued for empty buckets ({@link #deletionBlocker}). */
     @Override
-    public Outcome deprovision(String providerResourceId, String type) {
+    public Outcome deprovision(Request request, String providerResourceId) {
         UUID bucketId = UUID.fromString(providerResourceId);
-        jdbc.sql("DELETE FROM storage_bucket WHERE resource_id = :id").param("id", bucketId).update();
+        transaction.executeWithoutResult(status -> {
+            rowSecurity.enter(request.organizationId());
+            jdbc.sql("DELETE FROM storage_bucket WHERE resource_id = :id").param("id", bucketId).update();
+        });
         return Outcome.ok(providerResourceId);
+    }
+
+    @Override
+    public Outcome deprovision(String providerResourceId, String type) {
+        throw new UnsupportedOperationException("A bucket is removed within its organization: pass the request");
     }
 
     @Override

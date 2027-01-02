@@ -19,6 +19,8 @@ import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.metering.UsageLedger;
 import com.asaa.cloud.observability.PlatformMetrics;
 import com.asaa.cloud.identity.AppUser;
+import com.asaa.cloud.rowsecurity.PlatformPath;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.asaa.cloud.tenancy.Project;
 import com.asaa.cloud.tenancy.Role;
 import com.asaa.cloud.tenancy.TenancyService;
@@ -54,12 +56,13 @@ public class ProvisioningService {
     private final AuditService audit;
     private final PlatformMetrics metrics;
     private final UsageLedger usage;
+    private final RowSecurity rowSecurity;
 
     ProvisioningService(ResourceCatalog catalog, CloudResourceRepository resources, IdempotencyRecordRepository idempotency,
                         ResourceOperationRepository operations, QuotaService quotas, PolicyService policies,
                         ApprovalService approvals, OperationSettings settings,
                         TenantAccess access, TenancyService tenancy, AuditService audit, PlatformMetrics metrics,
-                        UsageLedger usage) {
+                        UsageLedger usage, RowSecurity rowSecurity) {
         this.catalog = catalog;
         this.resources = resources;
         this.idempotency = idempotency;
@@ -73,6 +76,7 @@ public class ProvisioningService {
         this.audit = audit;
         this.metrics = metrics;
         this.usage = usage;
+        this.rowSecurity = rowSecurity;
     }
 
     /** A resource with its active operation and pending approval request, if any. */
@@ -195,8 +199,9 @@ public class ProvisioningService {
         }
         String limit = provider.limitReached(type, spec, () -> {
             resources.lockProviderLimits(provider.id());
-            return resources.findByProviderIdAndTypeAndStateNot(provider.id(), type, ResourceState.DELETED).stream()
-                .map(ProvisioningService::specOf).toList();
+            return rowSecurity.platform(PlatformPath.PROVIDER_LIMITS, () ->
+                resources.findByProviderIdAndTypeAndStateNot(provider.id(), type, ResourceState.DELETED).stream()
+                    .map(ProvisioningService::specOf).toList());
         });
         if (limit != null) {
             audit.denied(user.getId(), organizationId, "resource.create", "project", project.getId(), limit);

@@ -47,8 +47,7 @@ class PolicyApprovalIT {
 
     @Autowired
     MockMvc mvc;
-    @Autowired
-    JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = PostgresSupport.owner();
     @Autowired
     ApprovalService approvalService;
 

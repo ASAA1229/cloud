@@ -26,6 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.metering.UsageLedger;
 import com.asaa.cloud.observability.PlatformMetrics;
+import com.asaa.cloud.rowsecurity.PlatformPath;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.asaa.cloud.tenancy.Role;
 import com.asaa.cloud.tenancy.TenantAccess;
 
@@ -61,13 +63,14 @@ class OperationWorker {
     private final QuotaService quotas;
     private final ApprovalRequestRepository approvals;
     private final TenantAccess access;
+    private final RowSecurity rowSecurity;
     private final TransactionTemplate tx;
     private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
 
     OperationWorker(ResourceOperationRepository operations, CloudResourceRepository resources, ResourceCatalog catalog,
                     OperationSettings settings, AuditService audit, PlatformMetrics metrics, UsageLedger usage,
                     PolicyService policies, QuotaService quotas, ApprovalRequestRepository approvals, TenantAccess access,
-                    PlatformTransactionManager transactionManager) {
+                    RowSecurity rowSecurity, PlatformTransactionManager transactionManager) {
         this.operations = operations;
         this.resources = resources;
         this.catalog = catalog;
@@ -79,6 +82,7 @@ class OperationWorker {
         this.quotas = quotas;
         this.approvals = approvals;
         this.access = access;
+        this.rowSecurity = rowSecurity;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -137,10 +141,11 @@ class OperationWorker {
 
     private Claim claim(List<String> providerIds) {
         Instant now = Instant.now();
-        ResourceOperation op = operations.claimNext(providerIds, now).orElse(null);
+        ResourceOperation op = rowSecurity.platform(PlatformPath.OPERATION_CLAIM, () -> operations.claimNext(providerIds, now)).orElse(null);
         if (op == null) {
             return null;
         }
+        rowSecurity.enter(op.getOrganizationId());
         CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
         boolean leaseExpired = op.getState() == OperationState.RUNNING;
         Ending ending = null;
@@ -264,6 +269,7 @@ class OperationWorker {
     }
 
     private void complete(Attempt attempt, ProviderAdapter.Outcome outcome) {
+        rowSecurity.enter(attempt.request().organizationId());
         ResourceOperation op = operations.lockById(attempt.operationId()).orElse(null);
         if (op == null || op.getState() != OperationState.RUNNING || op.getAttempts() != attempt.attempt()) {
             log.warn("Dropping result of operation {} attempt {}: lease lost", attempt.operationId(), attempt.attempt());

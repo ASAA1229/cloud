@@ -50,7 +50,7 @@ CAPABILITIES = [
     ("CLD-ORG-02", "Resource hierarchy below the organization", "Organizational units", "Resource groups",
      "Compartments", "Control-plane", ["TEN-01", "TEN-02"], "Organization > Project > Resource; departments and teams missing"),
     ("CLD-ORG-03", "Tenant isolation in the API and database queries", "IAM account boundary", "Subscription boundary",
-     "Compartment/tenancy boundary", "Control-plane", ["TEN-03"], "Row-level security as a second barrier is open"),
+     "Compartment/tenancy boundary", "Control-plane", ["TEN-03"], "With PostgreSQL row-level security as a second barrier where the database allows its role; the platform status says whether it is active"),
     ("CLD-ORG-04", "Tenant isolation at the infrastructure layer", "Account/VPC isolation", "Subscription/VNet isolation",
      "Tenancy/VCN isolation", "Missing", ["TEN-04"], "No real infrastructure exists to isolate"),
     ("CLD-ORG-05", "Customer account types, profile and verification", "Account types, support plans", "Offer types",

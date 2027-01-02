@@ -12,6 +12,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.identity.AppUser;
 import com.asaa.cloud.identity.AppUserRepository;
+import com.asaa.cloud.rowsecurity.PlatformPath;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.asaa.cloud.web.ApiExceptions;
 
 @Service
@@ -25,11 +27,12 @@ public class TenancyService {
     private final AuditService audit;
     private final InvitationService invitations;
     private final TransactionTemplate transaction;
+    private final RowSecurity rowSecurity;
     private final int maxOrganizationsPerPerson;
 
     TenancyService(OrganizationRepository organizations, MembershipRepository memberships, ProjectRepository projects,
                    AppUserRepository users, TenantAccess access, AuditService audit, InvitationService invitations,
-                   TransactionTemplate transaction,
+                   TransactionTemplate transaction, RowSecurity rowSecurity,
                    @Value("${asaa.cloud.quotas.organizations-per-person:5}") int maxOrganizationsPerPerson) {
         if (maxOrganizationsPerPerson < 1) {
             throw new IllegalStateException("asaa.cloud.quotas.organizations-per-person must be at least 1");
@@ -42,6 +45,7 @@ public class TenancyService {
         this.audit = audit;
         this.invitations = invitations;
         this.transaction = transaction;
+        this.rowSecurity = rowSecurity;
         this.maxOrganizationsPerPerson = maxOrganizationsPerPerson;
     }
 
@@ -68,17 +72,18 @@ public class TenancyService {
 
     private OrganizationView createWithinLimit(AppUser user, String slug, String name) {
         organizations.lockCreator(user.getId());
-        long created = organizations.countByCreatedBy(user.getId());
+        long created = rowSecurity.platform(PlatformPath.ORGANIZATION_LIMITS, () -> organizations.countByCreatedBy(user.getId()));
         if (created >= maxOrganizationsPerPerson) {
             throw new ApiExceptions.QuotaExceeded("Organization limit reached: one person may create "
                 + maxOrganizationsPerPerson + " and you have created " + created
                 + ". You keep full access to them, and can still join organizations you are invited to.");
         }
         String taken = "Organization slug '" + slug + "' is already taken";
-        if (organizations.existsBySlug(slug)) {
+        if (rowSecurity.platform(PlatformPath.ORGANIZATION_LIMITS, () -> organizations.existsBySlug(slug))) {
             throw new ApiExceptions.Conflict(taken);
         }
         Organization organization = new Organization(slug, name, user.getId());
+        rowSecurity.enter(organization.getId()); // its creator is about to become its owner
         flushOrConflict(() -> organizations.saveAndFlush(organization), taken);
         memberships.saveAndFlush(new Membership(organization.getId(), user.getId(), Role.OWNER));
         audit.successAtCommit(user.getId(), organization.getId(), "organization.create", "organization", organization.getId());
@@ -87,6 +92,7 @@ public class TenancyService {
 
     @Transactional(readOnly = true)
     public List<OrganizationView> myOrganizations(AppUser user) {
+        rowSecurity.enterPerson(user.getId());
         return memberships.findByUserId(user.getId()).stream()
             .map(m -> organizations.findById(m.getOrganizationId())
                 .map(o -> new OrganizationView(o.getId(), o.getSlug(), o.getName(), m.getRole())).orElse(null))
@@ -108,7 +114,7 @@ public class TenancyService {
         access.requireHuman(user, organizationId, "organization.rename");
         Organization o = organizations.findById(organizationId).orElseThrow(() -> new ApiExceptions.NotFound("Organization not found"));
         String taken = "Organization slug '" + slug + "' is already taken";
-        if (organizations.existsBySlugAndIdNot(slug, organizationId)) {
+        if (rowSecurity.platform(PlatformPath.ORGANIZATION_LIMITS, () -> organizations.existsBySlugAndIdNot(slug, organizationId))) {
             throw new ApiExceptions.Conflict(taken);
         }
         o.rename(slug, name);
@@ -142,6 +148,7 @@ public class TenancyService {
      */
     @Transactional
     public MemberView setRole(AppUser user, UUID organizationId, UUID targetUserId, Role newRole) {
+        rowSecurity.enter(organizationId); // the lock comes before the access check, and a row not visible is not locked
         organizations.lock(organizationId);
         Membership caller = access.require(user, organizationId, Role.ADMIN, "membership.set_role");
         access.requireHuman(user, organizationId, "membership.set_role");
@@ -172,6 +179,7 @@ public class TenancyService {
     /** ADMIN or higher; only an OWNER may remove an OWNER, and the last OWNER can never be removed. */
     @Transactional
     public void removeMember(AppUser user, UUID organizationId, UUID targetUserId) {
+        rowSecurity.enter(organizationId); // as in setRole
         organizations.lock(organizationId);
         Membership caller = access.require(user, organizationId, Role.ADMIN, "membership.remove");
         access.requireHuman(user, organizationId, "membership.remove");

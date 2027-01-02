@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -62,12 +63,15 @@ public class AuditExportController {
     private final TenantAccess access;
     private final AuditEventRepository events;
     private final AuditService audit;
+    private final TransactionTemplate transaction;
 
-    AuditExportController(CurrentUserService currentUser, TenantAccess access, AuditEventRepository events, AuditService audit) {
+    AuditExportController(CurrentUserService currentUser, TenantAccess access, AuditEventRepository events, AuditService audit,
+                          TransactionTemplate transaction) {
         this.currentUser = currentUser;
         this.access = access;
         this.events = events;
         this.audit = audit;
+        this.transaction = transaction;
     }
 
     @Operation(operationId = "exportAuditEvents", summary = "Export the audit trail as CSV or NDJSON, oldest first (ADMIN+)",
@@ -87,20 +91,7 @@ public class AuditExportController {
                                   @RequestParam(defaultValue = "0") @Min(0) long afterId,
                                   @RequestParam(defaultValue = "1000") @Min(1) @Max(10000) int limit) {
         AppUser user = currentUser.resolve(jwt);
-        access.require(user, organizationId, Role.ADMIN, "audit.export");
-        if (!format.equals("csv") && !format.equals("ndjson")) {
-            throw new ApiExceptions.BadRequest("format must be csv or ndjson");
-        }
-        Instant end = to != null ? to : Instant.now();
-        Instant start = from != null ? from : end.minus(Duration.ofDays(30));
-        if (!start.isBefore(end)) {
-            throw new ApiExceptions.BadRequest("'from' must be before 'to'");
-        }
-        if (Duration.between(start, end).compareTo(MAX_WINDOW) > 0) {
-            throw new ApiExceptions.BadRequest("The window may span at most 366 days");
-        }
-        List<AuditEvent> page = events.findByOrganizationIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanAndIdGreaterThanOrderByIdAsc(
-            organizationId, start, end, afterId, PageRequest.of(0, limit + 1));
+        List<AuditEvent> page = transaction.execute(status -> page(user, organizationId, format, from, to, afterId, limit));
         boolean more = page.size() > limit;
         List<AuditEvent> rows = more ? page.subList(0, limit) : page;
         audit.success(user.getId(), organizationId, "audit.export", "organization", organizationId);
@@ -139,6 +130,24 @@ public class AuditExportController {
             response.header(NEXT_HEADER, Long.toString(rows.get(rows.size() - 1).getId()));
         }
         return response.body(out.toString());
+    }
+
+    /** One event more than the limit, to know whether there are more. */
+    private List<AuditEvent> page(AppUser user, UUID organizationId, String format, Instant from, Instant to, long afterId, int limit) {
+        access.require(user, organizationId, Role.ADMIN, "audit.export");
+        if (!format.equals("csv") && !format.equals("ndjson")) {
+            throw new ApiExceptions.BadRequest("format must be csv or ndjson");
+        }
+        Instant end = to != null ? to : Instant.now();
+        Instant start = from != null ? from : end.minus(Duration.ofDays(30));
+        if (!start.isBefore(end)) {
+            throw new ApiExceptions.BadRequest("'from' must be before 'to'");
+        }
+        if (Duration.between(start, end).compareTo(MAX_WINDOW) > 0) {
+            throw new ApiExceptions.BadRequest("The window may span at most 366 days");
+        }
+        return events.findByOrganizationIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanAndIdGreaterThanOrderByIdAsc(
+            organizationId, start, end, afterId, PageRequest.of(0, limit + 1));
     }
 
     /** RFC 4180 quoting, plus formula neutralisation (OWASP CSV injection): a leading = + - @ tab or CR gets a quote. */
