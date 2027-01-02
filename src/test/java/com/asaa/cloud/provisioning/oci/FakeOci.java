@@ -63,6 +63,14 @@ public final class FakeOci {
     /** How many reads a machine stays PROVISIONING (or STOPPING, TERMINATING ...) before the change is done. */
     volatile int slowness = 1;
     volatile boolean twoPages;
+    /** Every launch gets this answer until it is set to null again. */
+    volatile Refusal refuseLaunches;
+    /** A launch waits here before it is answered. */
+    volatile java.util.concurrent.CountDownLatch launchGate;
+
+    record Refusal(int status, String code, String message, String retryAfter) {
+        static final Refusal NO_CAPACITY = new Refusal(500, "InternalError", "Out of host capacity.", null);
+    }
     private final HttpServer server;
 
     FakeOci() {
@@ -152,6 +160,18 @@ public final class FakeOci {
                 reply(exchange, fault.status(), Map.of("code", fault.code(), "message", fault.message()), Map.of());
                 return;
             }
+            if (method.equals("POST") && path.equals("/instances")) {
+                java.util.concurrent.CountDownLatch gate = launchGate;
+                if (gate != null) {
+                    await(gate);
+                }
+                Refusal refusal = refuseLaunches;
+                if (refusal != null) {
+                    reply(exchange, refusal.status(), Map.of("code", refusal.code(), "message", refusal.message()),
+                        refusal.retryAfter() == null ? Map.of() : Map.of("retry-after", refusal.retryAfter()));
+                    return;
+                }
+            }
             Answer answer;
             synchronized (this) {
                 answer = answer(exchange, method, path, body);
@@ -160,6 +180,14 @@ public final class FakeOci {
                 answer = new Answer(fault.status(), Map.of("code", fault.code(), "message", fault.message()), Map.of());
             }
             reply(exchange, answer.status(), answer.body(), answer.headers());
+        }
+    }
+
+    private static void await(java.util.concurrent.CountDownLatch gate) {
+        try {
+            gate.await(20, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

@@ -46,6 +46,12 @@ public class ResourceOperation {
     private boolean cancelRequested;
     @Column(name = "last_error")
     private String lastError;
+    @Column(name = "waiting_for_capacity", nullable = false)
+    private boolean waitingForCapacity;
+    @Column(name = "capacity_wait_until")
+    private Instant capacityWaitUntil;
+    @Column(name = "first_error")
+    private String firstError;
     @Column(name = "created_by")
     private UUID createdBy;
     @Column(name = "created_at", nullable = false)
@@ -96,15 +102,45 @@ public class ResourceOperation {
         updatedAt = Instant.now();
     }
 
-    /** The provider is still working: ask again later. The attempt is given back, so waiting never uses them up. */
-    void waitUntil(Instant when, String what) {
+    /** Remembers the first real failure; "too many requests" is not one. */
+    void noteFailure(String error) {
+        if (firstError == null) {
+            firstError = error;
+        }
+    }
+
+    /**
+     * The provider is still working: ask again later. The attempt is given back, so waiting never uses them up.
+     * Work accepted after a wait for capacity gets the usual time to finish.
+     */
+    void waitUntil(Instant when, String what, Duration deadline) {
         retryAt(when, what);
         attempts--;
+        firstError = null;
+        if (waitingForCapacity) {
+            waitingForCapacity = false;
+            deadlineAt = Instant.now().plus(deadline);
+        }
+    }
+
+    /** The provider has nothing free: try again at {@code when}, with all quick attempts available again. */
+    void waitForCapacity(Instant when, Instant until, String cause) {
+        retryAt(when, cause);
+        attempts = 0;
+        firstError = cause;
+        waitingForCapacity = true;
+        capacityWaitUntil = until;
+        deadlineAt = until;
+    }
+
+    void notBefore(Instant when) {
+        nextAttemptAt = when;
     }
 
     void finish(OperationState outcome, String error) {
         state = outcome;
         leaseUntil = null;
+        waitingForCapacity = false;
         lastError = error;
         finishedAt = Instant.now();
         updatedAt = finishedAt;
@@ -127,6 +163,10 @@ public class ResourceOperation {
     public Instant getNextAttemptAt() { return nextAttemptAt; }
     public Instant getDeadlineAt() { return deadlineAt; }
     public boolean isCancelRequested() { return cancelRequested; }
+    public boolean isWaitingForCapacity() { return waitingForCapacity; }
+    public Instant getCapacityWaitUntil() { return capacityWaitUntil; }
+    public String getFirstError() { return firstError; }
+    public Instant getLeaseUntil() { return leaseUntil; }
     public String getLastError() { return lastError; }
     public UUID getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }

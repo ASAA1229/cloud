@@ -71,6 +71,10 @@ asaa:
         # Retry delay doubles from backoff-base up to backoff-max.
         backoff-base: PT2S
         backoff-max: PT2M
+        # A create that finds no free capacity at the provider keeps trying: pause between tries (varied by up to a
+        # fifth) and the limit, counted from the request.
+        capacity-retry: PT10M
+        capacity-wait: PT24H
       approvals:
         # How often undecided approval requests are checked for expiry (each policy sets its own time limit).
         expiry-sweep: PT1M

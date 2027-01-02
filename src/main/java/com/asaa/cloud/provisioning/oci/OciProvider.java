@@ -260,7 +260,7 @@ public class OciProvider implements ProviderAdapter {
             if (waitForConflicts && (e.status == 409 || e.status == 412) && !"InvalidatedRetryToken".equals(e.code)) {
                 return Outcome.inProgress("Waiting for Oracle Cloud to release related resources");
             }
-            return e.retryable ? Outcome.retryLater(e.getMessage()) : Outcome.failed(e.getMessage());
+            return e.retryable ? Outcome.retryLater(e.getMessage(), e.obstacle, e.retryAfter) : Outcome.failed(e.getMessage());
         }
     }
 

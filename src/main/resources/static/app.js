@@ -25,7 +25,7 @@ const NAV_STATUS_LABELS = { ...STATUS_LABELS, configuration_required: "Needs set
 const SERVICE_ROUTES = { identity: "#/iam", compute: "#/compute", storage: "#/storage", network: "#/network", observability: "#/monitoring" };
 
 /** Codes from the API in plain words: AWAITING_APPROVAL -> "Waiting for approval", MEMBER -> "Member". */
-const CODE_LABELS = { AWAITING_APPROVAL: "Waiting for approval" };
+const CODE_LABELS = { AWAITING_APPROVAL: "Waiting for approval", WAITING_FOR_CAPACITY: "Waiting for a free machine" };
 
 function plain(code) {
   if (!code) return "–";
@@ -592,6 +592,24 @@ function inFilter(type) {
   return !workspace.typeFilter || workspace.typeFilter.includes(type);
 }
 
+/** The state people see: a create that waits for a free machine at the provider is not simply "Provisioning". */
+function shownState(resource) {
+  return resource.activeOperation && resource.activeOperation.waitingForCapacity ? "WAITING_FOR_CAPACITY" : resource.state;
+}
+
+/** When the next try for a free machine is, and until when ASAA Cloud keeps trying. */
+function capacityWaitText(op) {
+  const clock = value => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const due = op.state === "RUNNING" || new Date(op.nextAttemptAt) <= new Date();
+  return (due ? "trying again now" : "next try at about " + clock(op.nextAttemptAt)) + ", keeps trying until "
+    + DATE_TIME.format(new Date(op.deadlineAt)) + (op.lastError ? ". " + op.lastError : "");
+}
+
+/** Nothing changes for minutes while every running operation only waits for a free machine. */
+function refreshDelay(operations) {
+  return operations.length > 0 && operations.every(op => op.waitingForCapacity && op.state === "PENDING") ? 20000 : 1500;
+}
+
 function renderResources(allResources) {
   const list = document.getElementById("resource-list");
   const resources = allResources.filter(r => inFilter(r.type));
@@ -625,7 +643,9 @@ function renderResources(allResources) {
     const op = r.activeOperation;
     const approval = r.pendingApproval;
     let progress = approval ? " · waiting for approval: " + approval.reasons.join("; ") : "";
-    if (op) {
+    if (op && op.waitingForCapacity) {
+      progress = " · " + capacityWaitText(op);
+    } else if (op) {
       progress = " · " + op.kind.toLowerCase() + " " + op.state.toLowerCase()
         + (op.attempts > 0 ? " (attempt " + op.attempts + " of " + op.maxAttempts + ")" : "")
         + (op.cancelRequested ? ", cancel requested" : "")
@@ -636,8 +656,8 @@ function renderResources(allResources) {
       + (r.failureReason ? " · " + r.failureReason : "");
     name.append(title, meta);
     const state = document.createElement("span");
-    state.className = "state state-" + r.state;
-    state.textContent = plain(r.state);
+    state.className = "state state-" + shownState(r);
+    state.textContent = plain(shownState(r));
     item.append(name);
     if (r.simulated || r.type !== "storage.bucket") {
       const provider = document.createElement("span");
@@ -654,7 +674,14 @@ function renderResources(allResources) {
     } else if (canWrite() && op && op.kind === "CREATE" && !op.cancelRequested) {
       const cancel = button("Cancel", () => cancelOperation(op), true);
       cancel.setAttribute("aria-label", "Cancel creating " + r.name);
-      item.append(cancel);
+      if (op.waitingForCapacity) {
+        const choices = document.createElement("span");
+        choices.className = "actions";
+        choices.append(routeLink("Details", "#/compute/instance/" + r.id, "Details of " + r.name), cancel, deleteButton(r));
+        item.append(choices);
+      } else {
+        item.append(cancel);
+      }
     } else {
       const actions = document.createElement("span");
       actions.className = "actions";
@@ -668,15 +695,19 @@ function renderResources(allResources) {
         powerActions(r).forEach(b => actions.append(b));
       }
       if (canWrite() && !op && (r.state === "ACTIVE" || r.state === "FAILED")) {
-        const remove = button("Delete", () => deleteResource(r), true);
-        remove.setAttribute("aria-label", "Delete " + r.name);
-        remove.classList.add("danger");
-        actions.append(remove);
+        actions.append(deleteButton(r));
       }
       if (actions.childElementCount > 0) item.append(actions);
     }
     return item;
   }));
+}
+
+function deleteButton(resource) {
+  const remove = button("Delete", () => deleteResource(resource), true);
+  remove.setAttribute("aria-label", "Delete " + resource.name);
+  remove.classList.add("danger");
+  return remove;
 }
 
 function routeLink(label, href, ariaLabel) {
@@ -864,7 +895,7 @@ async function loadResources() {
   // Create and delete run in the background: refresh until nothing is in flight.
   const inFlight = resources.some(r => IN_FLIGHT.includes(r.state) || r.activeOperation);
   if (inFlight) {
-    workspace.pollTimer = setTimeout(loadResources, 1500);
+    workspace.pollTimer = setTimeout(loadResources, refreshDelay(resources.map(r => r.activeOperation).filter(Boolean)));
   } else if (workspace.hadInFlight && currentRoute && currentRoute.key === "storage") {
     loadStorage(); // a bucket was just created or deleted: refresh the bucket list too
   }
@@ -2086,16 +2117,17 @@ async function loadInstance(resourceId) {
   setText("instance-title", r.name);
   document.getElementById("instance-meta").replaceChildren("Created ", timeNode(r.createdAt), " by " + memberLabel(r.createdBy));
   document.getElementById("instance-sim").hidden = !r.simulated;
-  facts.replaceChildren(kv("State", plain(r.state)), kv("Power", plain(r.powerState) + (r.simulated ? " (simulated)" : "")),
+  facts.replaceChildren(kv("State", plain(shownState(r))), kv("Power", plain(r.powerState) + (r.simulated ? " (simulated)" : "")),
     kv("Operating system", r.spec.image), kv("vCPUs", r.spec.vcpus), kv("Memory", r.spec.memoryGb + " GiB"), kv("Boot disk", r.spec.diskGb + " GiB"),
     kv("Provider", r.simulated ? r.provider + " (simulated)" : providerLabel(r)), kv("Provider id", r.providerResourceId),
     ...(r.address ? [kv("Address", r.address), kv("Sign in", "ssh ubuntu@" + r.address)] : []),
     ...(r.spec.subnet ? [kv("Subnet", r.spec.subnet)] : []),
+    ...(shownState(r) !== r.state ? [kv("Free machine", capacityWaitText(r.activeOperation))] : []),
     ...(r.failureReason ? [kv("Last error", r.failureReason)] : []));
   const reload = () => loadInstance(resourceId);
   const buttons = [];
   if (canWrite() && !r.activeOperation && r.state === "ACTIVE") buttons.push(...powerActions(r, reload));
-  if (canWrite() && !r.activeOperation && (r.state === "ACTIVE" || r.state === "FAILED")) {
+  if (canWrite() && (r.activeOperation ? r.activeOperation.waitingForCapacity : r.state === "ACTIVE" || r.state === "FAILED")) {
     const remove = button("Delete", async () => {
       if (!window.confirm("Delete " + r.name + "? This cannot be undone.")) return;
       const del = await apiFetch(resourcesPath() + "/" + r.id, { method: "DELETE" });
@@ -2130,7 +2162,7 @@ async function loadInstance(resourceId) {
     }));
   }
   if (r.activeOperation && parseRoute().id === resourceId) {
-    setTimeout(() => { if (parseRoute().id === resourceId) loadInstance(resourceId); }, 1500);
+    setTimeout(() => { if (parseRoute().id === resourceId) loadInstance(resourceId); }, refreshDelay([r.activeOperation]));
   }
 }
 

@@ -96,7 +96,7 @@ ROWS = [
     ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Tested", "`src/main/java/com/asaa/cloud/provisioning/LocalSimulatedProvider.java`: creates no infrastructure; every resource shows `simulated: true`", "Disable with ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false"),
     ("PRV-03", "PRV", "ASAA-owned infrastructure adapter (Linux + KVM/libvirt)", "Planned", "-", "Stage 3; needs a host"),
     ("PRV-04", "PRV", "Third-party infrastructure adapters (hybrid/private cloud)", "In development",
-     "Oracle Cloud adapter `src/main/java/com/asaa/cloud/provisioning/oci/` (machines, networks, subnets, incoming rules): off by default, one compartment, Always Free limits, listed organizations only, tag check before every change; tested only against a local fake Oracle server (`OciProviderTest`, `OciProvisioningIT`), never against a real tenancy; `OracleConsoleE2EIT`",
+     "Oracle Cloud adapter `src/main/java/com/asaa/cloud/provisioning/oci/` (machines, networks, subnets, incoming rules): off by default, one compartment, Always Free limits, listed organizations only, tag check before every change; a machine without free capacity waits up to 24 hours and is tried again about every 10 minutes (`CapacityWaitIT`); tested only against a local fake Oracle server (`OciProviderTest`, `OciProvisioningIT`), never against a real tenancy; `OracleConsoleE2EIT`",
      "Not verified: needs one run in the owner's tenancy (docs/ORACLE-PROVIDER.md). No drift detection; other clouds missing"),
 
     ("CMP-01", "CMP", "Virtual machines", "In development",

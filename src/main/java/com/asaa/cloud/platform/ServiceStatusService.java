@@ -1,9 +1,5 @@
 package com.asaa.cloud.platform;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,8 +35,6 @@ public class ServiceStatusService {
 
     private static final Duration CACHE = Duration.ofSeconds(10);
     private static final Duration DATABASE_TTL = Duration.ofSeconds(15);
-    private static final Duration IDP_TTL = Duration.ofSeconds(60);
-    private static final Duration IDP_TIMEOUT = Duration.ofSeconds(3);
 
     public record ServiceView(String id, String name, String status, String summary, boolean simulated, List<Check> checks) {
     }
@@ -52,17 +46,13 @@ public class ServiceStatusService {
     private final ObjectProvider<MeterRegistry> meters;
     private final ObjectProvider<OciSettings> oracle;
     private final String issuer;
-    private final String jwkSetUri;
+    private final IdentityProviderProbe identityProvider;
     private final boolean scrapeTokenConfigured;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(IDP_TIMEOUT)
-        .followRedirects(HttpClient.Redirect.NEVER).build();
 
     private volatile Instant computedAt = Instant.EPOCH;
     private volatile List<ServiceView> cached = List.of();
     private volatile Instant databaseCheckedAt = Instant.EPOCH;
     private volatile Check database;
-    private volatile Instant idpCheckedAt = Instant.EPOCH;
-    private volatile Check idp;
 
     public ServiceStatusService(ObjectProvider<DataSource> dataSource, ObjectProvider<ResourceCatalog> catalog,
                                 ObjectProvider<StorageBackend> storageBackend, ObjectProvider<StorageSettings> storageSettings,
@@ -77,7 +67,9 @@ public class ServiceStatusService {
         this.meters = meters;
         this.oracle = oracle;
         this.issuer = issuer == null ? "" : issuer.strip().replaceAll("/+$", "");
-        this.jwkSetUri = jwkSetUri == null ? "" : jwkSetUri.strip();
+        String keySet = jwkSetUri == null ? "" : jwkSetUri.strip();
+        this.identityProvider = this.issuer.isEmpty() ? null : new IdentityProviderProbe(
+            keySet.isEmpty() ? this.issuer + "/.well-known/openid-configuration" : keySet, IdentityProviderProbe.Timing.DEFAULT);
         this.scrapeTokenConfigured = scrapeToken != null && !scrapeToken.isBlank();
     }
 
@@ -235,28 +227,13 @@ public class ServiceStatusService {
 
     /** GET of the provider's discovery document (or its key set when one is configured); 2xx counts as reachable. */
     private Check identityProviderCheck() {
-        Instant now = Instant.now();
-        Check last = idp;
-        if (last != null && now.isBefore(idpCheckedAt.plus(IDP_TTL))) {
-            return last;
-        }
-        String target = StringUtils.hasText(jwkSetUri) ? jwkSetUri : issuer + "/.well-known/openid-configuration";
-        boolean ok;
-        try {
-            HttpResponse<Void> response = http.send(HttpRequest.newBuilder(URI.create(target)).timeout(IDP_TIMEOUT).GET().build(),
-                HttpResponse.BodyHandlers.discarding());
-            ok = response.statusCode() >= 200 && response.statusCode() < 300;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            ok = false;
-        } catch (Exception e) {
-            ok = false;
-        }
-        Check result = Check.of("Identity provider reachable", Kind.HEALTH, ok,
-            ok ? "The identity provider's metadata answered" : "The identity provider did not answer: people cannot sign in "
-                + "(service-account API keys still work)");
-        idp = result;
-        idpCheckedAt = now;
-        return result;
+        return switch (identityProvider.check()) {
+            case REACHABLE -> Check.of("Identity provider reachable", Kind.HEALTH, true, "The identity provider's metadata answered");
+            case UNREACHABLE -> Check.of("Identity provider reachable", Kind.HEALTH, false,
+                "The identity provider did not answer: people cannot sign in (service-account API keys still work)");
+            // Not proven either way, so it is listed as a note and does not declare an outage.
+            case UNCONFIRMED -> Check.of("Identity provider reachable", Kind.ADVISORY, false,
+                "Not confirmed yet: the identity provider is being checked right now");
+        };
     }
 }

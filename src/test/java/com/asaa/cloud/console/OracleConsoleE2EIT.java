@@ -148,4 +148,51 @@ class OracleConsoleE2EIT {
             assertThat(TestOci.machines()).isZero();
         }
     }
+
+    @Test
+    void aMachineWithoutFreeCapacityIsShownAsWaitingAndCanBeDeleted() {
+        TestOci.noCapacity(true);
+        try (BrowserContext context = browser.newContext()) {
+            Page page = context.newPage();
+            String suffix = UUID.randomUUID().toString().substring(0, 8);
+            IDP.nextSignIn(new FakeOidcProvider.User("wanda-" + suffix, "wanda-" + suffix + "@example.test", "Wanda"));
+            page.navigate("http://localhost:" + port + "/");
+            click(page, "Sign in");
+            assertThat(page.locator("#org-section")).isVisible();
+            String org = (String) page.evaluate("""
+                async suffix => (await (await apiFetch('/api/v1/organizations', { method: 'POST',
+                  headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug: 'org-' + suffix, name: 'Org' }) })).json()).id
+                """, suffix);
+            TestOci.allow(org);
+            page.evaluate("""
+                async ([org, suffix, key]) => {
+                  const send = (path, body) => apiFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json',
+                    'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify(body) }).then(r => r.json());
+                  const base = '/api/v1/organizations/' + org + '/projects';
+                  const project = await send(base, { slug: 'web-' + suffix, name: 'Web' });
+                  const resources = base + '/' + project.id + '/resources';
+                  const active = async body => {
+                    const id = (await send(resources, body)).id;
+                    while ((await (await apiFetch(resources + '/' + id)).json()).state !== 'ACTIVE') await new Promise(r => setTimeout(r, 100));
+                  };
+                  await active({ type: 'network.vpc', name: 'net-1' });
+                  await active({ type: 'network.subnet', name: 'sub-1', spec: { network: 'net-1', cidr: '10.0.1.0/24' } });
+                  await send(resources, { type: 'compute.vm', name: 'web-1', spec: { subnet: 'sub-1', sshPublicKey: key } });
+                  await loadSignedInView();
+                }""", java.util.List.of(org, suffix, KEY));
+            page.onDialog(Dialog::accept);
+            open(page, "#/compute");
+            assertThat(page.locator("#resource-list .state")).hasText("Waiting for a free machine",
+                new LocatorAssertions.HasTextOptions().setTimeout(30_000));
+            assertThat(page.locator("#resource-list")).containsText("next try at about");
+            assertThat(page.locator("#resource-list")).containsText("no free machine of this kind available right now");
+            page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Details of web-1")).click();
+            assertThat(page.locator("#instance-facts")).containsText("keeps trying until");
+            open(page, "#/compute");
+            click(page, "Delete web-1");
+            assertThat(page.locator("#resource-list")).containsText("No resources of this kind", SLOW);
+        } finally {
+            TestOci.noCapacity(false);
+        }
+    }
 }
