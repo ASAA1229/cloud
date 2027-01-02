@@ -20,7 +20,6 @@ import com.asaa.cloud.provisioning.ProviderAdapter;
 import com.asaa.cloud.provisioning.oci.TestOci;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
-import com.microsoft.playwright.Dialog;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.assertions.LocatorAssertions;
@@ -81,6 +80,9 @@ class OracleConsoleE2EIT {
     }
 
     private static void create(Page page, String type, String name) {
+        if (!page.locator("#resource-form").isVisible()) {
+            click(page, "New resource");
+        }
         page.selectOption("#resource-type", type);
         page.fill("#resource-name", name);
     }
@@ -103,7 +105,7 @@ class OracleConsoleE2EIT {
                   await loadSignedInView();
                   return org.id;
                 }""", suffix);
-            page.onDialog(Dialog::accept);
+            ConsoleDialogs.acceptAll(page);
 
             // Not on the list: still the simulator, and an admin is told why.
             open(page, "#/compute");
@@ -180,7 +182,7 @@ class OracleConsoleE2EIT {
                   await send(resources, { type: 'compute.vm', name: 'web-1', spec: { subnet: 'sub-1', sshPublicKey: key } });
                   await loadSignedInView();
                 }""", java.util.List.of(org, suffix, KEY));
-            page.onDialog(Dialog::accept);
+            ConsoleDialogs.acceptAll(page);
             open(page, "#/compute");
             assertThat(page.locator("#resource-list .state")).hasText("Waiting for a free machine",
                 new LocatorAssertions.HasTextOptions().setTimeout(30_000));
