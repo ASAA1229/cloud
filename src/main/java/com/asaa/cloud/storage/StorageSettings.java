@@ -8,7 +8,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Object storage limits and the key that signs download links. The defaults keep a free database (Neon free tier:
- * 0.5 GB) safe: 5 MiB per object, 100 MiB per organization.
+ * 0.5 GB) safe: 5 MiB per object, 100 MiB per organization, 256 MiB for all organizations together. The rest of the
+ * database is left for identity, audit and usage records, which these limits do not count.
  */
 @Component
 public class StorageSettings {
@@ -17,19 +18,23 @@ public class StorageSettings {
 
     final long maxObjectBytes;
     final long maxBytesPerOrganization;
+    final long maxTotalBytes;
     final long maxSignedUrlSeconds;
     final byte[] signingKey;
     final boolean signingKeyConfigured;
 
     StorageSettings(@Value("${asaa.cloud.storage.max-object-bytes:5242880}") long maxObjectBytes,
                     @Value("${asaa.cloud.storage.max-bytes-per-organization:104857600}") long maxBytesPerOrganization,
+                    @Value("${asaa.cloud.storage.max-total-bytes:268435456}") long maxTotalBytes,
                     @Value("${asaa.cloud.storage.max-signed-url-seconds:86400}") long maxSignedUrlSeconds,
                     @Value("${asaa.cloud.storage.signing-key:}") String signingKey) {
-        if (maxObjectBytes < 1 || maxBytesPerOrganization < maxObjectBytes || maxSignedUrlSeconds < 60) {
+        if (maxObjectBytes < 1 || maxBytesPerOrganization < maxObjectBytes || maxTotalBytes < maxObjectBytes
+                || maxSignedUrlSeconds < 60) {
             throw new IllegalStateException("Invalid asaa.cloud.storage limits");
         }
         this.maxObjectBytes = maxObjectBytes;
         this.maxBytesPerOrganization = maxBytesPerOrganization;
+        this.maxTotalBytes = maxTotalBytes;
         this.maxSignedUrlSeconds = maxSignedUrlSeconds;
         String key = signingKey == null ? "" : signingKey.strip();
         if (!key.isEmpty() && key.length() < MIN_SIGNING_KEY_LENGTH) {

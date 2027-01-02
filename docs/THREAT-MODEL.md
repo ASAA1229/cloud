@@ -53,7 +53,7 @@ All of it runs in Docker Compose on one developer machine. Ports are published o
 | T5 | Tampering | Changing another tenant's data by guessing ids | Every lookup scoped by organization and membership; non-members get 404 | `TenancyIsolationIT` (mutation-checked) | Row-level security in PostgreSQL as a second barrier |
 | T6 | Tampering | Privilege escalation inside a tenant (member makes self owner, last owner removed) | Role hierarchy enforced server-side; only OWNER grants OWNER; last owner cannot be demoted (409) | `TenancyIsolationIT` `rolesLimitWhatMembersCanDo` | Custom roles will need the same tests |
 | T7 | Tampering | Malformed or oversized input | Bean validation on request bodies, slug patterns enforced in DB checks, RFC 9457 errors without internals | `TenancyIsolationIT` `invalidAndDuplicateInputGetsProblemResponses` | Explicit request size limit at a reverse proxy |
-| T8 | Repudiation | User denies a change, or denied attempts go unnoticed | Append-only audit events for changes and denials, written in their own transaction so a failed request is still recorded | `TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenantAndAttemptsAreAudited` | Sign-in events live only in Keycloak; audit retention and tamper evidence (hash chain) |
+| T8 | Repudiation | User denies a change, or denied attempts go unnoticed | Append-only audit events for changes and denials, recorded even when the request fails. The database refuses UPDATE, DELETE and TRUNCATE on the log, and a SHA-256 chain per organization shows a changed, missing or inserted event | `TenancyIsolationIT` `outsiderCannotSeeOrTouchAnotherTenantAndAttemptsAreAudited`; `AuditIntegrityIT`; `AuditMigrationIT` | **The application's role owns the hosted database, so whoever holds its password can switch the triggers off and recompute a chain.** Only a chain end (`headSequence`, `headHash`) kept outside the database, or an older backup, reveals that; a database role that does not own the tables would prevent it. Events from before the chain are protected only from then on. Sign-in events live only in Keycloak; audit retention |
 | T9 | Information disclosure | Tokens stolen from browser storage by injected script | Tokens kept in memory only; strict CSP (`script-src 'self'`, no inline script, no eval); `Referrer-Policy: no-referrer` keeps the code out of referrers | `ConsoleSignInE2EIT` (no token in storage, no CSP violations), `ContentSecurityPolicyTest` | Fonts from Google are the one third-party origin; self-host them with the React console |
 | T10 | Information disclosure | Existence of other tenants revealed by 403 vs 404 | Outsiders always get 404 | `TenancyIsolationIT` | - |
 | T11 | Information disclosure | Actuator or error pages leaking configuration | Only health and info exposed; everything else needs a token and is not exposed (404 with a token) | `CloudApplicationIT` `sensitiveActuatorEndpointsAreNotExposed`; Compose smoke | - |
@@ -73,12 +73,26 @@ All of it runs in Docker Compose on one developer machine. Ports are published o
 | T25 | Information disclosure | A new machine is open to the internet | Oracle's default incoming SSH rule is removed; nothing comes in without an explicit rule; SSH keys only; the old metadata endpoint is off | `OciProviderTest` `aNetworkHasARouteAGroupAndNoOpenPort` | Rules apply to every machine of a network; patching the machine is the user's job |
 | T26 | Denial of service | Oracle is slow, silent or sends huge answers and blocks the worker | Time limit per request and per call, 2 MB response limit, operation deadline, bounded attempts, SKIP LOCKED leases | `OciProviderTest` `aSilentServerAndAnUnreachableOneAreTemporaryFailures`, `OperationWorkerIT` | One operation at a time per instance |
 | T27 | Repudiation | Leftovers after a failed create keep running unnoticed | Deleting a failed resource looks for its tag at Oracle; it is reported deleted only when a successful list no longer shows it | `OciProvisioningIT` `aFailedCreateIsCleanedUpAtOracleWhenDeleted`, `OciProviderTest` `losingAccessIsNotMistakenForDeleted` | No drift detection: changes made in the Oracle console are not noticed |
+| T28 | Denial of service | Any signed-in person fills the shared database | At most 5 organizations created per person and 256 MiB of objects over all organizations, both checked under a lock; people over a limit keep what they have | `PlatformLimitsIT` | Not limited: accounts, projects per organization, audit and usage records; watch the database size at the provider |
+| T29 | Information disclosure | A stolen database dump is read | `scripts/db-backup.sh` refuses to run without a key and encrypts while reading; a wrong key or changed file stops a restore before it starts | CI job `backup-restore-drill` | One passphrase, rotated by hand and kept by the owner |
 
 ## 5. Not yet in scope
 
 These have no attack surface yet, because the features do not exist: hypervisor access, billing data, mobile devices, and multi-instance deployment. Each will add boundaries and must extend this document before it ships.
 
 Provisioning and the Oracle Cloud provider were added as T19 to T27 on 2026-12-30. The provider is off by default and has not been verified against a real tenancy. **Not yet modelled here:** object storage in PostgreSQL, and the free-tier hosted preview of `main` (Render API with Neon PostgreSQL, Vercel console proxying `/api`, Auth0 development tenant). They need their own rows.
+
+### Personal data and erasure requests
+
+**There is no built or tested procedure for erasing a person's data**, neither in the API or console nor as a script. This section states what a request meets today; how it is answered is the owner's decision.
+
+- Name and email address are in `app_user`, and the addresses of invited people in `organization_invitation`. Removing somebody from an organization deletes the membership only.
+- An `app_user` row cannot simply be deleted: organizations, resources, approvals and other records refer to it. Signing in again fills in the name and address again.
+- Audit events hold no name or email address of their own. They identify a person by the internal user id (`actor_user_id`, and `target_id` for membership changes), which leads to a person only through `app_user`. Free text chosen by a user, such as an idempotency key, can appear in an event.
+- Since V10 the database refuses to change or delete audit events. Switching the triggers off and editing a row would break the organization's hash chain, and the verification would report it. Audit events therefore stay as they are when a request is handled.
+- The identity provider has its own copy of the account, backups keep earlier data until they are deleted, and uploaded files may contain anything.
+
+Open before people outside the project use the service: decide with legal advice whether keeping the internal id in the audit log is acceptable and for how long, then build and test the erasure of `app_user` and invitation data.
 
 ## 6. Review
 

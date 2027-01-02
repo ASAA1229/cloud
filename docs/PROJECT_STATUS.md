@@ -38,7 +38,7 @@ On `main` with passing automated tests. Not yet confirmed by use on the live sys
 - Renaming organizations and projects, and protection of the last owner when two changes arrive together.
 - Console improvements, released 2026-12-30: own projects first, a Usage page without prices, a form for access policies, plain wording, ids and checksums under "Details", and an environment label that says "Hosted preview" on Render. Compute and networking stay marked as simulated. Leaving Compute or Networking before it had loaded could blank the next page; fixed.
 - Times shown in the browser's time zone.
-- Backup and restore drill in CI.
+- Backup and restore drill in CI, with an encrypted dump and a wrong key (encryption on branch `fix-data-protection`).
 - Storage provider: tests stop the placeholder from ever claiming to be ready.
 - Base images pinned by digest; image scan passes.
 
@@ -151,7 +151,6 @@ Reporting-window Actions query returned 138 runs across two pages: 114 success a
 
 No paid infrastructure or service was activated. Owner-controlled branch promotion is not a blocker. No merge, promotion, deployment, setting change or implementation change was performed by this monitoring update.
 
-
 ## Monitoring addendum — 2026-12-15
 
 **Previous-day window:** 2026-12-14 00:00–23:59 Asia/Kolkata. PR #28 (`fix-console-mobile-ui` → `new`) added the mobile-first console overview in commit `a8fac173c4a2d1fb2ce0a236a1912a3de3909d9b` at 01:42 IST. CI 49158087742, CodeQL 49158087566 and Compose smoke 49158087645 passed; Dependency Review 49158088141 failed with GitHub API HTTP 403. PR #29 (`fix-vercel-config` → `new`) added static dashboard security headers in commit `11520c43cd7a8a674ab307af1de9bedf744b8f48` at 22:16 IST. CI 49339141455, CodeQL 49339141493 and Compose smoke 49339141275 passed; Dependency Review 49339141621 again failed HTTP 403. No merge or issue closure occurred; issue #26 remains open.
@@ -166,14 +165,12 @@ Four documentation-only commits advanced `new` to `58c89b1eaef9e6ab201988fc5c4b6
 
 **Current-state snapshot (2026-12-16 08:50 IST):** PRs #28, #29 and #30 remain open; issue #26 remains open. No GitHub release or deployment is recorded. No paid infrastructure or external service was activated; cloud-service expansion remains NOT STARTED.
 
-
 ## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
 
 - Previous-day activity: PR #31 (`new → dev`) and #32 (`dev → main`) opened at 23:58 IST; no commit, merge, issue change or release occurred within 2026-12-18. CI #76/#77 (runs 50360771430/50360776052), CodeQL #60/#61 (runs 50360771433/50360775808) and Compose smoke #65/#66 (runs 50360771405/50360776007) passed on the new/dev heads. Dependency Review #23/#24 (runs 50360771395/50360775768) failed HTTP 403; these results finalized after midnight. PRs #31/#32 merged at 00:46 IST on 2026-12-19, outside the window, without owner-authorization labels.
 - Current snapshot: main head `6767c02e` CI #90 / run 50395278098, CodeQL #74 / run 50395278056 and Compose smoke #79 / run 50395278439 passed at 03:18–03:20 IST. New head `56b7922b` (multi-cloud benchmark/capability backlog documentation, 03:31 IST) CI #93 / run 50397423050, CodeQL #77 / run 50397423006 and Compose smoke #82 / run 50397423034 passed. PR #38 remains open: CI #92 / run 50397366985, CodeQL #76 / run 50397366919 and Compose #81 / run 50397366886 passed, but Dependency Review #32 / run 50397366898 failed HTTP 403. Issues #26 (branch governance) and #39 remain open; #39 was created after the reporting window.
 - Vercel cloud-dashboard production deployment `dpl_HRzD61ox3mUiL3Ha25G1iw1ue9FD` is READY on main at 03:18 IST; preview `dpl_6UXWyskBzRDMKF3f3CHbYQgsBEqY` is READY on new at 03:31 IST. The static console rewrites `/api` to `asaa-cloud.onrender.com`; the Render blueprint says no service is created until the owner connects it, so API/runtime health is NOT VERIFIED.
 - The authoritative matrix has 86 requirements and normalized progress is recalculated to **38.1%** (49 NOT STARTED, 7 PARTIALLY COMPLETE, 3 IMPLEMENTED BUT NOT VERIFIED, 27 VERIFIED COMPLETE). All five standard branches remain unprotected; promotion PRs #31/#32/#34/#36 have empty labels, and cloud has no Organization-gates workflow/rulesets. No paid infrastructure/service was activated.
-
 
 ## Documentation sync — 2026-12-19
 
@@ -184,3 +181,15 @@ Branch `fix-docs-sync`. The documentation was checked against the code on `new` 
 - Changed rows: PLT-04 promotion flow (Planned → Implemented: `dev`/`main` exist, PRs #31/#32/#34/#36, not enforced); PLT-07 non-local deployment (Planned → Implemented: Render/Vercel free-tier preview, no automated check); SEC-09 TLS (Planned → In development: HTTPS terminated by Render/Vercel only). Evidence or gaps were updated for TEN-01, RES-06, DEV-03, OBS-02, SEC-06 and PLT-03.
 - The hosted API at `asaa-cloud.onrender.com` exists: `/actuator/health` returned `UP` and `/api/v1/platform/overview` returned 200 at 2026-12-18 22:30 UTC, and `/api/v1/platform/console-config` names an Auth0 development tenant as issuer. It runs `main`, which does not contain the provisioning work. Later checks at 2026-12-19 07:45-07:50 UTC got 502 and then timed out, so it is not reliably available (free-tier instances sleep, and nothing has been diagnosed). No automated check watches it.
 - README, ARCHITECTURE, ROADMAP, TECHNOLOGY-STACK, IMPLEMENTATION-REPORT, THREAT-MODEL (unmodelled items listed) and MASTER-BASELINE (dated superseded notes; RP-3 closed) were brought in line with the code. PR #38 (policies and approvals) is open and is not counted.
+
+## Organization-wide documentation sync — 2027-01-02
+**Repository:** `ASAA1229/cloud`  
+**Default branch:** `main`  
+**Latest observed main commit:** `e6bb2f69` (latest commit date 2026-12-30).  
+**Review basis:** GitHub default-branch commit history, open pull requests and open issues queried 2027-01-02.
+
+- PR #109 — Maven minor/patch dependency updates; merged into `new` on 2027-01-02, after this review.
+- PR #108 — Oracle capacity retry and false-alarm fixes; merged into `new` on 2027-01-02, after this review. So were #110 and #111.
+- Issue #77 — dependency approval and policy-gate findings remain open. Keep unapproved dependencies and unresolved policy findings as blockers; do not infer production provider readiness from the Oracle adapter work.
+
+**Status interpretation:** Open pull requests are proposed work, not merged implementation. No epic state, completion score or release state is upgraded by this sync alone. Preserve existing feature and test evidence; re-evaluate each epic only when its acceptance criteria have new merged and verified evidence.

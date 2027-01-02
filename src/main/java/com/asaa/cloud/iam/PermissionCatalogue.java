@@ -59,6 +59,7 @@ public final class PermissionCatalogue {
         person("api_key.revoke", "identity", Role.ADMIN, "Revoke an API key"),
         org("audit.list", "identity", Role.ADMIN, "Read the audit log"),
         org("audit.export", "identity", Role.ADMIN, "Export the audit log (CSV, NDJSON)"),
+        org("audit.verify", "identity", Role.ADMIN, "Check the audit log's hash chain"),
         org("usage.read", "identity", Role.ADMIN, "Read metered usage"),
         org("project.list", "platform", Role.VIEWER, "List projects"),
         org("project.read", "platform", Role.VIEWER, "Read a project"),

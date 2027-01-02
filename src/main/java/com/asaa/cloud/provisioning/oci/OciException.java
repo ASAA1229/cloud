@@ -1,5 +1,9 @@
 package com.asaa.cloud.provisioning.oci;
 
+import java.time.Duration;
+
+import com.asaa.cloud.provisioning.ProviderAdapter.Obstacle;
+
 /**
  * A failed Oracle call in plain words. The message is safe to show to users: it never contains Oracle's own text,
  * identifiers or credentials.
@@ -9,6 +13,9 @@ class OciException extends RuntimeException {
     final int status;
     final String code;
     final boolean retryable;
+    /** What kind of temporary failure this is, and the pause Oracle asked for; both may be null. */
+    Obstacle obstacle;
+    Duration retryAfter;
 
     OciException(int status, String code, String message, boolean retryable) {
         super(message, null, false, false);
@@ -28,8 +35,10 @@ class OciException extends RuntimeException {
     static OciException of(int status, String code, String oracleMessage) {
         String lower = oracleMessage == null ? "" : oracleMessage.toLowerCase(java.util.Locale.ROOT);
         if (lower.contains("out of host capacity") || lower.contains("out of capacity")) {
-            return new OciException(status, code, "Oracle Cloud has no free machine of this kind available right now. "
-                + "This is common for the free Arm machines: delete this one and try again later", true);
+            OciException full = new OciException(status, code, "Oracle Cloud has no free machine of this kind available right now. "
+                + "This is common for the free Arm machines", true);
+            full.obstacle = Obstacle.NO_CAPACITY;
+            return full;
         }
         return switch (code) {
             case "LimitExceeded", "QuotaExceeded" -> new OciException(status, code,
@@ -44,9 +53,15 @@ class OciException extends RuntimeException {
                 "This resource was already created at Oracle Cloud and removed there. Delete it here and create a new one", false);
             case "IncorrectState", "Conflict", "ExternalServerIncorrectState" -> new OciException(status, code,
                 "Oracle Cloud is still changing a related resource", true);
-            default -> status == 429 || status >= 500
+            default -> status == 429 ? rateLimited(code) : status >= 500
                 ? new OciException(status, code, "Oracle Cloud is busy or temporarily unavailable", true)
                 : new OciException(status, code, "Oracle Cloud refused the request (" + status + ")", false);
         };
+    }
+
+    private static OciException rateLimited(String code) {
+        OciException slow = new OciException(429, code, "Oracle Cloud asks for fewer requests at the moment", true);
+        slow.obstacle = Obstacle.RATE_LIMITED;
+        return slow;
     }
 }

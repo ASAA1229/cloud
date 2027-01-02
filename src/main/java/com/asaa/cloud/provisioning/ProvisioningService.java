@@ -3,6 +3,7 @@ package com.asaa.cloud.provisioning;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -228,12 +229,21 @@ public class ProvisioningService {
     /**
      * Queues deletion. Idempotent: a resource that is already DELETED is returned unchanged. A resource that never
      * reached the provider is deleted at once, without an operation; a failed create at a provider that may have left
-     * something behind is cleaned up there first.
+     * something behind is cleaned up there first. A create that waits for free capacity is cancelled by deleting it.
      */
     @Transactional
     public Tracked delete(AppUser user, UUID organizationId, UUID projectId, UUID resourceId) {
         access.require(user, organizationId, Role.MEMBER, "resource.delete");
-        CloudResource resource = find(organizationId, tenancy.project(user, organizationId, projectId).getId(), resourceId);
+        UUID project = tenancy.project(user, organizationId, projectId).getId();
+        // Locked before the resource is read, so its state includes what a worker was just recording.
+        ResourceOperation waiting = operations.lockWaitingForCapacity(resourceId, organizationId, ACTIVE).orElse(null);
+        CloudResource resource = find(organizationId, project, resourceId);
+        // A try that is running right now may still create the machine: the removal starts when it can no longer do so.
+        Instant tryEnds = waiting == null ? null : waiting.getLeaseUntil();
+        if (waiting != null) {
+            finishCancelled(waiting, resource, "Cancelled because the resource was deleted");
+            operations.flush();
+        }
         if (resource.getState() == ResourceState.DELETED) {
             return new Tracked(resource, null, null);
         }
@@ -265,8 +275,15 @@ public class ProvisioningService {
             if (catalog.provider(resource.getProviderId()).isEmpty()) {
                 throw new ApiExceptions.Conflict("Provider '" + resource.getProviderId() + "' is not enabled, so this resource cannot be removed now");
             }
-            operation = operations.saveAndFlush(
-                new ResourceOperation(resource, OperationKind.DELETE, settings.maxAttempts, settings.deadline, user.getId()));
+            operation = new ResourceOperation(resource, OperationKind.DELETE, settings.maxAttempts, settings.deadline, user.getId());
+            if (tryEnds != null) {
+                operation.notBefore(tryEnds);
+            }
+            operation = operations.saveAndFlush(operation);
+        }
+        // Audit events are final and commit on their own, so they follow the last check that can still refuse the request.
+        if (waiting != null) {
+            audit.success(user.getId(), organizationId, "operation.cancel", "operation", waiting.getId());
         }
         audit.success(user.getId(), organizationId, "resource.delete", "resource", resource.getId());
         return new Tracked(resource, operation, null);
@@ -289,15 +306,18 @@ public class ProvisioningService {
             throw new ApiExceptions.Conflict(op.getKind() + " operations cannot be cancelled; only CREATE can");
         }
         if (op.getState() == OperationState.PENDING) {
-            op.finish(OperationState.CANCELLED, "Cancelled by request before the provider finished");
-            metrics.operationFinished(op.getKind().name(), "CANCELLED", op.getCreatedAt(), op.getFinishedAt());
-            CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
-            resource.markFailed("Cancelled by request");
+            finishCancelled(op, resources.findById(op.getResourceId()).orElseThrow(), "Cancelled by request");
         } else {
             op.requestCancel();
         }
         audit.success(user.getId(), organizationId, "operation.cancel", "operation", op.getId());
         return op;
+    }
+
+    private void finishCancelled(ResourceOperation op, CloudResource resource, String reason) {
+        op.finish(OperationState.CANCELLED, reason + " before the provider finished");
+        metrics.operationFinished(op.getKind().name(), "CANCELLED", op.getCreatedAt(), op.getFinishedAt());
+        resource.markFailed(reason);
     }
 
     /**

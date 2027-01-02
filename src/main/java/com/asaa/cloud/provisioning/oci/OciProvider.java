@@ -55,6 +55,8 @@ public class OciProvider implements ProviderAdapter {
 
     private final OciSettings settings;
     private final OciClient client;
+    /** Changed by tests only. */
+    Duration callBudget = CALL_BUDGET;
     private Instant healthUntil = Instant.EPOCH;
     private Health health;
 
@@ -253,14 +255,14 @@ public class OciProvider implements ProviderAdapter {
             return Outcome.retryLater("Oracle Cloud is not configured");
         }
         try {
-            return work.run(client.session(CALL_BUDGET));
+            return work.run(client.session(callBudget));
         } catch (OciException.OutOfTime e) {
-            return Outcome.inProgress(e.getMessage());
+            return Outcome.outOfTime(e.getMessage());
         } catch (OciException e) {
             if (waitForConflicts && (e.status == 409 || e.status == 412) && !"InvalidatedRetryToken".equals(e.code)) {
                 return Outcome.inProgress("Waiting for Oracle Cloud to release related resources");
             }
-            return e.retryable ? Outcome.retryLater(e.getMessage()) : Outcome.failed(e.getMessage());
+            return e.retryable ? Outcome.retryLater(e.getMessage(), e.obstacle, e.retryAfter) : Outcome.failed(e.getMessage());
         }
     }
 
@@ -280,6 +282,35 @@ public class OciProvider implements ProviderAdapter {
             case ResourceCatalog.COMPUTE_VM -> createMachine(oracle, request);
             default -> Outcome.failed("Oracle Cloud does not provide " + request.type());
         });
+    }
+
+    /** Reads only. Whatever goes wrong, a refusal by Oracle included, means "not known", never "does not exist". */
+    @Override
+    public Outcome findCreated(Request request) {
+        if (!available()) {
+            return Outcome.retryLater("Oracle Cloud is not configured");
+        }
+        UUID id = request.resourceId();
+        try {
+            OciClient.Session oracle = client.session(callBudget);
+            return switch (request.type()) {
+                case ResourceCatalog.COMPUTE_VM -> {
+                    JsonNode machine = own(oracle.list("/instances", compartment()), id);
+                    yield machine == null ? Outcome.failed(null) : started(oracle, request, machine);
+                }
+                case ResourceCatalog.NETWORK_SUBNET -> {
+                    JsonNode subnet = live(oracle, "/subnets", compartment(), id);
+                    yield subnet == null ? Outcome.failed(null) : finished(subnet, "subnet");
+                }
+                // A network has several parts that only creating it again would complete.
+                case ResourceCatalog.NETWORK_VPC -> live(oracle, "/vcns", compartment(), id) == null ? Outcome.failed(null)
+                    : Outcome.inProgress("The network may be incomplete");
+                case ResourceCatalog.NETWORK_FIREWALL_RULE -> findRule(oracle, request);
+                default -> Outcome.failed(null);
+            };
+        } catch (OciException e) {
+            return Outcome.retryLater(e.getMessage());
+        }
     }
 
     /** Refused: without the ASAA resource id nothing at Oracle can be recognised as ours. */
@@ -495,6 +526,16 @@ public class OciProvider implements ProviderAdapter {
             : Outcome.ok(groupId + "/" + text(rules.getFirst(), "id"));
     }
 
+    private Outcome findRule(OciClient.Session oracle, Request request) {
+        if (request.references().get("network") == null) {
+            return Outcome.retryLater("The network of this rule is not known any more");
+        }
+        JsonNode vcn = live(oracle, "/vcns", compartment(), request.references().get("network").resourceId());
+        JsonNode group = vcn == null ? null : group(oracle, request, text(vcn, "id"));
+        List<JsonNode> rules = group == null ? List.of() : rulesOf(oracle, text(group, "id"), request.resourceId());
+        return rules.isEmpty() ? Outcome.failed(null) : Outcome.ok(text(group, "id") + "/" + text(rules.getFirst(), "id"));
+    }
+
     private Outcome deleteRule(OciClient.Session oracle, Request request, String storedId) {
         if (request.references().get("network") == null) {
             return Outcome.failed("The network of this rule is not known any more; remove the rule in the Oracle console");
@@ -517,8 +558,7 @@ public class OciProvider implements ProviderAdapter {
 
     private Outcome createMachine(OciClient.Session oracle, Request request) {
         List<JsonNode> machines = oracle.list("/instances", compartment());
-        List<JsonNode> own = machines.stream().filter(m -> ours(m, request.resourceId())).toList();
-        JsonNode machine = own.stream().filter(m -> !GONE.contains(state(m))).findFirst().orElse(own.isEmpty() ? null : own.getFirst());
+        JsonNode machine = own(machines, request.resourceId());
         if (machine == null) {
             // Counts every machine in the compartment, also ones ASAA did not create: they share the free allowance.
             List<JsonNode> counted = machines.stream().filter(m -> !GONE.contains(state(m))).toList();
@@ -528,6 +568,16 @@ public class OciProvider implements ProviderAdapter {
             }
             machine = launch(oracle, request);
         }
+        return started(oracle, request, machine);
+    }
+
+    /** This resource's machine: the live one if there is one, otherwise one that has ended, or null. */
+    private JsonNode own(List<JsonNode> machines, UUID resourceId) {
+        List<JsonNode> own = machines.stream().filter(m -> ours(m, resourceId)).toList();
+        return own.stream().filter(m -> !GONE.contains(state(m))).findFirst().orElse(own.isEmpty() ? null : own.getFirst());
+    }
+
+    private Outcome started(OciClient.Session oracle, Request request, JsonNode machine) {
         switch (state(machine)) {
             case "RUNNING" -> {
                 boolean wantsPublic = Boolean.TRUE.equals(request.spec().get("publicAddress"));

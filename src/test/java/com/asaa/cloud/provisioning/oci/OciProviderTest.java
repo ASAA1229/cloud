@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import com.asaa.cloud.provisioning.OperationKind;
+import com.asaa.cloud.provisioning.ProviderAdapter.Obstacle;
 import com.asaa.cloud.provisioning.ProviderAdapter.Outcome;
 import com.asaa.cloud.provisioning.ProviderAdapter.Reference;
 import com.asaa.cloud.provisioning.ProviderAdapter.Request;
@@ -158,6 +159,31 @@ class OciProviderTest {
     }
 
     @Test
+    void lookingForWhatExistsNeverCreatesAnything() {
+        Map<String, Reference> references = subnet();
+        Request machine = machine(references);
+        Request rule = request("network.firewall-rule", Map.of("network", "n", "direction", "ingress", "protocol", "tcp",
+            "portFrom", 22, "portTo", 22, "source", "10.0.0.0/16", "action", "allow"), Map.of("network", references.get("network")));
+        Request missing = request("network.subnet", Map.of("network", "n", "cidr", "10.0.2.0/24"), Map.of("network", references.get("network")));
+        long changes = oracle.requests.stream().filter(r -> !r.startsWith("GET")).count();
+        for (Request request : List.of(machine, rule, missing, request("network.vpc", Map.of("cidr", "10.1.0.0/16"), Map.of()))) {
+            assertThat(provider.findCreated(request)).as(request.type()).isEqualTo(Outcome.failed(null));
+        }
+        // Any error, also one that trying again cannot help, means "not known".
+        oracle.failNext("GET", "/instances", 401, "NotAuthenticated", "x");
+        assertThat(provider.findCreated(machine).retryable()).isTrue();
+        assertThat(oracle.requests.stream().filter(r -> !r.startsWith("GET")).count()).isEqualTo(changes);
+
+        String ruleId = until(() -> provider.provision(rule)).providerResourceId();
+        assertThat(provider.findCreated(rule).providerResourceId()).isEqualTo(ruleId);
+        String machineId = until(() -> provider.provision(machine)).providerResourceId();
+        assertThat(provider.findCreated(machine).providerResourceId()).isEqualTo(machineId);
+        // Parts of the network may be missing, so it is not reported as ready.
+        Request network = new Request(references.get("network").resourceId(), ORG, PROJECT, "network.vpc", "thing", Map.of(), Map.of());
+        assertThat(provider.findCreated(network).accepted()).isTrue();
+    }
+
+    @Test
     void capacityLimitAndKeyErrorsHavePlainMessages() {
         Map<String, Reference> subnet = subnet();
         oracle.failNext("POST", "/instances", 500, "InternalError", "Out of host capacity.");
@@ -165,6 +191,7 @@ class OciProviderTest {
         assertThat(capacity.retryable()).isTrue();
         assertThat(capacity.inProgress()).isFalse();
         assertThat(capacity.failureReason()).contains("no free machine");
+        assertThat(capacity.obstacle()).isEqualTo(Obstacle.NO_CAPACITY);
         oracle.failNext("POST", "/instances", 400, "LimitExceeded", "ocid1.tenancy.secret");
         Outcome limit = provider.provision(machine(subnet));
         assertThat(limit.retryable()).isFalse();
@@ -175,7 +202,46 @@ class OciProviderTest {
         assertThat(key.failureReason()).contains("API key");
         oracle.failNext("GET", "/instances", 429, "TooManyRequests", "x");
         assertThat(provider.provision(machine(subnet)).retryable()).isTrue();
+        oracle.refuseLaunches = new FakeOci.Refusal(429, "TooManyRequests", "User-rate limit exceeded.", "90");
+        Outcome slow = provider.provision(machine(subnet));
+        assertThat(slow.obstacle()).isEqualTo(Obstacle.RATE_LIMITED);
+        assertThat(slow.retryAfter()).isEqualTo(Duration.ofSeconds(90));
         assertThat(oracle.launches).isEmpty();
+    }
+
+    @Test
+    void theNextTryAfterNoCapacityUsesTheSameRetryToken() {
+        Request vm = machine(subnet());
+        oracle.refuseLaunches = FakeOci.Refusal.NO_CAPACITY;
+        assertThat(provider.provision(vm).obstacle()).isEqualTo(Obstacle.NO_CAPACITY);
+        assertThat(provider.provision(vm).obstacle()).isEqualTo(Obstacle.NO_CAPACITY);
+        oracle.refuseLaunches = null;
+        assertThat(until(() -> provider.provision(vm)).succeeded()).isTrue();
+        assertThat(oracle.launches).hasSize(1);
+        assertThat(oracle.tokens).containsKey("asaa-" + vm.resourceId() + "-vm");
+    }
+
+    @Test
+    void oraclesExplanationIsLoggedWithoutIdentifiersKeysOrNames() {
+        assertThat(OciClient.sanitized("Out of host capacity.")).isEqualTo("Out of host capacity.");
+        assertThat(OciClient.sanitized("Limit for ocid1.tenancy.oc1..aaaa1234 exceeded by 'my secret name' (asaa-payroll-1) from 10.1.2.3/32"))
+            .isEqualTo("Limit for <id> exceeded by <value> (<name>) from <address>");
+        assertThat(OciClient.sanitized("bad key " + KEY + "\nof olga@example.test, 00:11:22:33:44:55:66:77:88:99:aa:bb:cc:dd:ee:ff"))
+            .contains("bad key <key>").doesNotContain("AAAA").doesNotContain("olga").doesNotContain("00:11").doesNotContain("\n");
+        assertThat(OciClient.sanitized(FakeOci.pem())).isEqualTo("<key>");
+        assertThat(OciClient.sanitized("word ".repeat(1000)).length()).isLessThan(210);
+        assertThat(OciClient.sanitized("")).isEqualTo("no explanation");
+    }
+
+    @Test
+    void retryAfterIsReadAsSecondsOrDateAndLimited() {
+        java.time.Instant now = java.time.Instant.parse("2026-12-31T10:00:00Z");
+        assertThat(OciClient.retryAfter("120", now)).isEqualTo(Duration.ofMinutes(2));
+        assertThat(OciClient.retryAfter("Thu, 31 Dec 2026 10:05:00 GMT", now)).isEqualTo(Duration.ofMinutes(5));
+        assertThat(OciClient.retryAfter("999999999", now)).isEqualTo(Duration.ofDays(1));
+        assertThat(OciClient.retryAfter("Thu, 31 Dec 2026 09:00:00 GMT", now)).isNull();
+        assertThat(OciClient.retryAfter("soon", now)).isNull();
+        assertThat(OciClient.retryAfter(null, now)).isNull();
     }
 
     @Test

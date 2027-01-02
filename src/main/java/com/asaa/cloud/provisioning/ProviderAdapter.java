@@ -1,5 +1,6 @@
 package com.asaa.cloud.provisioning;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -76,6 +77,16 @@ public interface ProviderAdapter {
      */
     Outcome provision(Request request);
 
+    /**
+     * What an earlier {@link #provision} left at the provider, asked once before a create is given up. It only reads:
+     * it must never create or change anything. Success: the resource exists and is ready. In progress: it exists but is
+     * not ready. {@link Outcome#failed}: it does not exist (the reason is null) or has ended (the reason says why).
+     * {@link Outcome#retryLater}: this could not be found out.
+     */
+    default Outcome findCreated(Request request) {
+        return Outcome.retryLater("Provider '" + id() + "' cannot look for a resource");
+    }
+
     /** Remove the resource identified by the id {@link #provision} returned. */
     Outcome deprovision(String providerResourceId, String type);
 
@@ -116,35 +127,61 @@ public interface ProviderAdapter {
     record Reference(UUID resourceId, String providerResourceId) {
     }
 
+    /** A temporary failure the worker treats in its own way. */
+    enum Obstacle {
+        /** The provider has nothing free of this kind right now: a create waits and tries again for hours. */
+        NO_CAPACITY,
+        /** The provider asks for fewer requests; says nothing about the resource itself. */
+        RATE_LIMITED,
+        /** The adapter used up its time for this call; says nothing about whether the provider accepted the work. */
+        OUT_OF_TIME
+    }
+
     /**
      * Result of one provider call. A failure is either {@code retryable} (temporary: the worker tries again with
      * backoff) or permanent (the operation fails at once). {@code inProgress} is not a failure: the provider accepted
      * the work and is still busy, so the worker asks again until the operation's deadline without using up attempts.
+     * {@code retryAfter} is the shortest pause the provider asked for, or null.
      */
     record Outcome(boolean succeeded, String providerResourceId, String failureReason, boolean retryable,
-                   boolean inProgress, String address) {
+                   boolean inProgress, String address, Obstacle obstacle, Duration retryAfter) {
         public static Outcome ok(String providerResourceId) {
             return ok(providerResourceId, null);
         }
 
         /** Success, with the address at which the resource can be reached. */
         public static Outcome ok(String providerResourceId, String address) {
-            return new Outcome(true, providerResourceId, null, false, false, address);
+            return new Outcome(true, providerResourceId, null, false, false, address, null, null);
         }
 
         /** Accepted by the provider and not finished yet; {@code what} says what is being waited for. */
         public static Outcome inProgress(String what) {
-            return new Outcome(false, null, what, true, true, null);
+            return new Outcome(false, null, what, true, true, null, null, null);
+        }
+
+        /** Nothing went wrong, but the time for this call ended before the provider was seen to accept the work. */
+        public static Outcome outOfTime(String what) {
+            return new Outcome(false, null, what, true, true, null, Obstacle.OUT_OF_TIME, null);
+        }
+
+        /** True when the provider has the resource and is still working on it. */
+        public boolean accepted() {
+            return inProgress && obstacle != Obstacle.OUT_OF_TIME;
         }
 
         /** Permanent failure: retrying cannot help (invalid request, unsupported, refused). */
         public static Outcome failed(String reason) {
-            return new Outcome(false, null, reason, false, false, null);
+            return new Outcome(false, null, reason, false, false, null, null, null);
         }
 
-        /** Temporary failure: capacity, network, provider busy. */
+        /** Temporary failure: network, provider busy. */
         public static Outcome retryLater(String reason) {
-            return new Outcome(false, null, reason, true, false, null);
+            return retryLater(reason, null, null);
+        }
+
+        /** Temporary failure with what the provider said about it; both may be null. */
+        public static Outcome retryLater(String reason, Obstacle obstacle, Duration retryAfter) {
+            return new Outcome(false, null, reason, true, false, null, obstacle, retryAfter);
         }
     }
 }

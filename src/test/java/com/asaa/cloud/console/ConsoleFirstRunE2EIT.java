@@ -135,12 +135,13 @@ class ConsoleFirstRunE2EIT {
             createOrganization(page);
             open(page, "#/iam/users");
             assertThat(page.locator("#member-list")).containsText("Olga (you)");
+            click(page, "Add by user id");
             page.fill("#member-user", mateId);
             click(page, "Add member");
             assertThat(page.locator("#member-list")).containsText(mate.email());
 
-            page.onceDialog(dialog -> dialog.accept());
             click(page, "Remove " + mate.email());
+            ConsoleDialogs.accept(page);
             assertThat(page.locator("#member-list")).not().containsText(mate.email());
             assertThat(page.locator("#member-form-error")).isEmpty();
         }
@@ -155,14 +156,15 @@ class ConsoleFirstRunE2EIT {
             createOrganization(page);
             open(page, "#/iam/users");
             for (String role : List.of("ADMIN", "VIEWER")) {
+                click(page, "Invite someone");
                 page.fill("#invite-email", mate.email());
                 page.selectOption("#invite-role", role);
                 click(page, "Invite");
                 assertThat(page.locator("#invite-done")).containsText("No email is sent");
                 assertThat(page.locator("#invitation-list li").first()).containsText("Pending");
                 if ("ADMIN".equals(role)) {
-                    page.onceDialog(dialog -> dialog.accept());
                     click(page, "Withdraw the invitation for " + mate.email());
+                    ConsoleDialogs.accept(page);
                     assertThat(page.locator("#invitation-list")).containsText("Withdrawn");
                 }
             }
@@ -210,6 +212,7 @@ class ConsoleFirstRunE2EIT {
             assertThat(page.locator("#rename-dialog")).isHidden();
             assertThat(page.locator("#ws-project option:checked")).hasText("Operations · operations");
 
+            open(page, "#/settings");
             click(page, "Rename organization First Org");
             page.fill("#rename-name", "Better Org");
             click(page, "Save");
@@ -233,6 +236,7 @@ class ConsoleFirstRunE2EIT {
             page.fill("#resource-name", "net-1");
             click(page, "Create resource");
             assertThat(page.locator("#resource-list")).containsText("Active", slow);
+            click(page, "New resource");
             page.selectOption("#resource-type", "network.subnet");
             assertThat(page.locator("#spec-network")).hasAttribute("list", "network-names");
             assertThat(page.locator("#network-names option")).hasAttribute("value", "net-1");
@@ -243,8 +247,8 @@ class ConsoleFirstRunE2EIT {
             click(page, "Create resource");
             assertThat(page.locator("#resource-list")).containsText("Active", slow);
             page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Details of web-1")).click();
-            page.onceDialog(dialog -> dialog.accept());
             page.locator("#instance-actions").getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Delete web-1")).click();
+            ConsoleDialogs.accept(page);
             assertThat(page.locator("#resource-list")).containsText("No resources", slow);
         }
     }

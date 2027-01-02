@@ -28,7 +28,6 @@
 
 No paid infrastructure, external cloud services or paid subscriptions were activated. The platform remains a local foundation project. Do not treat future infrastructure as an active blocker; do not spend without explicit owner approval.
 
-
 ## Monitoring addendum — 2026-12-15
 
 - **Critical — Dependency Review:** PR #28 run 49158088141, PR #29 run 49339141621 and current-day PR #30 run 49382121395 all fail with GitHub Dependency Review API HTTP 403. Treat this as missing API permission, not a clean or vulnerable dependency result; owner/admin access is required before rerunning.
@@ -44,7 +43,6 @@ No paid infrastructure, external cloud services or paid subscriptions were activ
 - **PR #30 free-tier blueprint:** remains open. The blueprint is configuration only; no Render service was provisioned and no spend was authorized.
 - Documentation-head CI 49450225471, CodeQL 49450225525 and Compose smoke 49450225462 passed. Human threat-model review, production TLS/secrets/encryption, observability, backup/DR, tenant isolation and all future compute/storage/network/database/AI services remain open or NOT STARTED.
 
-
 ## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
 
 - **CLOUD-PW-01 — Branch governance remains BLOCKED:** issue #26 open; `fix`, `test`, `new`, `dev`, `main` all report `protected=false`; no repository rulesets are present. Current new/dev/main heads are `56b7922b`/`ef96a76d`/`6767c02e`. No settings were changed.
@@ -56,10 +54,18 @@ No paid infrastructure, external cloud services or paid subscriptions were activ
 - **CLOUD-PW-12 — Vercel/Render API integration (High, NOT VERIFIED):** cloud-dashboard production `dpl_HRzD61ox3mUiL3Ha25G1iw1ue9FD` READY; source `vercel.json` rewrites `/api` to `asaa-cloud.onrender.com`, but `render.yaml` says the service is not created until the owner connects the repo. Verify backend health/OIDC configuration; do not provision it from this monitor.
 - **CLOUD-PW-13 — Promotion control (Critical, BLOCKED):** all five branches are unprotected, cloud has no Organization-gates workflow/rulesets, and PRs #31/#32/#34/#36 currently have no owner-authorization label. Dependency Review failures did not prevent merges. Require owner/admin enforcement and review before future promotions.
 
-
 ## Documentation sync — 2026-12-19
 
 - **CLOUD-PW-05 (Documentation):** addressed by branch `fix-docs-sync`. IMPLEMENTATION-REPORT no longer says `dev` is missing, ARCHITECTURE describes the identity, tenancy and provisioning packages that exist, and the requirements matrix was regenerated. It closes when that PR merges.
 - **CLOUD-PW-07 (Resource control plane):** catalogue, lifecycle, async operations, idempotency and quotas are on `new` (PRs #35, #37), with the simulated provider only. Policy checks and approvals are PR #38 (open). None of it is on `dev` or `main` yet.
 - **CLOUD-PW-12 (Vercel/Render API integration):** the Render service does exist. The hosted API at `asaa-cloud.onrender.com` exists: `/actuator/health` returned `UP` and `/api/v1/platform/overview` returned 200 at 2026-12-18 22:30 UTC, and `/api/v1/platform/console-config` names an Auth0 development tenant as issuer. It runs `main`, which does not contain the provisioning work. Later checks at 2026-12-19 07:45-07:50 UTC got 502 and then timed out, so it is not reliably available (free-tier instances sleep, and nothing has been diagnosed). No automated check watches it.
 - **Progress figure:** The generated matrix (`scripts/traceability.py`) has **95** rows, not 86. After this sync it records 54 planned, 8 in development, 5 implemented and 28 tested. With the common mapping (Planned=0, In development=0.50, Implemented=0.75, Tested=1.00): (54 × 0 + 8 × 0.50 + 5 × 0.75 + 28 × 1.00) / 95 = **37.6%**. Before this sync the matrix gave 57/7/3/28, which is 35.5% normalized, so the 38.1%/86-row figure in the 2026-12-19 monitoring addenda came from a miscount. The matrix's own credit mapping gives 34% overall.
+
+## Organization-wide epic and pending-work sync — 2027-01-02
+
+**Latest observed main commit:** recorded in the repository project-status document.  
+**Review basis:** GitHub default-branch commit history, open pull requests and open issues queried 2027-01-02.
+
+Keep dependency approval/policy remediation (#77), Oracle capacity verification and provider-neutral security/cost controls open. PRs #108, #109, #110 and #111 were merged into `new` later that day and are not on `main` yet; simulated/provider work is not production readiness.
+
+**Evidence rule:** No epic score or state is changed by an open PR, a planned task or a code-only merge. Retain each acceptance item until the required tests, runtime/business validation and owner approval are evidenced.

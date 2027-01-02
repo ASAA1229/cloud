@@ -19,7 +19,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import com.asaa.cloud.PostgresSupport;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
-import com.microsoft.playwright.Dialog;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
@@ -73,7 +72,7 @@ class ConsolePagesE2EIT {
         try (BrowserContext context = browser.newContext()) {
             Page page = signIn(context, "Olga");
             createOrganizationAndProject(page);
-            page.onDialog(Dialog::accept);
+            ConsoleDialogs.acceptAll(page);
             open(page, "#/iam/policies");
             assertThat(page.locator("#policy-summary")).containsText("The default policy applies");
 
@@ -125,7 +124,7 @@ class ConsolePagesE2EIT {
             Page viewer = signIn(viewers, "Vera");
             Page page = signIn(owners, "Olga");
             createOrganizationAndProject(page);
-            page.onDialog(Dialog::accept);
+            ConsoleDialogs.acceptAll(page);
             addMember(page, admin, "ADMIN");
             addMember(page, viewer, "VIEWER");
             assertThat(page.evaluate("""
@@ -139,6 +138,7 @@ class ConsolePagesE2EIT {
             click(page, "Create resource");
             assertThat(page.locator("#toast")).containsText("net-1 is being created (simulated)");
             assertThat(page.locator("#resource-list")).containsText("Active", SLOW);
+            click(page, "New resource"); // the form closed after the first network
             page.selectOption("#resource-type", "network.firewall-rule");
             page.fill("#resource-name", "web-in");
             page.fill("#spec-network", "net-1");
@@ -318,6 +318,7 @@ class ConsolePagesE2EIT {
             assertThat(page.locator("#toast")).containsText("Organization Rena Org created");
             assertThat(page.locator("#org-form")).isHidden();
 
+            open(page, "#/settings");
             Locator toggle = page.locator("#org-new");
             assertThat(toggle).hasAttribute("aria-expanded", "false");
             toggle.click();

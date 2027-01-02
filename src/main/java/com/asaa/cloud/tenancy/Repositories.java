@@ -13,6 +13,12 @@ interface OrganizationRepository extends JpaRepository<Organization, UUID> {
 
     boolean existsBySlugAndIdNot(String slug, UUID id);
 
+    long countByCreatedBy(UUID userId);
+
+    /** Lets one person's organization creations through one at a time, so together they cannot pass the limit. */
+    @Query(value = "SELECT id FROM app_user WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    Optional<UUID> lockCreator(@Param("id") UUID userId);
+
     /**
      * Serializes changes to one organization's members until the transaction ends. Take it before reading memberships:
      * otherwise two owners demoting each other at once would both still see two owners and leave none.

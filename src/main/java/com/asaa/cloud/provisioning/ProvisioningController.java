@@ -70,11 +70,12 @@ public class ProvisioningController {
 
     public record OperationView(UUID id, UUID resourceId, OperationKind kind, OperationState state, int attempts,
                                 int maxAttempts, Instant nextAttemptAt, Instant deadlineAt, boolean cancelRequested,
-                                String lastError, Instant createdAt, Instant startedAt, Instant finishedAt) {
+                                String lastError, Instant createdAt, Instant startedAt, Instant finishedAt,
+                                boolean waitingForCapacity) {
         static OperationView of(ResourceOperation o) {
             return o == null ? null : new OperationView(o.getId(), o.getResourceId(), o.getKind(), o.getState(),
                 o.getAttempts(), o.getMaxAttempts(), o.getNextAttemptAt(), o.getDeadlineAt(), o.isCancelRequested(),
-                o.getLastError(), o.getCreatedAt(), o.getStartedAt(), o.getFinishedAt());
+                o.getLastError(), o.getCreatedAt(), o.getStartedAt(), o.getFinishedAt(), o.isWaitingForCapacity());
         }
     }
 
