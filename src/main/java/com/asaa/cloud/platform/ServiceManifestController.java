@@ -49,12 +49,15 @@ public class ServiceManifestController {
 
     public ServiceManifestController(ObjectProvider<DataSource> dataSource,
                                      ObjectProvider<BuildProperties> buildProperties,
-                                     @Value("${ASAA_CLOUD_BUILD_COMMIT:}") String commit,
+                                     @Value("${ASAA_CLOUD_BUILD_COMMIT:}") String buildCommit,
+                                     // Render puts the deployed commit in the environment of a running service
+                                     @Value("${RENDER_GIT_COMMIT:}") String renderCommit,
                                      @Value("${ASAA_CLOUD_ENVIRONMENT:development}") String environment) {
         this.dataSource = dataSource;
         BuildProperties build = buildProperties.getIfAvailable();
         this.version = sanitizeVersion(build != null ? build.getVersion() : null);
-        this.commit = validCommit(commit);
+        String built = validCommit(buildCommit);
+        this.commit = built != null ? built : validCommit(renderCommit);
         this.environment = validEnvironment(environment);
     }
 
