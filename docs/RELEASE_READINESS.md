@@ -44,6 +44,6 @@ The decision stays **NO-GO**. Correction to the 2026-12-19 addendum: the Render 
 
 ## Readiness evidence sync — 2027-01-02
 
-Current review 2027-01-02: latest main head e6bb2f69. Issue #77 remains open for dependency approval and policy findings; PR #109/#108 remain open. Keep real-provider and production release claims gated on security, credentials, cost approval, isolation and verified operational evidence.
+Current review 2027-01-02: latest main head e6bb2f69. Issue #77 remains open for dependency approval and policy findings; PRs #108, #109, #110 and #111 were merged into `new` later that day and are not on `main` yet. Keep real-provider and production release claims gated on security, credentials, cost approval, isolation and verified operational evidence.
 
 No release state is changed by this documentation sync.

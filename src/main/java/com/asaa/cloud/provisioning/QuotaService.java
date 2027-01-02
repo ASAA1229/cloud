@@ -104,6 +104,15 @@ public class QuotaService {
         }
     }
 
+    /** Why a resource that already counts no longer fits the limits in force now, or null. */
+    String overLimit(UUID organizationId, String type, Map<String, Object> spec) {
+        Map<String, Long> own = footprint(type, spec);
+        List<String> exceeded = usage(organizationId).stream()
+            .filter(u -> own.getOrDefault(u.metric(), 0L) > 0 && u.used() > u.limit())
+            .map(u -> u.metric() + " (limit " + u.limit() + ", in use " + u.used() + " including this one)").toList();
+        return exceeded.isEmpty() ? null : String.join("; ", exceeded);
+    }
+
     private Map<String, Long> limits(UUID organizationId) {
         Map<String, Long> limits = new LinkedHashMap<>();
         for (Metric m : METRICS) {

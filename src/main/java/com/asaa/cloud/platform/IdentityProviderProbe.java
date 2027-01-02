@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -56,7 +57,7 @@ class IdentityProviderProbe {
             question.get(timing.pageWait().toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (TimeoutException | java.util.concurrent.ExecutionException e) {
+        } catch (TimeoutException | ExecutionException e) {
             // still asking: answer with what is known
         }
         synchronized (this) {
@@ -87,13 +88,22 @@ class IdentityProviderProbe {
         }
     }
 
+    /** The limit covers the whole answer: the request's own timeout may stop counting once the headers are there. */
     private boolean answers() throws InterruptedException {
+        CompletableFuture<HttpResponse<Void>> call;
         try {
-            int status = http.send(HttpRequest.newBuilder(URI.create(target)).timeout(timing.request()).GET().build(),
-                HttpResponse.BodyHandlers.discarding()).statusCode();
-            return status >= 200 && status < 300;
-        } catch (java.io.IOException | IllegalArgumentException e) {
+            call = http.sendAsync(HttpRequest.newBuilder(URI.create(target)).timeout(timing.request()).GET().build(),
+                HttpResponse.BodyHandlers.discarding());
+        } catch (IllegalArgumentException e) {
             return false;
+        }
+        try {
+            int status = call.get(timing.request().toMillis(), TimeUnit.MILLISECONDS).statusCode();
+            return status >= 200 && status < 300;
+        } catch (TimeoutException | ExecutionException e) {
+            return false;
+        } finally {
+            call.cancel(true); // no effect on a finished call
         }
     }
 }

@@ -23,6 +23,7 @@ class IdentityProviderProbeTest {
     private volatile int status = 200;
     private volatile long delayMs;
     private volatile int failFirst;
+    private volatile boolean stallBody;
     private HttpServer server;
 
     @BeforeEach
@@ -35,6 +36,12 @@ class IdentityProviderProbeTest {
                 Thread.sleep(delayMs);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            }
+            if (stallBody) {
+                exchange.sendResponseHeaders(answer, 100);
+                exchange.getResponseBody().write('x');
+                exchange.getResponseBody().flush();
+                return; // the other 99 bytes never come, and the connection stays open
             }
             exchange.sendResponseHeaders(answer, -1);
             exchange.close();
@@ -99,6 +106,18 @@ class IdentityProviderProbeTest {
         status = 500;
         assertThat(probe.check()).isEqualTo(Result.UNREACHABLE);
         status = 200;
+        eventually(probe, Result.REACHABLE);
+    }
+
+    /** The headers say 200, but the answer never ends: an outage, and the next question is still asked. */
+    @Test
+    void anAnswerThatStallsIsAnOutageAndDoesNotBlockTheNextCheck() throws Exception {
+        stallBody = true;
+        IdentityProviderProbe probe = new IdentityProviderProbe("http://localhost:" + server.getAddress().getPort() + "/",
+            new Timing(Duration.ofMillis(500), Duration.ofMillis(50), Duration.ofMillis(50), Duration.ofSeconds(60), Duration.ofMillis(100)));
+        assertThat(probe.check()).isEqualTo(Result.UNCONFIRMED);
+        eventually(probe, Result.UNREACHABLE);
+        stallBody = false;
         eventually(probe, Result.REACHABLE);
     }
 

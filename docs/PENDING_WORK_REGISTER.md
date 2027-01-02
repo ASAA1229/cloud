@@ -66,6 +66,6 @@ No paid infrastructure, external cloud services or paid subscriptions were activ
 **Latest observed main commit:** recorded in the repository project-status document.  
 **Review basis:** GitHub default-branch commit history, open pull requests and open issues queried 2027-01-02.
 
-Keep dependency approval/policy remediation (#77), Oracle capacity verification and provider-neutral security/cost controls open. PR #109 and #108 are not merged; simulated/provider work is not production readiness.
+Keep dependency approval/policy remediation (#77), Oracle capacity verification and provider-neutral security/cost controls open. PRs #108, #109, #110 and #111 were merged into `new` later that day and are not on `main` yet; simulated/provider work is not production readiness.
 
 **Evidence rule:** No epic score or state is changed by an open PR, a planned task or a code-only merge. Retain each acceptance item until the required tests, runtime/business validation and owner approval are evidenced.

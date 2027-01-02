@@ -111,11 +111,15 @@ public class ResourceOperation {
 
     /**
      * The provider is still working: ask again later. The attempt is given back, so waiting never uses them up.
-     * Work accepted after a wait for capacity gets the usual time to finish.
+     * Work {@code accepted} after a wait for capacity gets the usual time to finish; a call that only ran out of time
+     * says nothing about that, so the wait and its end stay as they are.
      */
-    void waitUntil(Instant when, String what, Duration deadline) {
-        retryAt(when, what);
+    void waitUntil(Instant when, String what, Duration deadline, boolean accepted) {
+        retryAt(when, !accepted && waitingForCapacity && firstError != null ? firstError : what);
         attempts--;
+        if (!accepted) {
+            return;
+        }
         firstError = null;
         if (waitingForCapacity) {
             waitingForCapacity = false;

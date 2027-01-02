@@ -74,6 +74,8 @@ else and compare them later: the event at that position must still have that has
 (`SELECT encode(entry_hash, 'hex') FROM audit_event WHERE organization_id = '...' AND chain_seq = ...`). An older
 encrypted backup serves the same purpose.
 
+What this means for a request to erase personal data is in [THREAT-MODEL.md](THREAT-MODEL.md#personal-data-and-erasure-requests).
+
 ## The hosted database (Neon)
 
 **Daily backup.** The owner's Windows laptop runs the scheduled task `ASAA1229-Neon-Backup`, which makes encrypted copies
