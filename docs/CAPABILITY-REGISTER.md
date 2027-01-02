@@ -188,8 +188,3 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 | CLD-SEC-04 | Secrets manager | Secrets Manager | Key Vault secrets | Vault secrets | Missing | SEC-11 (In development) | no | Secrets only via environment variables |
 | CLD-SEC-05 | WAF and DDoS protection | WAF, Shield | WAF, DDoS Protection | OCI WAF | Missing | - | no | No requirement row yet |
 | CLD-SEC-06 | Threat detection and security testing | GuardDuty, Security Hub | Defender for Cloud, Sentinel | Cloud Guard | Missing | SEC-13 (Planned) | no | - |
-
-
-## Evidence synchronization note — 2027-01-02
-
-2027-01-02 documentation sync: latest main commit e6bb2f69. Existing capability classifications are retained; PRs #109/#108 remain open and issue #77 remains open. Provider capabilities and local simulation must not be counted as production cloud services without approved, verified provider operations.
