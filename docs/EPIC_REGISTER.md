@@ -50,13 +50,17 @@
 
 The normalized overall score uses the 86-row requirements matrix, not the six-epic average. Preserve the legacy credit mapping in the traceability file; the normalized score uses the common five-state mapping described in PROJECT_STATUS.md.
 
-
 ## Monitoring addendum — 2026-12-19 (reporting window 2026-12-18)
 
 - Requirement matrix rollup is 86 rows / **38.1%** normalized progress (49 planned, 7 in development, 3 implemented, 27 tested). Resource catalogue/provisioning is 91.7% (5 tested, 1 in development); provider adapters are 50.0%; billing/metering/quotas are 33.3% at requirement level, but no metered cloud service is released. Compute, storage, networking, database services, application deployment, AI infrastructure and marketplace remain 0%; CLOUD-EPIC-05 stays NOT STARTED at service-release scope.
 - Current main/new CI, CodeQL and Compose evidence passes; Dependency Review HTTP 403, branch governance and Render API runtime remain open.
 
-
 ## Documentation sync — 2026-12-19
 
 The matrix has 95 rows; normalized progress is 37.6% (see EPIC_STATUS.md). The Render backend of the hosted preview exists and runs `main`; see PROJECT_STATUS.md.
+
+## Organization-wide scope and evidence sync — 2027-01-02
+
+Latest main evidence head observed: e6bb2f69. PRs #109/#108 remain open and issue #77 remains open for dependency approval/policy findings. Provider production readiness is not inferred.
+
+Review date: 2027-01-02. Open pull requests remain proposed work until merged and verified. Epic state, completion and release readiness remain evidence-gated.
