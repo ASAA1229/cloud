@@ -68,9 +68,9 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 |---|---|---|---|---|---|---|---|---|
 | CLD-GOV-01 | Provisioning policy guardrails | Service control policies | Azure Policy | Security zones, quotas policies | Control-plane | RES-06 (Tested) | yes | Per-organization policies on type and settings |
 | CLD-GOV-02 | Approval workflow with separation of duties | Service Catalog constraints | Approvals in Azure DevOps/PIM | Resource Manager approvals | Control-plane | RES-06 (Tested) | yes | Second ADMIN must approve |
-| CLD-GOV-03 | Append-only audit trail incl. denied attempts | CloudTrail | Activity log | OCI Audit | Control-plane | SEC-01 (Tested) | yes | Sign-in events from the identity provider are not merged in |
-| CLD-GOV-04 | Audit log export for SIEM and retention | CloudTrail trails to S3 | Diagnostic settings export | Audit to Logging/Object Storage | Control-plane | SEC-15 (Tested) | yes | Pull-based CSV/NDJSON pages; no push delivery or tamper-evident signing |
-| CLD-GOV-05 | Quotas and service limits | Service Quotas | Subscription quotas | Service limits, quotas | Control-plane | BIL-02 (Tested) | yes | Overrides set in the database; no operator UI |
+| CLD-GOV-03 | Append-only audit trail incl. denied attempts | CloudTrail | Activity log | OCI Audit | Control-plane | SEC-01 (Tested) | yes | Changes refused by the database, tamper-evident through a hash chain; the database owner can still get around both. Sign-in events from the identity provider are not merged in |
+| CLD-GOV-04 | Audit log export for SIEM and retention | CloudTrail trails to S3 | Diagnostic settings export | Audit to Logging/Object Storage | Control-plane | SEC-15 (Tested) | yes | Pull-based CSV/NDJSON pages; no push delivery; the export does not carry the chain's hashes |
+| CLD-GOV-05 | Quotas and service limits | Service Quotas | Subscription quotas | Service limits, quotas | Control-plane | BIL-02 (Tested) | yes | Per organization, plus organizations per person and total stored bytes; overrides set in the database; no operator UI |
 
 ### Compute and provisioning engine (CMP)
 
@@ -174,7 +174,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 
 | ID | Capability | AWS | Azure | OCI | Label | Requirements (status) | Verified | Note |
 |---|---|---|---|---|---|---|---|---|
-| CLD-BDR-01 | Control-plane database backups with tested restore | AWS Backup, RDS snapshots | Azure Backup | Database backups | Prototype | PLT-09 (Tested) | no | Backup/restore tooling and a CI restore drill exist; no scheduled backups run anywhere yet |
+| CLD-BDR-01 | Control-plane database backups with tested restore | AWS Backup, RDS snapshots | Azure Backup | Database backups | Prototype | PLT-09 (Tested) | no | Encrypted backup/restore tooling and a CI restore drill exist; no schedule in this repository, a separate task on the owner's laptop backs up the hosted database |
 | CLD-BDR-02 | Customer backup service | AWS Backup | Azure Backup | Block/Object backups | Missing | STO-04 (Planned) | no | - |
 | CLD-BDR-03 | Regions, zones and disaster recovery | Regions, AZs | Regions, availability zones | Regions, availability/fault domains | Missing | PLT-08 (Planned) | no | - |
 
@@ -184,12 +184,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 |---|---|---|---|---|---|---|---|---|
 | CLD-SEC-01 | API protection: token validation, rate limits, security headers | API Gateway throttling, IAM auth | API Management policies | API Gateway policies | Control-plane | SEC-02 (Tested), SEC-04 (Tested), SEC-05 (Tested) | yes | Rate limits are per instance |
 | CLD-SEC-02 | Code scanning and SBOM for the platform | Inspector, CodeGuru | Defender for DevOps | Cloud Guard (code) | Control-plane | SEC-06 (Implemented), SEC-07 (Tested) | no | Dependency review blocked by an owner setting |
-| CLD-SEC-03 | Key management and encryption at rest | KMS | Key Vault | OCI Vault | Missing | SEC-10 (Planned) | no | - |
+| CLD-SEC-03 | Key management and encryption at rest | KMS | Key Vault | OCI Vault | Missing | SEC-10 (In development) | no | Only database dumps are encrypted; no key service, no encryption of customer objects by ASAA |
 | CLD-SEC-04 | Secrets manager | Secrets Manager | Key Vault secrets | Vault secrets | Missing | SEC-11 (In development) | no | Secrets only via environment variables |
 | CLD-SEC-05 | WAF and DDoS protection | WAF, Shield | WAF, DDoS Protection | OCI WAF | Missing | - | no | No requirement row yet |
 | CLD-SEC-06 | Threat detection and security testing | GuardDuty, Security Hub | Defender for Cloud, Sentinel | Cloud Guard | Missing | SEC-13 (Planned) | no | - |
-
-
-## Evidence synchronization note — 2027-01-02
-
-2027-01-02 documentation sync: latest main commit e6bb2f69. Existing capability classifications are retained; PRs #109/#108 remain open and issue #77 remains open. Provider capabilities and local simulation must not be counted as production cloud services without approved, verified provider operations.

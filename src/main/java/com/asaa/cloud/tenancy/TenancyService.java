@@ -3,9 +3,11 @@ package com.asaa.cloud.tenancy;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.identity.AppUser;
@@ -22,9 +24,16 @@ public class TenancyService {
     private final TenantAccess access;
     private final AuditService audit;
     private final InvitationService invitations;
+    private final TransactionTemplate transaction;
+    private final int maxOrganizationsPerPerson;
 
     TenancyService(OrganizationRepository organizations, MembershipRepository memberships, ProjectRepository projects,
-                   AppUserRepository users, TenantAccess access, AuditService audit, InvitationService invitations) {
+                   AppUserRepository users, TenantAccess access, AuditService audit, InvitationService invitations,
+                   TransactionTemplate transaction,
+                   @Value("${asaa.cloud.quotas.organizations-per-person:5}") int maxOrganizationsPerPerson) {
+        if (maxOrganizationsPerPerson < 1) {
+            throw new IllegalStateException("asaa.cloud.quotas.organizations-per-person must be at least 1");
+        }
         this.organizations = organizations;
         this.memberships = memberships;
         this.projects = projects;
@@ -32,6 +41,8 @@ public class TenancyService {
         this.access = access;
         this.audit = audit;
         this.invitations = invitations;
+        this.transaction = transaction;
+        this.maxOrganizationsPerPerson = maxOrganizationsPerPerson;
     }
 
     public record OrganizationView(UUID id, String slug, String name, Role role) {
@@ -40,16 +51,37 @@ public class TenancyService {
     public record MemberView(UUID userId, String email, String displayName, Role role) {
     }
 
-    /** Any signed-in person (not a service account) may create an organization and becomes its OWNER. */
-    @Transactional
+    /**
+     * Any signed-in person (not a service account) may create an organization and becomes its OWNER, up to a limit per
+     * person. It counts the organizations they created, whoever owns them now, so handing one over does not free a
+     * place; being invited to others never counts. A person already over the limit keeps everything they have.
+     */
     public OrganizationView createOrganization(AppUser user, String slug, String name) {
         access.requireHuman(user, null, "organization.create");
-        if (organizations.existsBySlug(slug)) {
-            throw new ApiExceptions.Conflict("Organization slug '" + slug + "' is already taken");
+        try {
+            return transaction.execute(status -> createWithinLimit(user, slug, name));
+        } catch (ApiExceptions.QuotaExceeded e) {
+            audit.denied(user.getId(), null, "organization.create", "user", user.getId(), "organization limit");
+            throw e;
         }
-        Organization organization = organizations.save(new Organization(slug, name, user.getId()));
-        memberships.save(new Membership(organization.getId(), user.getId(), Role.OWNER));
-        audit.success(user.getId(), organization.getId(), "organization.create", "organization", organization.getId());
+    }
+
+    private OrganizationView createWithinLimit(AppUser user, String slug, String name) {
+        organizations.lockCreator(user.getId());
+        long created = organizations.countByCreatedBy(user.getId());
+        if (created >= maxOrganizationsPerPerson) {
+            throw new ApiExceptions.QuotaExceeded("Organization limit reached: one person may create "
+                + maxOrganizationsPerPerson + " and you have created " + created
+                + ". You keep full access to them, and can still join organizations you are invited to.");
+        }
+        String taken = "Organization slug '" + slug + "' is already taken";
+        if (organizations.existsBySlug(slug)) {
+            throw new ApiExceptions.Conflict(taken);
+        }
+        Organization organization = new Organization(slug, name, user.getId());
+        flushOrConflict(() -> organizations.saveAndFlush(organization), taken);
+        memberships.saveAndFlush(new Membership(organization.getId(), user.getId(), Role.OWNER));
+        audit.successAtCommit(user.getId(), organization.getId(), "organization.create", "organization", organization.getId());
         return new OrganizationView(organization.getId(), slug, name, Role.OWNER);
     }
 

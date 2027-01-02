@@ -110,7 +110,7 @@ public class StorageController {
         @ApiResponse(responseCode = "200", description = "An object with this key was replaced"),
         @ApiResponse(responseCode = "413", description = "Larger than the per-object limit",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(ref = PROBLEM))),
-        @ApiResponse(responseCode = "422", description = "The organization's storage limit would be exceeded",
+        @ApiResponse(responseCode = "422", description = "The storage limit of the organization or of the platform would be exceeded",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(ref = PROBLEM))),
         @ApiResponse(responseCode = "503", description = "The storage backend is not available in this deployment",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(ref = PROBLEM)))

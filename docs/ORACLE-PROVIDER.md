@@ -63,7 +63,11 @@ zero compute-core quotas in compartment asaa-cloud
 zero compute-memory quotas in compartment asaa-cloud
 set compute-core quota standard-a1-core-count to 2 in compartment asaa-cloud
 set compute-memory quota standard-a1-memory-count to 12 in compartment asaa-cloud
+set compute-core quota standard-a1-core-regional-count to 2 in compartment asaa-cloud
+set compute-memory quota standard-a1-memory-regional-count to 12 in compartment asaa-cloud
 ```
+
+All six lines are needed. Oracle checks a limit per availability domain and one for the whole region; without the last two lines the region limit is 0 and every machine fails with "The account's limit is reached".
 
 ## 4. Create the API key
 
@@ -113,14 +117,35 @@ If a value is missing or wrong, the application still starts and compute stays s
 
 | Message | Meaning |
 |---|---|
-| No free machine available right now | Oracle has no free Arm capacity at the moment. This is common. Delete the failed machine and try again later. |
-| The account's limit is reached | The free allowance or the VCN limit is used up. Nothing was charged. |
+| Waiting for a free machine | Oracle has no free Arm capacity at the moment. This is common. ASAA Cloud keeps trying by itself, see [below](#waiting-for-a-free-machine). |
+| No free machine (failed) | No machine became free within 24 hours. Delete the failed machine and try again later. |
+| It may exist there (failed) | ASAA Cloud gave up and Oracle could not be asked whether the machine exists. Delete the entry: that removes the machine if there is one. |
+| Not created: ... (failed) | The requester's role, the organization's policy or its quota changed while the machine was waiting. |
+| The account's limit is reached | The free allowance or the VCN limit is used up, or the quota policy of step 3 misses its two `regional` lines. Nothing was charged. |
 | Oracle did not accept the server's API key | Check the user, fingerprint, key and region |
 | Oracle does not permit this | Check the policy and the compartment OCID |
 
 A failed resource stays in the list. Deleting it also removes whatever Oracle had already created for it.
 
 Oracle may reclaim free machines that stay idle for 7 days. ASAA Cloud does not notice that by itself yet, and still shows the machine as active.
+
+## Waiting for a free machine
+
+When Oracle answers "Out of host capacity", the machine stays in the list as **Waiting for a free machine** with the time of the next try.
+
+- It is tried again about every 10 minutes (8 to 12), for at most 24 hours from the request. A longer `Retry-After` from Oracle is respected.
+- "Too many requests" during the wait does not end it. Neither does a short outage at Oracle: after five quick attempts it goes back to waiting. A refusal, such as a used-up limit or a rejected key, ends it at once.
+- **Cancel** stops the wait. **Delete** stops it and removes the entry; if a try is running at that moment, the removal starts up to a minute later, so that a machine created by that last try is removed too.
+- The wait is stored in the database and continues after a restart. **It needs a running server:** on Render's free plan the service sleeps after 15 minutes without visitors, and nothing is tried while it sleeps. An open console page keeps it awake. A try that became due during the sleep runs right after the server wakes.
+- Before every try the rules are checked again: the requester must still be allowed to create resources, and the organization's policy (with its approvals) and quotas must still allow the machine. Otherwise the wait ends with the reason, and the audit log records a denied `resource.create`.
+- When the time is over, ASAA Cloud looks once for a machine with this resource's tag before it reports a failure, because the answer to an earlier try may have been lost. This look only reads and never starts a machine. A machine that is found is shown as active. If Oracle cannot be asked, the entry says that a machine may exist; deleting the entry removes it.
+- It never creates two machines: before every try it looks for a machine with this resource's tag, and all tries use the same retry token. Oracle documents the token as the way to repeat a request after a timeout or server error without running it twice, and lets it expire after 24 hours, which is why the wait ends then. Oracle does not document how a token behaves after a capacity error in particular; this is tested only against the local stand-in.
+
+If Oracle accepts the machine and ends it again while it starts, that still counts as a failure and is not repeated.
+
+The server log keeps Oracle's own explanation for every refused call, without identifiers, keys, addresses or names.
+
+The times are `capacity-retry` and `capacity-wait` under `asaa.cloud.provisioning.operations` in `application.yml`. Do not raise `capacity-wait` above 24 hours.
 
 ## Switching it off
 

@@ -74,15 +74,15 @@ jobs:
           if-no-files-found: warn
 
   backup-restore-drill:
-    # PLT-09: seed -> backup -> destroy the volume -> restore -> the app starts on the restored data; plus refusal
-    # of a tampered dump and of a restore over a non-empty database.
+    # PLT-09: seed -> encrypted backup -> destroy the volume -> restore -> the app starts on the restored data; plus
+    # refusal of a wrong key, a tampered dump and a restore over a non-empty database.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Shellcheck the backup scripts
-        run: shellcheck scripts/db-backup.sh scripts/db-restore.sh scripts/backup-restore-drill.sh
+        run: shellcheck -x scripts/backup-crypt.sh scripts/db-backup.sh scripts/db-restore.sh scripts/backup-restore-drill.sh
       - name: Run the backup and restore drill
         shell: bash
         run: |

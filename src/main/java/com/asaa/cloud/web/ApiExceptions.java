@@ -34,7 +34,7 @@ public final class ApiExceptions {
         }
     }
 
-    /** 422: the request is valid but would take the organization over one of its quotas. */
+    /** 422: the request is valid but would take the organization, the person or the platform over a limit. */
     public static class QuotaExceeded extends RuntimeException {
         public QuotaExceeded(String message) {
             super(message);

@@ -255,11 +255,12 @@ class TenancyIsolationIT {
 
     @Test
     void twoOwnersActingOnEachOtherAtOnceNeverLeaveNoOwner() throws Exception {
-        RequestPostProcessor alice = user(unique("alice"));
-        RequestPostProcessor olaf = user(unique("olaf"));
-        String aliceId = userId(alice);
-        String olafId = userId(olaf);
         for (int round = 0; round < 24; round++) {
+            // New people every round: one person may create only a few organizations.
+            RequestPostProcessor alice = user(unique("alice"));
+            RequestPostProcessor olaf = user(unique("olaf"));
+            String aliceId = userId(alice);
+            String olafId = userId(olaf);
             String orgId = createOrg(alice);
             setRole(alice, orgId, olafId, "OWNER", 200);
             int[] status = switch (round % 3) {

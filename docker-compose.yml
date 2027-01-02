@@ -11,7 +11,8 @@ services:
     volumes:
       - cloud-postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U asaa -d asaacloud"]
+      # Over TCP: the temporary server of the image's first start listens only on the socket and is shut down again.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U asaa -d asaacloud"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -27,7 +28,7 @@ services:
     volumes:
       - keycloak-postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U keycloak -d keycloak"]
       interval: 5s
       timeout: 3s
       retries: 10

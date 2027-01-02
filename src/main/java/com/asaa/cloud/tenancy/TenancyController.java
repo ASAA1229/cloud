@@ -28,8 +28,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.asaa.cloud.audit.AuditChainVerifier;
 import com.asaa.cloud.audit.AuditEvent;
 import com.asaa.cloud.audit.AuditEventRepository;
+import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.identity.AppUser;
 import com.asaa.cloud.identity.CurrentUserService;
 
@@ -53,13 +55,17 @@ public class TenancyController {
     private final TenancyService tenancy;
     private final TenantAccess access;
     private final AuditEventRepository auditEvents;
+    private final AuditChainVerifier auditChain;
+    private final AuditService audit;
 
     TenancyController(CurrentUserService currentUser, TenancyService tenancy, TenantAccess access,
-                      AuditEventRepository auditEvents) {
+                      AuditEventRepository auditEvents, AuditChainVerifier auditChain, AuditService audit) {
         this.currentUser = currentUser;
         this.tenancy = tenancy;
         this.access = access;
         this.auditEvents = auditEvents;
+        this.auditChain = auditChain;
+        this.audit = audit;
     }
 
     public record Me(UUID id, String email, boolean emailVerified, String displayName, List<TenancyService.OrganizationView> organizations) {
@@ -110,6 +116,8 @@ public class TenancyController {
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Created; Location points at the new item"),
         @ApiResponse(responseCode = "403", description = "Service accounts may not create organizations",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(ref = "#/components/schemas/Problem"))),
+        @ApiResponse(responseCode = "422", description = "The caller already created as many organizations as one person may",
             content = @Content(mediaType = "application/problem+json", schema = @Schema(ref = "#/components/schemas/Problem")))
     })
     @PostMapping("/organizations")
@@ -201,5 +209,17 @@ public class TenancyController {
         access.require(currentUser.resolve(jwt), organizationId, Role.ADMIN, "audit.list");
         return auditEvents.findByOrganizationIdOrderByIdDesc(organizationId, PageRequest.of(0, limit)).stream()
             .map(AuditView::of).toList();
+    }
+
+    @Operation(operationId = "verifyAuditEvents", summary = "Check that no audit event was changed or removed (ADMIN+)",
+        description = "Recomputes the organization's hash chain over all its events. A database owner could recompute a "
+            + "whole chain unnoticed; to detect that, note headSequence and headHash outside the platform and compare later.")
+    @GetMapping("/organizations/{organizationId}/audit-events/verification")
+    AuditChainVerifier.Result verifyAuditEvents(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
+        AppUser user = currentUser.resolve(jwt);
+        access.require(user, organizationId, Role.ADMIN, "audit.verify");
+        AuditChainVerifier.Result result = auditChain.verify(organizationId);
+        audit.success(user.getId(), organizationId, "audit.verify", "organization", organizationId);
+        return result;
     }
 }

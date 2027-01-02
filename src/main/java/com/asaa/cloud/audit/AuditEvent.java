@@ -10,7 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** One append-only audit record. Never updated or deleted by the application. */
+/** One append-only audit record. The database refuses changes and adds each event to a hash chain (V10 migration). */
 @Entity
 @Table(name = "audit_event")
 public class AuditEvent {

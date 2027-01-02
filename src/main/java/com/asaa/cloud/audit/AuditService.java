@@ -33,6 +33,16 @@ public class AuditService {
         record(actor, organizationId, action, targetType, targetId, AuditEvent.Outcome.DENIED, reason);
     }
 
+    /**
+     * Records a success in the caller's transaction, so the event exists only if the change commits and needs no second
+     * connection while the caller holds a lock others wait for. It must be the last thing that takes a lock: it keeps
+     * the organization's audit chain locked until commit. Flush pending entity changes first.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void successAtCommit(UUID actor, UUID organizationId, String action, String targetType, Object targetId) {
+        record(actor, organizationId, action, targetType, targetId, AuditEvent.Outcome.SUCCESS, null);
+    }
+
     private void record(UUID actor, UUID organizationId, String action, String targetType, Object targetId,
                         AuditEvent.Outcome outcome, String detail) {
         events.save(new AuditEvent(actor, organizationId, action, targetType,

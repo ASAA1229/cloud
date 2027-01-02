@@ -144,8 +144,8 @@ class ConsoleSignInE2EIT {
             PlaywrightAssertions.assertThat(page.locator("#quota-line")).containsText("VMs 1/5");
             PlaywrightAssertions.assertThat(page.locator("#quota-line")).containsText("vCPUs 2/16");
 
-            page.onceDialog(dialog -> dialog.accept());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Delete web-1")).click();
+            ConsoleDialogs.accept(page);
             PlaywrightAssertions.assertThat(page.locator("#resource-list")).containsText("No resources");
 
             // Reload: tokens were only in memory; the console silently resumes the Keycloak session.
@@ -154,7 +154,7 @@ class ConsoleSignInE2EIT {
             PlaywrightAssertions.assertThat(page.locator("#signed-in-user")).hasText(email);
             PlaywrightAssertions.assertThat(page.locator("#org-list")).containsText(slug);
 
-            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign out")).click();
+            ConsoleDialogs.signOut(page);
             page.waitForURL(console + "/");
             PlaywrightAssertions.assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in"))).isVisible();
             page.reload();

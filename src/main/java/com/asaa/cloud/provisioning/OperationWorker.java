@@ -26,6 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.metering.UsageLedger;
 import com.asaa.cloud.observability.PlatformMetrics;
+import com.asaa.cloud.tenancy.Role;
+import com.asaa.cloud.tenancy.TenantAccess;
 
 /**
  * Runs queued provisioning operations (RES-03). Each operation is handled in three steps so no database
@@ -55,11 +57,16 @@ class OperationWorker {
     private final AuditService audit;
     private final PlatformMetrics metrics;
     private final UsageLedger usage;
+    private final PolicyService policies;
+    private final QuotaService quotas;
+    private final ApprovalRequestRepository approvals;
+    private final TenantAccess access;
     private final TransactionTemplate tx;
     private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
 
     OperationWorker(ResourceOperationRepository operations, CloudResourceRepository resources, ResourceCatalog catalog,
                     OperationSettings settings, AuditService audit, PlatformMetrics metrics, UsageLedger usage,
+                    PolicyService policies, QuotaService quotas, ApprovalRequestRepository approvals, TenantAccess access,
                     PlatformTransactionManager transactionManager) {
         this.operations = operations;
         this.resources = resources;
@@ -68,12 +75,29 @@ class OperationWorker {
         this.audit = audit;
         this.metrics = metrics;
         this.usage = usage;
+        this.policies = policies;
+        this.quotas = quotas;
+        this.approvals = approvals;
+        this.access = access;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
-    /** One claimed attempt: everything the provider call needs, captured inside the claim transaction. */
+    /**
+     * One claimed attempt: everything the provider call needs, captured inside the claim transaction. With an
+     * {@code ending} the provider is only asked whether the resource exists after all.
+     */
     record Attempt(UUID operationId, int attempt, OperationKind kind, String providerId, String type,
-                   String providerResourceId, ProviderAdapter.Request request) {
+                   String providerResourceId, ProviderAdapter.Request request, Ending ending) {
+    }
+
+    /**
+     * Why a create is given up.
+     *
+     * @param reason  shown when nothing exists at the provider
+     * @param cause   the same without any claim about what exists there
+     * @param refused the organization's rules no longer allow it
+     */
+    record Ending(String reason, String cause, boolean refused) {
     }
 
     @Scheduled(fixedDelayString = "${asaa.cloud.provisioning.operations.poll-interval:PT1S}")
@@ -119,16 +143,22 @@ class OperationWorker {
         }
         CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
         boolean leaseExpired = op.getState() == OperationState.RUNNING;
+        Ending ending = null;
         if (now.isAfter(op.getDeadlineAt())) {
-            settle(op, resource, RetryPolicy.Action.FAIL, "Operation deadline reached");
-            return new Claim(null);
-        }
-        if (leaseExpired && op.isCancelRequested()) {
+            String cause = op.getFirstError() == null ? "Operation deadline reached" : op.getFirstError() + " (operation deadline reached)";
+            ending = new Ending(op.isWaitingForCapacity() ? RetryPolicy.capacityWaitOver(op.getFirstError()) : cause, cause, false);
+        } else if (leaseExpired && op.isCancelRequested()) {
             settle(op, resource, RetryPolicy.Action.CANCEL, "Cancelled by request; the worker running it stopped");
             return new Claim(null);
+        } else if (leaseExpired && op.getAttempts() >= op.getMaxAttempts()) {
+            String cause = "Worker stopped during the last attempt";
+            ending = new Ending(cause, cause, false);
+        } else if (op.isWaitingForCapacity()) {
+            String refusal = refusal(resource);
+            ending = refusal == null ? null : new Ending(refusal, refusal, true);
         }
-        if (leaseExpired && op.getAttempts() >= op.getMaxAttempts()) {
-            settle(op, resource, RetryPolicy.Action.FAIL, "Worker stopped during the last attempt");
+        if (ending != null && !mayExist(op)) {
+            giveUp(op, resource, ending, ending.reason());
             return new Claim(null);
         }
         op.start(now, now.plus(settings.lease()));
@@ -139,7 +169,37 @@ class OperationWorker {
             resource.getProjectId(), resource.getType(), resource.getName(), ProvisioningService.specOf(resource),
             references(resource));
         return new Claim(new Attempt(op.getId(), op.getAttempts(), op.getKind(), op.getProviderId(), resource.getType(),
-            resource.getProviderResourceId(), request));
+            resource.getProviderResourceId(), request, ending));
+    }
+
+    /** Whether an earlier try of this create may have made something at the provider although no answer said so. */
+    private boolean mayExist(ResourceOperation op) {
+        return op.getKind() == OperationKind.CREATE && op.getStartedAt() != null
+            && catalog.provider(op.getProviderId()).map(ProviderAdapter::mayLeaveRemains).orElse(false);
+    }
+
+    /**
+     * Why a create that has waited for capacity, possibly for hours, may no longer be launched, or null. The rules are
+     * those of the create request, as they are now: the requester's role, the policy with its approvals, and the quotas.
+     */
+    private String refusal(CloudResource resource) {
+        UUID organizationId = resource.getOrganizationId();
+        if (!access.stillHas(resource.getCreatedBy(), organizationId, Role.MEMBER)) {
+            return "Not created: whoever requested it may no longer create resources in this organization";
+        }
+        Map<String, Object> spec = ProvisioningService.specOf(resource);
+        ProvisioningPolicy policy = policies.policyOf(organizationId);
+        List<String> violations = policy.violations(resource.getType(), spec);
+        if (!violations.isEmpty()) {
+            return "Not created: the organization's provisioning policy no longer allows this: " + String.join("; ", violations);
+        }
+        List<String> approvalReasons = policy.approvalReasons(resource.getType(), spec);
+        if (!approvalReasons.isEmpty() && !approvals.existsByResourceIdAndState(resource.getId(), ApprovalState.APPROVED)) {
+            return "Not created: the organization's provisioning policy now asks for an approval first: "
+                + String.join("; ", approvalReasons) + ". Delete this one and request it again";
+        }
+        String overLimit = quotas.overLimit(organizationId, resource.getType(), spec);
+        return overLimit == null ? null : "Not created: the organization's quota no longer allows this: " + overLimit;
     }
 
     /** The network and subnet the resource names, so a provider can place it (a machine's network comes from its subnet). */
@@ -182,7 +242,7 @@ class OperationWorker {
             return ProviderAdapter.Outcome.failed("The resource does not exist at the provider");
         }
         Future<ProviderAdapter.Outcome> future = calls.submit(() -> switch (attempt.kind()) {
-            case CREATE -> provider.provision(attempt.request());
+            case CREATE -> attempt.ending() == null ? provider.provision(attempt.request()) : provider.findCreated(attempt.request());
             case DELETE -> provider.deprovision(attempt.request(), attempt.providerResourceId());
             case START, STOP, RESTART -> provider.power(attempt.request(), attempt.providerResourceId(),
                 attempt.kind(), attempt.operationId());
@@ -211,14 +271,39 @@ class OperationWorker {
         }
         CloudResource resource = resources.findById(op.getResourceId()).orElseThrow();
         Instant now = Instant.now();
+        Instant deadline = op.getDeadlineAt();
+        if (attempt.ending() != null) {
+            // A machine found while it starts, after a wait for capacity, gets the usual time to finish. Only once:
+            // accepting it ends the wait.
+            if (!outcome.succeeded() && !(outcome.accepted() && op.isWaitingForCapacity())) {
+                giveUp(op, resource, attempt.ending(), afterLooking(attempt, outcome));
+                return;
+            }
+            log.info("Operation {} was about to be given up, but {} has its resource", op.getId(), op.getProviderId());
+            deadline = now.plus(settings.deadline);
+        }
+        // Counted from the request, not from this answer: Oracle forgets a retry token 24 hours after its first use.
+        Instant waitUntil = op.getCapacityWaitUntil() != null ? op.getCapacityWaitUntil() : op.getCreatedAt().plus(settings.capacityWait);
         RetryPolicy.Decision decision = RetryPolicy.decide(outcome, op.getAttempts(), op.getMaxAttempts(),
-            op.isCancelRequested(), now, op.getDeadlineAt(),
-            outcome.inProgress() ? settings.waitDelay() : settings.backoff(op.getAttempts()));
+            op.isCancelRequested(), now, deadline,
+            outcome.inProgress() ? settings.waitDelay() : settings.backoff(op.getAttempts()),
+            new RetryPolicy.CapacityWait(op.getKind() == OperationKind.CREATE, op.isWaitingForCapacity(), waitUntil,
+                settings.capacityDelay(), op.getFirstError()));
         if (decision.action() == RetryPolicy.Action.WAIT) {
-            op.waitUntil(decision.retryAt(), decision.reason());
+            op.waitUntil(decision.retryAt(), decision.reason(), settings.deadline, outcome.accepted());
+            return;
+        }
+        if (decision.action() == RetryPolicy.Action.WAIT_FOR_CAPACITY) {
+            op.waitForCapacity(decision.retryAt(), waitUntil, decision.reason());
+            metrics.operationRetried(op.getKind().name());
+            log.info("Operation {} waits for free capacity at {}: next try {}, until {}", op.getId(), op.getProviderId(),
+                decision.retryAt(), waitUntil);
             return;
         }
         if (decision.action() == RetryPolicy.Action.RETRY) {
+            if (outcome.obstacle() != ProviderAdapter.Obstacle.RATE_LIMITED) {
+                op.noteFailure(decision.reason());
+            }
             op.retryAt(decision.retryAt(), decision.reason());
             metrics.operationRetried(op.getKind().name());
             return;
@@ -252,6 +337,24 @@ class OperationWorker {
             return;
         }
         settle(op, resource, decision.action(), decision.reason());
+    }
+
+    /** The reason a create failed, after the provider was asked what exists. Without an answer nothing is claimed. */
+    private String afterLooking(Attempt attempt, ProviderAdapter.Outcome outcome) {
+        Ending ending = attempt.ending();
+        if (!outcome.retryable()) {
+            return outcome.failureReason() == null || ending.refused() ? ending.reason() : outcome.failureReason();
+        }
+        String provider = catalog.provider(attempt.providerId()).map(ProviderAdapter::displayName).orElse("The provider");
+        return ending.cause() + (outcome.accepted() ? ". It exists at " + provider + " but was not ready in time. Delete removes it"
+            : ". " + provider + " could not be asked whether it was created after all, so it may exist there. Delete removes it");
+    }
+
+    private void giveUp(ResourceOperation op, CloudResource resource, Ending ending, String reason) {
+        settle(op, resource, RetryPolicy.Action.FAIL, reason);
+        if (ending.refused()) {
+            audit.denied(null, op.getOrganizationId(), "resource.create", "resource", resource.getId(), reason);
+        }
     }
 
     /**

@@ -35,8 +35,13 @@ class StorageValidationTest {
 
     @Test
     void settingsRefuseShortSigningKeys() {
-        assertThrows(IllegalStateException.class, () -> new StorageSettings(1024, 4096, 3600, "short"));
-        assertEquals(false, new StorageSettings(1024, 4096, 3600, "").signingKeyConfigured());
-        assertEquals(true, new StorageSettings(1024, 4096, 3600, "k".repeat(32)).signingKeyConfigured());
+        assertThrows(IllegalStateException.class, () -> new StorageSettings(1024, 4096, 8192, 3600, "short"));
+        assertEquals(false, new StorageSettings(1024, 4096, 8192, 3600, "").signingKeyConfigured());
+        assertEquals(true, new StorageSettings(1024, 4096, 8192, 3600, "k".repeat(32)).signingKeyConfigured());
+    }
+
+    @Test
+    void aTotalLimitSmallerThanOneObjectIsRefused() {
+        assertThrows(IllegalStateException.class, () -> new StorageSettings(1024, 4096, 1023, 3600, ""));
     }
 }
