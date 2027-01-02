@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.web.ApiExceptions;
 
@@ -22,11 +23,13 @@ class PostgresStorageBackend implements StorageBackend {
     private static final long HEALTH_TTL_SECONDS = 15;
 
     private final JdbcClient jdbc;
+    private final TransactionTemplate transaction;
     private volatile Instant checkedAt = Instant.EPOCH;
     private volatile Readiness last;
 
-    PostgresStorageBackend(JdbcClient jdbc) {
+    PostgresStorageBackend(JdbcClient jdbc, TransactionTemplate transaction) {
         this.jdbc = jdbc;
+        this.transaction = transaction;
     }
 
     @Override
@@ -54,7 +57,8 @@ class PostgresStorageBackend implements StorageBackend {
         }
         Readiness result;
         try {
-            jdbc.sql("SELECT count(*) FROM (SELECT 1 FROM storage_object_content LIMIT 1) probe").query(Long.class).single();
+            transaction.execute(status -> // no organization, so it finds no rows; that the table answers is enough
+                jdbc.sql("SELECT count(*) FROM (SELECT 1 FROM storage_object_content LIMIT 1) probe").query(Long.class).single());
             result = new Readiness(true, true, true, "Object tables reachable in the application database");
         } catch (RuntimeException e) {
             result = new Readiness(true, true, false, "Object tables could not be read");

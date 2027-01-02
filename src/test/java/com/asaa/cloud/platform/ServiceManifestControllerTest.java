@@ -5,10 +5,12 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -98,5 +100,42 @@ class ServiceManifestControllerTest {
         String generated = mockMvc.perform(get("/.well-known/asaa-service"))
             .andReturn().getResponse().getHeader("X-Request-Id");
         assertThat(generated).matches("[0-9a-f-]{36}");
+    }
+
+    /** On Render the running service finds its commit in the environment; a build value, when there is one, wins. */
+    @Nested
+    @TestPropertySource(properties = "RENDER_GIT_COMMIT=ad106e4ad106e4ad106e4ad106e4ad106e4ad106")
+    class OnRender {
+
+        @Test
+        void reportsTheDeployedCommit() throws Exception {
+            assertThat(commit()).isEqualTo("ad106e4ad106e4ad106e4ad106e4ad106e4ad106");
+        }
+
+        @Nested
+        @TestPropertySource(properties = "ASAA_CLOUD_BUILD_COMMIT=1234567")
+        class WithABuildValue {
+
+            @Test
+            void theBuildValueWins() throws Exception {
+                assertThat(commit()).isEqualTo("1234567");
+            }
+        }
+
+        @Nested
+        @TestPropertySource(properties = "RENDER_GIT_COMMIT=main")
+        class Malformed {
+
+            @Test
+            void isNotServed() throws Exception {
+                assertThat(commit()).isNull();
+            }
+        }
+
+        private String commit() throws Exception {
+            JsonNode commit = JSON.readTree(mockMvc.perform(get("/.well-known/asaa-service")).andReturn().getResponse()
+                .getContentAsString()).get("commit");
+            return commit.isNull() ? null : commit.asString();
+        }
     }
 }

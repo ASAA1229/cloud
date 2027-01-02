@@ -148,6 +148,9 @@ if psql_q "DELETE FROM audit_event WHERE action = 'drill.seed'" >/dev/null 2>"$W
   fail "the restored database lets audit events be deleted"
 fi
 grep -q 'append-only' "$WORK/audit.log" || fail "unexpected failure: $(cat "$WORK/audit.log")"
+# A restore drops the rights of the restricted role (and a new server does not have the role): the start must repair both.
+curl -fsS "http://127.0.0.1:$PORT/api/v1/platform/overview" | grep -Eq 'PostgreSQL itself separates the rows of organizations' \
+  || fail "row-level security is not active after the restore"
 echo "audit chain unchanged; deleting audit events is still refused"
 echo "organization, project and 250 audit events present; schema version $expected_version unchanged"
 

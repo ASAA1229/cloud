@@ -76,8 +76,7 @@ class CapacityWaitIT {
 
     @Autowired
     MockMvc mvc;
-    @Autowired
-    JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = PostgresSupport.owner();
     @Autowired
     ApplicationContext context;
     @Autowired

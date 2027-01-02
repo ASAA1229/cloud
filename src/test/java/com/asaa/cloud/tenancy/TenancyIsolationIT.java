@@ -56,8 +56,7 @@ class TenancyIsolationIT {
     @Autowired
     MockMvc mvc;
 
-    @Autowired
-    JdbcClient jdbc;
+    private final JdbcClient jdbc = JdbcClient.create(PostgresSupport.owner());
 
     private static final String ISSUER = "https://idp.test/realms/asaa";
 

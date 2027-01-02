@@ -49,8 +49,7 @@ class UsageMeteringIT {
     @Autowired
     MockMvc mvc;
 
-    @Autowired
-    JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = PostgresSupport.owner();
 
     private static final String ISSUER = "https://idp.test/realms/asaa";
 

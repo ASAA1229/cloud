@@ -21,6 +21,10 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://dev-w6xjx46hg3jssm5m.us.auth0.com; form-action 'self' https://dev-w6xjx46hg3jssm5m.us.auth0.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
         }
       ]
     }

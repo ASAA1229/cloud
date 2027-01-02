@@ -26,6 +26,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.asaa.cloud.ApiTestSupport;
 import com.asaa.cloud.PostgresSupport;
 import com.asaa.cloud.contract.ContractValidation;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.jayway.jsonpath.JsonPath;
 
 /** GOV-04: the database refuses to change audit events, and the hash chain shows changes made by somebody who can. */
@@ -52,14 +54,16 @@ class AuditIntegrityIT {
 
     @Autowired
     MockMvc mvc;
-    @Autowired
-    JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = DATABASE.owner();
     @Autowired
     AuditService audit;
     @Autowired
     AuditChainVerifier verifier;
     @Autowired
     TransactionTemplate transaction;
+    @Autowired
+    RowSecurity rowSecurity;
+    private final TransactionTemplate ownerTransaction = new TransactionTemplate(new JdbcTransactionManager(jdbc.getDataSource()));
 
     private UUID organizationWithEvents(int count) {
         UUID org = UUID.randomUUID();
@@ -69,9 +73,16 @@ class AuditIntegrityIT {
         return org;
     }
 
+    private AuditChainVerifier.Result verify(UUID organizationId) {
+        return transaction.execute(status -> {
+            rowSecurity.enter(organizationId);
+            return verifier.verify(organizationId);
+        });
+    }
+
     /** What a database owner could do: switch the triggers off, change something, switch them on again. */
     private void asOwner(String sql, Object... args) {
-        transaction.executeWithoutResult(status -> {
+        ownerTransaction.executeWithoutResult(status -> {
             jdbc.execute("ALTER TABLE audit_event DISABLE TRIGGER USER");
             jdbc.execute("ALTER TABLE audit_chain DISABLE TRIGGER USER");
             assertThat(jdbc.update(sql, args)).isPositive();
@@ -98,13 +109,13 @@ class AuditIntegrityIT {
         UUID org = organizationWithEvents(2);
         assertThatThrownBy(() -> jdbc.update(sql)).isInstanceOf(DataAccessException.class)
             .hasStackTraceContaining("the audit log is append-only");
-        assertThat(verifier.verify(org).intact()).isTrue();
+        assertThat(verify(org).intact()).isTrue();
     }
 
     @Test
     void aReplicationSessionCannotSkipTheTriggers() {
         organizationWithEvents(1);
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+        assertThatThrownBy(() -> ownerTransaction.executeWithoutResult(status -> {
             jdbc.execute("SET LOCAL session_replication_role = replica");
             jdbc.update("DELETE FROM audit_event");
         })).hasStackTraceContaining("the audit log is append-only");
@@ -117,7 +128,7 @@ class AuditIntegrityIT {
                 "detail = 'x'", "entry_hash = sha256('x')")) {
             UUID org = organizationWithEvents(4);
             asOwner("UPDATE audit_event SET " + change + " WHERE organization_id = ? AND chain_seq = 2", org);
-            AuditChainVerifier.Result result = verifier.verify(org);
+            AuditChainVerifier.Result result = verify(org);
             assertThat(result.intact()).as(change).isFalse();
             assertThat(result.problem()).as(change).isEqualTo("CHANGED");
             assertThat(result.brokenAtSequence()).as(change).isEqualTo(2);
@@ -129,7 +140,7 @@ class AuditIntegrityIT {
         for (int position : new int[] {1, 2, 4}) { // first, middle, last
             UUID org = organizationWithEvents(4);
             asOwner("DELETE FROM audit_event WHERE organization_id = ? AND chain_seq = ?", org, position);
-            AuditChainVerifier.Result result = verifier.verify(org);
+            AuditChainVerifier.Result result = verify(org);
             assertThat(result.problem()).isEqualTo("MISSING");
             assertThat(result.brokenAtSequence()).isEqualTo(position);
             assertThat(result.events()).isEqualTo(3);
@@ -137,30 +148,30 @@ class AuditIntegrityIT {
         }
         UUID emptied = organizationWithEvents(2);
         asOwner("DELETE FROM audit_event WHERE organization_id = ?", emptied);
-        assertThat(verifier.verify(emptied).problem()).isEqualTo("MISSING");
+        assertThat(verify(emptied).problem()).isEqualTo("MISSING");
         // Moving an event to another organization leaves a gap in the first and an extra event in the second.
         UUID from = organizationWithEvents(3);
         UUID to = organizationWithEvents(2);
         asOwner("UPDATE audit_event SET organization_id = ? WHERE organization_id = ? AND chain_seq = 3", to, from);
-        assertThat(verifier.verify(from).intact()).isFalse();
-        assertThat(verifier.verify(to).intact()).isFalse();
+        assertThat(verify(from).intact()).isFalse();
+        assertThat(verify(to).intact()).isFalse();
         // The chain's end was removed or turned back.
         UUID headless = organizationWithEvents(2);
         asOwner("DELETE FROM audit_chain WHERE chain_id = ?", headless);
-        assertThat(verifier.verify(headless).intact()).isFalse();
-        assertThat(verifier.verify(organizationWithEvents(2)).intact()).isTrue();
+        assertThat(verify(headless).intact()).isFalse();
+        assertThat(verify(organizationWithEvents(2)).intact()).isTrue();
     }
 
     /** The documented limit: an owner who recomputes everything passes the check, but the end of the chain differs. */
     @Test
     void aRecomputedChainOnlyShowsAgainstANotedHead() {
         UUID org = organizationWithEvents(1);
-        AuditChainVerifier.Result noted = verifier.verify(org);
+        AuditChainVerifier.Result noted = verify(org);
         asOwner("UPDATE audit_event SET action = 'forged' WHERE organization_id = ?", org);
         asOwner("UPDATE audit_event e SET entry_hash = audit_entry_hash(''::bytea, e) WHERE organization_id = ?", org);
         asOwner("UPDATE audit_chain SET last_hash = (SELECT entry_hash FROM audit_event WHERE organization_id = chain_id) "
             + "WHERE chain_id = ?", org);
-        AuditChainVerifier.Result forged = verifier.verify(org);
+        AuditChainVerifier.Result forged = verify(org);
         assertThat(forged.intact()).isTrue();
         assertThat(forged.headSequence()).isEqualTo(noted.headSequence());
         assertThat(forged.headHash()).isNotEqualTo(noted.headHash());
@@ -189,14 +200,14 @@ class AuditIntegrityIT {
             start.countDown();
             // Verifying while others write must not raise a false alarm.
             for (int i = 0; i < 20; i++) {
-                assertThat(verifier.verify(one).intact()).isTrue();
+                assertThat(verify(one).intact()).isTrue();
             }
             for (Future<?> future : futures) {
                 future.get();
             }
         }
         for (UUID org : List.of(one, two)) {
-            AuditChainVerifier.Result result = verifier.verify(org);
+            AuditChainVerifier.Result result = verify(org);
             assertThat(result.intact()).isTrue();
             assertThat(result.events()).isEqualTo(writers * each);
             assertThat(result.headSequence()).isEqualTo(writers * each);
@@ -211,7 +222,7 @@ class AuditIntegrityIT {
             status.setRollbackOnly();
         });
         audit.success(null, org, "test.event", "thing", 2);
-        AuditChainVerifier.Result result = verifier.verify(org);
+        AuditChainVerifier.Result result = verify(org);
         assertThat(result.intact()).isTrue();
         assertThat(result.events()).isEqualTo(2);
     }

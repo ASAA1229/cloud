@@ -46,7 +46,7 @@ No capability is Real: ASAA Cloud does not yet provision any infrastructure for 
 |---|---|---|---|---|---|---|---|---|
 | CLD-ORG-01 | Organizations / accounts with members | AWS Organizations, accounts | Management groups, subscriptions | Tenancy | Control-plane | ORG-01 (Tested), ORG-03 (Tested) | yes | No close or transfer |
 | CLD-ORG-02 | Resource hierarchy below the organization | Organizational units | Resource groups | Compartments | Control-plane | TEN-01 (In development), TEN-02 (Tested) | no | Organization > Project > Resource; departments and teams missing |
-| CLD-ORG-03 | Tenant isolation in the API and database queries | IAM account boundary | Subscription boundary | Compartment/tenancy boundary | Control-plane | TEN-03 (Tested) | yes | Row-level security as a second barrier is open |
+| CLD-ORG-03 | Tenant isolation in the API and database queries | IAM account boundary | Subscription boundary | Compartment/tenancy boundary | Control-plane | TEN-03 (Tested) | yes | With PostgreSQL row-level security as a second barrier where the database allows its role; the platform status says whether it is active |
 | CLD-ORG-04 | Tenant isolation at the infrastructure layer | Account/VPC isolation | Subscription/VNet isolation | Tenancy/VCN isolation | Missing | TEN-04 (Planned) | no | No real infrastructure exists to isolate |
 | CLD-ORG-05 | Customer account types, profile and verification | Account types, support plans | Offer types | Tenancy types | Missing | ORG-02 (Planned), ORG-04 (Planned) | no | - |
 

@@ -19,6 +19,7 @@ import com.asaa.cloud.platform.ServiceStatus.Kind;
 import com.asaa.cloud.provisioning.ProviderAdapter;
 import com.asaa.cloud.provisioning.ResourceCatalog;
 import com.asaa.cloud.provisioning.oci.OciSettings;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.asaa.cloud.storage.StorageBackend;
 import com.asaa.cloud.storage.StorageSettings;
 
@@ -45,6 +46,7 @@ public class ServiceStatusService {
     private final ObjectProvider<StorageSettings> storageSettings;
     private final ObjectProvider<MeterRegistry> meters;
     private final ObjectProvider<OciSettings> oracle;
+    private final ObjectProvider<RowSecurity> rowSecurity;
     private final String issuer;
     private final IdentityProviderProbe identityProvider;
     private final boolean scrapeTokenConfigured;
@@ -57,6 +59,7 @@ public class ServiceStatusService {
     public ServiceStatusService(ObjectProvider<DataSource> dataSource, ObjectProvider<ResourceCatalog> catalog,
                                 ObjectProvider<StorageBackend> storageBackend, ObjectProvider<StorageSettings> storageSettings,
                                 ObjectProvider<MeterRegistry> meters, ObjectProvider<OciSettings> oracle,
+                                ObjectProvider<RowSecurity> rowSecurity,
                                 @Value("${asaa.cloud.oidc.issuer-uri:}") String issuer,
                                 @Value("${asaa.cloud.oidc.jwk-set-uri:}") String jwkSetUri,
                                 @Value("${asaa.cloud.metrics.scrape-token:}") String scrapeToken) {
@@ -66,6 +69,7 @@ public class ServiceStatusService {
         this.storageSettings = storageSettings;
         this.meters = meters;
         this.oracle = oracle;
+        this.rowSecurity = rowSecurity;
         this.issuer = issuer == null ? "" : issuer.strip().replaceAll("/+$", "");
         String keySet = jwkSetUri == null ? "" : jwkSetUri.strip();
         this.identityProvider = this.issuer.isEmpty() ? null : new IdentityProviderProbe(
@@ -96,6 +100,10 @@ public class ServiceStatusService {
         if (configured) {
             checks.add(identityProviderCheck());
         }
+        RowSecurity.State separation = Optional.ofNullable(rowSecurity.getIfAvailable()).map(RowSecurity::state)
+            .orElse(new RowSecurity.State(false, "Not active: no database is configured"));
+        // A note, not an outage: without this second layer everything works and the first one still applies.
+        checks.add(Check.of("Row-level security between organizations", Kind.ADVISORY, separation.active(), separation.detail()));
         return view("identity", "Identity & Access", false, checks);
     }
 

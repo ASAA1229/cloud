@@ -49,8 +49,7 @@ class ServiceAccountIT {
 
     @Autowired
     MockMvc mvc;
-    @Autowired
-    JdbcClient jdbc;
+    private final JdbcClient jdbc = JdbcClient.create(PostgresSupport.owner());
 
     private static String unique(String prefix) {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);

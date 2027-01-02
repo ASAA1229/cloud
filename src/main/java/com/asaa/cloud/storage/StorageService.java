@@ -26,6 +26,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.identity.AppUser;
+import com.asaa.cloud.rowsecurity.PlatformPath;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.asaa.cloud.tenancy.Role;
 import com.asaa.cloud.tenancy.TenancyService;
 import com.asaa.cloud.tenancy.TenantAccess;
@@ -55,9 +57,11 @@ public class StorageService {
     private final TenancyService tenancy;
     private final AuditService audit;
     private final TransactionTemplate transaction;
+    private final RowSecurity rowSecurity;
 
     StorageService(JdbcClient jdbc, StorageBackend backend, StorageSettings settings, TenantAccess access,
-                   TenancyService tenancy, AuditService audit, TransactionTemplate transaction) {
+                   TenancyService tenancy, AuditService audit, TransactionTemplate transaction,
+                   RowSecurity rowSecurity) {
         this.jdbc = jdbc;
         this.backend = backend;
         this.settings = settings;
@@ -65,6 +69,7 @@ public class StorageService {
         this.tenancy = tenancy;
         this.audit = audit;
         this.transaction = transaction;
+        this.rowSecurity = rowSecurity;
     }
 
     public record Bucket(UUID id, UUID organizationId, UUID projectId, String name, Role readRole, Role writeRole,
@@ -93,9 +98,10 @@ public class StorageService {
 
     private static final String BUCKET_SELECT = """
         SELECT b.resource_id, b.organization_id, b.project_id, b.name, b.read_role, b.write_role, b.created_at, r.state,
-               (SELECT count(*) FROM storage_object o WHERE o.bucket_id = b.resource_id) AS object_count,
-               (SELECT coalesce(sum(o.size_bytes), 0) FROM storage_object o WHERE o.bucket_id = b.resource_id) AS size_bytes
+               content.object_count, content.size_bytes
         FROM storage_bucket b JOIN cloud_resource r ON r.id = b.resource_id
+        CROSS JOIN LATERAL (SELECT count(*) AS object_count, coalesce(sum(o.size_bytes), 0) AS size_bytes
+                              FROM storage_object o WHERE o.bucket_id = b.resource_id) content
         """;
 
     private static Bucket bucketRow(ResultSet rs, int row) throws SQLException {
@@ -211,7 +217,8 @@ public class StorageService {
             // One upload at a time, over all organizations, from this check until its commit.
             jdbc.sql("SELECT count(*) FROM pg_advisory_xact_lock(hashtext('asaa-storage-total-limit'))")
                 .query(Long.class).single();
-            long total = jdbc.sql("SELECT coalesce(sum(size_bytes), 0) FROM storage_object").query(Long.class).single();
+            long total = rowSecurity.platform(PlatformPath.STORAGE_TOTAL, () ->
+                jdbc.sql("SELECT coalesce(sum(size_bytes), 0) FROM storage_object").query(Long.class).single());
             if (total + growth > settings.maxTotalBytes) {
                 // The figures of other organizations stay private.
                 throw new LimitReached("platform storage limit", "Platform storage limit exceeded: ASAA Cloud has no room "
@@ -276,6 +283,12 @@ public class StorageService {
     /** Public: the signature is the only authorization. A wrong signature is 403; a valid but expired one is 410. */
     @Transactional(readOnly = true)
     public Download redeem(UUID objectId, long expires, String signature) {
+        UUID organizationId = rowSecurity.platform(PlatformPath.SIGNED_LINK_LOOKUP, () ->
+            jdbc.sql("SELECT organization_id FROM storage_object WHERE id = :id").param("id", objectId).query(UUID.class)
+                .optional()).orElse(null);
+        if (organizationId != null) {
+            rowSecurity.enter(organizationId);
+        }
         StoredObject object = jdbc.sql(OBJECT_SELECT + """
                  WHERE id = :id AND bucket_id IN (SELECT b.resource_id FROM storage_bucket b
                      JOIN cloud_resource r ON r.id = b.resource_id WHERE r.state = 'ACTIVE')

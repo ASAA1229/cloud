@@ -5,6 +5,8 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.UUID;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -28,6 +30,11 @@ public final class PostgresSupport {
 
     public record Database(String url, String user, String password) {
 
+        /** For arranging and checking data over all organizations, which the application's own connections refuse. */
+        public JdbcTemplate owner() {
+            return new JdbcTemplate(new DriverManagerDataSource(url, user, password));
+        }
+
         public void register(DynamicPropertyRegistry registry) {
             registry.add("spring.datasource.url", this::url);
             registry.add("spring.datasource.username", this::user);
@@ -41,6 +48,11 @@ public final class PostgresSupport {
 
     public static void register(DynamicPropertyRegistry registry) {
         shared().register(registry);
+    }
+
+    /** {@link Database#owner} of the shared database. */
+    public static JdbcTemplate owner() {
+        return shared().owner();
     }
 
     private static synchronized Database shared() {

@@ -14,6 +14,9 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 
+import com.asaa.cloud.rowsecurity.PlatformPath;
+import com.asaa.cloud.rowsecurity.RowSecurity;
+
 /**
  * Application metrics (OBS-03), on top of the HTTP, JVM and connection-pool metrics Spring Boot already records.
  * Tags are low-cardinality only (kind, outcome, state): never organization, user or resource ids.
@@ -24,12 +27,12 @@ public class PlatformMetrics {
 
     private final MeterRegistry registry;
 
-    public PlatformMetrics(MeterRegistry registry, JdbcClient jdbc) {
+    public PlatformMetrics(MeterRegistry registry, JdbcClient jdbc, RowSecurity rowSecurity) {
         this.registry = registry;
         for (String state : new String[] {"PENDING", "RUNNING"}) {
-            Gauge.builder("asaa.provisioning.operations.active", () -> jdbc
-                    .sql("SELECT count(*) FROM resource_operation WHERE state = :state")
-                    .param("state", state).query(Long.class).single())
+            Gauge.builder("asaa.provisioning.operations.active", () -> rowSecurity.platform(PlatformPath.OPERATION_METRICS,
+                    () -> jdbc.sql("SELECT count(*) FROM resource_operation WHERE state = :state")
+                        .param("state", state).query(Long.class).single()))
                 .description("Provisioning operations waiting for or being processed by a worker")
                 .tag("state", state.toLowerCase(Locale.ROOT))
                 .register(registry);
