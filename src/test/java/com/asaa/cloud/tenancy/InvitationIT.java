@@ -50,8 +50,7 @@ class InvitationIT {
     @Autowired
     MockMvc mvc;
 
-    @Autowired
-    JdbcClient jdbc;
+    private final JdbcClient jdbc = JdbcClient.create(PostgresSupport.owner());
 
     ApiTestSupport api;
     RequestPostProcessor owner;

@@ -15,9 +15,12 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.identity.AppUser;
 import com.asaa.cloud.observability.PlatformMetrics;
+import com.asaa.cloud.rowsecurity.PlatformPath;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 
 /**
  * Authenticates {@code Authorization: Bearer asaa_sk_...} API keys (IAM-10). On success the request carries the same
@@ -38,10 +41,15 @@ public class ApiKeyAuthenticationManager implements AuthenticationManager {
 
     private final JdbcClient jdbc;
     private final PlatformMetrics metrics;
+    private final RowSecurity rowSecurity;
+    private final TransactionTemplate transaction;
 
-    public ApiKeyAuthenticationManager(JdbcClient jdbc, PlatformMetrics metrics) {
+    public ApiKeyAuthenticationManager(JdbcClient jdbc, PlatformMetrics metrics, RowSecurity rowSecurity,
+                                       TransactionTemplate transaction) {
         this.jdbc = jdbc;
         this.metrics = metrics;
+        this.rowSecurity = rowSecurity;
+        this.transaction = transaction;
     }
 
     private record KeyRow(UUID keyId, byte[] secretHash, Instant expiresAt, Instant revokedAt, Instant lastUsedAt,
@@ -65,7 +73,7 @@ public class ApiKeyAuthenticationManager implements AuthenticationManager {
             throw new InvalidBearerTokenException("Unsupported credentials");
         }
         ApiKeySecret.Parsed parsed = ApiKeySecret.parse(bearer.getToken()).orElseThrow(ApiKeyAuthenticationManager::invalid);
-        KeyRow row = jdbc.sql("""
+        KeyRow row = rowSecurity.platform(PlatformPath.API_KEY_LOOKUP, () -> jdbc.sql("""
                 SELECT k.id, k.secret_hash, k.expires_at, k.revoked_at, k.last_used_at, s.disabled_at,
                        u.issuer, u.subject, s.name, s.organization_id
                   FROM api_key k
@@ -77,7 +85,7 @@ public class ApiKeyAuthenticationManager implements AuthenticationManager {
             .query((rs, n) -> new KeyRow(rs.getObject(1, UUID.class), rs.getBytes(2), instant(rs.getTimestamp(3)),
                 instant(rs.getTimestamp(4)), instant(rs.getTimestamp(5)), instant(rs.getTimestamp(6)),
                 rs.getString(7), rs.getString(8), rs.getString(9), rs.getObject(10, UUID.class)))
-            .optional().orElse(null);
+            .optional()).orElse(null);
         boolean secretOk = ApiKeySecret.matches(parsed.secret(), row == null ? DUMMY_HASH : row.secretHash());
         Instant now = Instant.now();
         if (row == null || !secretOk || row.revokedAt() != null || row.disabledAt() != null
@@ -85,8 +93,11 @@ public class ApiKeyAuthenticationManager implements AuthenticationManager {
             throw invalid();
         }
         if (row.lastUsedAt() == null || row.lastUsedAt().isBefore(now.minus(LAST_USED_GRANULARITY))) {
-            jdbc.sql("UPDATE api_key SET last_used_at = :now WHERE id = :id")
-                .param("now", Timestamp.from(now)).param("id", row.keyId()).update();
+            transaction.executeWithoutResult(status -> {
+                rowSecurity.enter(row.organizationId());
+                jdbc.sql("UPDATE api_key SET last_used_at = :now WHERE id = :id")
+                    .param("now", Timestamp.from(now)).param("id", row.keyId()).update();
+            });
         }
         Jwt principal = Jwt.withTokenValue("api-key:" + row.keyId())
             .header("alg", "none")

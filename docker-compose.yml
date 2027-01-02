@@ -71,6 +71,9 @@ services:
       ASAA_CLOUD_OIDC_AUDIENCE: ${ASAA_CLOUD_OIDC_AUDIENCE:-asaa-cloud-api}
       # Bearer token for /actuator/prometheus (32+ characters). Empty: the metrics endpoint stays closed.
       ASAA_METRICS_SCRAPE_TOKEN: ${ASAA_METRICS_SCRAPE_TOKEN:-}
+      # Second barrier between organizations in the database: auto, required or off (docs/ROW-LEVEL-SECURITY.md).
+      ASAA_CLOUD_ROW_SECURITY: ${ASAA_CLOUD_ROW_SECURITY:-auto}
+      ASAA_CLOUD_ROW_SECURITY_ROLE: ${ASAA_CLOUD_ROW_SECURITY_ROLE:-asaa_cloud_tenant}
     ports:
       - "${ASAA_CLOUD_BIND_ADDRESS:-127.0.0.1}:${ASAA_CLOUD_PORT:-8080}:8080"
 

@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.identity.AppUser;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.asaa.cloud.web.ApiExceptions;
 
 /**
@@ -48,14 +49,16 @@ public class InvitationService {
     private final MembershipRepository memberships;
     private final TenantAccess access;
     private final AuditService audit;
+    private final RowSecurity rowSecurity;
 
     InvitationService(JdbcClient jdbc, OrganizationRepository organizations, MembershipRepository memberships,
-                      TenantAccess access, AuditService audit) {
+                      TenantAccess access, AuditService audit, RowSecurity rowSecurity) {
         this.jdbc = jdbc;
         this.organizations = organizations;
         this.memberships = memberships;
         this.access = access;
         this.audit = audit;
+        this.rowSecurity = rowSecurity;
     }
 
     private static InvitationView view(ResultSet rs, Instant now) throws SQLException {
@@ -69,6 +72,7 @@ public class InvitationService {
     /** ADMIN or higher, a person; only an OWNER may invite an OWNER. */
     @Transactional
     public InvitationView invite(AppUser user, UUID organizationId, String address, Role role) {
+        rowSecurity.enter(organizationId); // the lock comes before the access check, and a row not visible is not locked
         organizations.lock(organizationId);
         Membership caller = access.require(user, organizationId, Role.ADMIN, "invitation.create");
         access.requireHuman(user, organizationId, "invitation.create");
@@ -131,6 +135,7 @@ public class InvitationService {
         if (user.getVerifiedEmail() == null) {
             return List.of();
         }
+        rowSecurity.enterPerson(user.getId());
         return jdbc.sql("""
                 SELECT i.id, o.name, o.slug, i.role, u.verified_email AS inviter, i.expires_at
                   FROM organization_invitation i
@@ -201,14 +206,20 @@ public class InvitationService {
         return role != Role.OWNER || inviter.getRole() == Role.OWNER;
     }
 
-    /** 404 unless the invitation is addressed to the caller's verified email, so ids cannot be probed. */
+    /**
+     * 404 unless the invitation is addressed to the caller's verified email, so ids cannot be probed. The invitation is
+     * what lets somebody who is not a member yet into the organization's rows, for the rest of this transaction.
+     */
     private UUID organizationOf(AppUser user, UUID invitationId) {
         if (user.isServiceAccount() || user.getVerifiedEmail() == null) {
             throw notFound();
         }
-        return jdbc.sql("SELECT organization_id FROM organization_invitation WHERE id = :id AND email = :email")
+        rowSecurity.enterPerson(user.getId());
+        UUID organizationId = jdbc.sql("SELECT organization_id FROM organization_invitation WHERE id = :id AND email = :email")
             .param("id", invitationId).param("email", user.getVerifiedEmail()).query(UUID.class)
             .optional().orElseThrow(InvitationService::notFound);
+        rowSecurity.enter(organizationId);
+        return organizationId;
     }
 
     private static ApiExceptions.NotFound notFound() {

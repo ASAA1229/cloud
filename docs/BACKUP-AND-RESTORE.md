@@ -117,7 +117,8 @@ Proven in CI on every PR and push: the `backup-restore-drill` job in `compose-sm
    and leave the database empty.
 5. Restores into a fresh database and checks it against the manifest.
 6. Starts the application on the restored data and checks that the data, the schema version and the audit chain are
-   intact, and that audit events still cannot be deleted.
+   intact, that audit events still cannot be deleted, and that row-level security is active again (a restore does not
+   bring back the restricted role's rights; the application sets them up when it starts).
 
 Not in place yet:
 

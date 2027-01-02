@@ -10,12 +10,14 @@ import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.asaa.cloud.identity.AppUser;
 import com.asaa.cloud.identity.CurrentUserService;
 import com.asaa.cloud.tenancy.Role;
 import com.asaa.cloud.tenancy.TenantAccess;
@@ -36,11 +38,13 @@ public class UsageController {
     private final CurrentUserService currentUser;
     private final TenantAccess access;
     private final UsageLedger ledger;
+    private final TransactionTemplate transaction;
 
-    UsageController(CurrentUserService currentUser, TenantAccess access, UsageLedger ledger) {
+    UsageController(CurrentUserService currentUser, TenantAccess access, UsageLedger ledger, TransactionTemplate transaction) {
         this.currentUser = currentUser;
         this.access = access;
         this.ledger = ledger;
+        this.transaction = transaction;
     }
 
     public record UsageLine(UUID projectId, String resourceType, String providerId, boolean simulated, boolean billable,
@@ -65,7 +69,12 @@ public class UsageController {
                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                       @Parameter(description = "Window end, exclusive (ISO-8601 instant)")
                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
-        access.require(currentUser.resolve(jwt), organizationId, Role.ADMIN, "usage.read");
+        AppUser user = currentUser.resolve(jwt);
+        return transaction.execute(status -> report(user, organizationId, from, to));
+    }
+
+    private UsageReport report(AppUser user, UUID organizationId, Instant from, Instant to) {
+        access.require(user, organizationId, Role.ADMIN, "usage.read");
         Instant now = Instant.now();
         Instant start = from != null ? from : LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1).atStartOfDay(ZoneOffset.UTC).toInstant();
         Instant end = to == null || to.isAfter(now) ? now : to;

@@ -61,8 +61,7 @@ class ObjectStorageIT {
 
     @Autowired
     MockMvc mvc;
-    @Autowired
-    JdbcClient jdbc;
+    private final JdbcClient jdbc = JdbcClient.create(PostgresSupport.owner());
     @Autowired
     StorageService storage;
 

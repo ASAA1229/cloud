@@ -17,6 +17,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -58,14 +59,18 @@ public class TenancyController {
     private final AuditChainVerifier auditChain;
     private final AuditService audit;
 
+    private final TransactionTemplate transaction;
+
     TenancyController(CurrentUserService currentUser, TenancyService tenancy, TenantAccess access,
-                      AuditEventRepository auditEvents, AuditChainVerifier auditChain, AuditService audit) {
+                      AuditEventRepository auditEvents, AuditChainVerifier auditChain, AuditService audit,
+                      TransactionTemplate transaction) {
         this.currentUser = currentUser;
         this.tenancy = tenancy;
         this.access = access;
         this.auditEvents = auditEvents;
         this.auditChain = auditChain;
         this.audit = audit;
+        this.transaction = transaction;
     }
 
     public record Me(UUID id, String email, boolean emailVerified, String displayName, List<TenancyService.OrganizationView> organizations) {
@@ -206,9 +211,12 @@ public class TenancyController {
     @GetMapping("/organizations/{organizationId}/audit-events")
     List<AuditView> auditEvents(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId,
                                 @RequestParam(defaultValue = "50") @Min(1) @Max(200) int limit) {
-        access.require(currentUser.resolve(jwt), organizationId, Role.ADMIN, "audit.list");
-        return auditEvents.findByOrganizationIdOrderByIdDesc(organizationId, PageRequest.of(0, limit)).stream()
-            .map(AuditView::of).toList();
+        AppUser user = currentUser.resolve(jwt);
+        return transaction.execute(status -> {
+            access.require(user, organizationId, Role.ADMIN, "audit.list");
+            return auditEvents.findByOrganizationIdOrderByIdDesc(organizationId, PageRequest.of(0, limit)).stream()
+                .map(AuditView::of).toList();
+        });
     }
 
     @Operation(operationId = "verifyAuditEvents", summary = "Check that no audit event was changed or removed (ADMIN+)",
@@ -217,8 +225,10 @@ public class TenancyController {
     @GetMapping("/organizations/{organizationId}/audit-events/verification")
     AuditChainVerifier.Result verifyAuditEvents(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID organizationId) {
         AppUser user = currentUser.resolve(jwt);
-        access.require(user, organizationId, Role.ADMIN, "audit.verify");
-        AuditChainVerifier.Result result = auditChain.verify(organizationId);
+        AuditChainVerifier.Result result = transaction.execute(status -> {
+            access.require(user, organizationId, Role.ADMIN, "audit.verify");
+            return auditChain.verify(organizationId);
+        });
         audit.success(user.getId(), organizationId, "audit.verify", "organization", organizationId);
         return result;
     }

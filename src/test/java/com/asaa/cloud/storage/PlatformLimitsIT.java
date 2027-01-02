@@ -67,8 +67,7 @@ class PlatformLimitsIT {
 
     @Autowired
     MockMvc mvc;
-    @Autowired
-    JdbcTemplate jdbc;
+    private final JdbcTemplate jdbc = DATABASE.owner();
 
     ApiTestSupport api;
 

@@ -19,6 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.asaa.cloud.audit.AuditService;
 import com.asaa.cloud.identity.AppUser;
+import com.asaa.cloud.rowsecurity.PlatformPath;
+import com.asaa.cloud.rowsecurity.RowSecurity;
 import com.asaa.cloud.tenancy.Role;
 import com.asaa.cloud.tenancy.TenantAccess;
 import com.asaa.cloud.web.ApiExceptions;
@@ -42,11 +44,13 @@ public class ApprovalService {
     private final PolicyService policies;
     private final TenantAccess access;
     private final AuditService audit;
+    private final RowSecurity rowSecurity;
     private final TransactionTemplate tx;
 
     ApprovalService(ApprovalRequestRepository approvals, CloudResourceRepository resources,
                     ResourceOperationRepository operations, OperationSettings settings, PolicyService policies,
-                    TenantAccess access, AuditService audit, PlatformTransactionManager transactionManager) {
+                    TenantAccess access, AuditService audit, RowSecurity rowSecurity,
+                    PlatformTransactionManager transactionManager) {
         this.approvals = approvals;
         this.resources = resources;
         this.operations = operations;
@@ -54,6 +58,7 @@ public class ApprovalService {
         this.policies = policies;
         this.access = access;
         this.audit = audit;
+        this.rowSecurity = rowSecurity;
         this.tx = new TransactionTemplate(transactionManager);
     }
 
@@ -170,7 +175,10 @@ public class ApprovalService {
     void expireOverdue() {
         try {
             tx.executeWithoutResult(status -> {
-                for (ApprovalRequest a : approvals.findTop50ByStateAndExpiresAtBeforeOrderByExpiresAt(ApprovalState.PENDING, Instant.now())) {
+                List<ApprovalRequest> overdue = rowSecurity.platform(PlatformPath.APPROVAL_EXPIRY, () ->
+                    approvals.findTop50ByStateAndExpiresAtBeforeOrderByExpiresAt(ApprovalState.PENDING, Instant.now()));
+                for (ApprovalRequest a : overdue) {
+                    rowSecurity.enter(a.getOrganizationId());
                     ApprovalRequest locked = approvals.lockByIdAndOrganizationId(a.getId(), a.getOrganizationId()).orElse(null);
                     if (locked == null || locked.getState() != ApprovalState.PENDING) {
                         continue;
