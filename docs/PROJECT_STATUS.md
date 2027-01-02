@@ -188,8 +188,8 @@ Branch `fix-docs-sync`. The documentation was checked against the code on `new` 
 **Latest observed main commit:** `e6bb2f69` (latest commit date 2026-12-30).  
 **Review basis:** GitHub default-branch commit history, open pull requests and open issues queried 2027-01-02.
 
-- PR #109 — Maven minor/patch dependency updates; open against `new` (updated 2027-01-02).
-- PR #108 — Oracle capacity retry and false-alarm fixes; open against `new`.
+- PR #109 — Maven minor/patch dependency updates; merged into `new` on 2027-01-02, after this review.
+- PR #108 — Oracle capacity retry and false-alarm fixes; merged into `new` on 2027-01-02, after this review. So were #110 and #111.
 - Issue #77 — dependency approval and policy-gate findings remain open. Keep unapproved dependencies and unresolved policy findings as blockers; do not infer production provider readiness from the Oracle adapter work.
 
 **Status interpretation:** Open pull requests are proposed work, not merged implementation. No epic state, completion score or release state is upgraded by this sync alone. Preserve existing feature and test evidence; re-evaluate each epic only when its acceptance criteria have new merged and verified evidence.

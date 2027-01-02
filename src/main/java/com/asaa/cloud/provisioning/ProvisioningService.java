@@ -243,7 +243,6 @@ public class ProvisioningService {
         if (waiting != null) {
             finishCancelled(waiting, resource, "Cancelled because the resource was deleted");
             operations.flush();
-            audit.success(user.getId(), organizationId, "operation.cancel", "operation", waiting.getId());
         }
         if (resource.getState() == ResourceState.DELETED) {
             return new Tracked(resource, null, null);
@@ -281,6 +280,10 @@ public class ProvisioningService {
                 operation.notBefore(tryEnds);
             }
             operation = operations.saveAndFlush(operation);
+        }
+        // Audit events are final and commit on their own, so they follow the last check that can still refuse the request.
+        if (waiting != null) {
+            audit.success(user.getId(), organizationId, "operation.cancel", "operation", waiting.getId());
         }
         audit.success(user.getId(), organizationId, "resource.delete", "resource", resource.getId());
         return new Tracked(resource, operation, null);

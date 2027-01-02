@@ -159,6 +159,31 @@ class OciProviderTest {
     }
 
     @Test
+    void lookingForWhatExistsNeverCreatesAnything() {
+        Map<String, Reference> references = subnet();
+        Request machine = machine(references);
+        Request rule = request("network.firewall-rule", Map.of("network", "n", "direction", "ingress", "protocol", "tcp",
+            "portFrom", 22, "portTo", 22, "source", "10.0.0.0/16", "action", "allow"), Map.of("network", references.get("network")));
+        Request missing = request("network.subnet", Map.of("network", "n", "cidr", "10.0.2.0/24"), Map.of("network", references.get("network")));
+        long changes = oracle.requests.stream().filter(r -> !r.startsWith("GET")).count();
+        for (Request request : List.of(machine, rule, missing, request("network.vpc", Map.of("cidr", "10.1.0.0/16"), Map.of()))) {
+            assertThat(provider.findCreated(request)).as(request.type()).isEqualTo(Outcome.failed(null));
+        }
+        // Any error, also one that trying again cannot help, means "not known".
+        oracle.failNext("GET", "/instances", 401, "NotAuthenticated", "x");
+        assertThat(provider.findCreated(machine).retryable()).isTrue();
+        assertThat(oracle.requests.stream().filter(r -> !r.startsWith("GET")).count()).isEqualTo(changes);
+
+        String ruleId = until(() -> provider.provision(rule)).providerResourceId();
+        assertThat(provider.findCreated(rule).providerResourceId()).isEqualTo(ruleId);
+        String machineId = until(() -> provider.provision(machine)).providerResourceId();
+        assertThat(provider.findCreated(machine).providerResourceId()).isEqualTo(machineId);
+        // Parts of the network may be missing, so it is not reported as ready.
+        Request network = new Request(references.get("network").resourceId(), ORG, PROJECT, "network.vpc", "thing", Map.of(), Map.of());
+        assertThat(provider.findCreated(network).accepted()).isTrue();
+    }
+
+    @Test
     void capacityLimitAndKeyErrorsHavePlainMessages() {
         Map<String, Reference> subnet = subnet();
         oracle.failNext("POST", "/instances", 500, "InternalError", "Out of host capacity.");
