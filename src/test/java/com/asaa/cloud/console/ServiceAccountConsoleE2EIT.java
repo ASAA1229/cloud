@@ -137,20 +137,20 @@ class ServiceAccountConsoleE2EIT {
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create key")).click();
             PlaywrightAssertions.assertThat(page.locator("#sa-key-form-error")).containsText("1 to 365");
 
-            page.onceDialog(dialog -> dialog.accept());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Revoke key ci")).click();
+            ConsoleDialogs.accept(page);
             PlaywrightAssertions.assertThat(page.locator("#sa-key-list")).containsText("Revoked");
             PlaywrightAssertions.assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Revoke key ci")))
                 .hasCount(0);
             assertThat(get("/api/v1/organizations/" + orgId + "/projects", secret)).as("revoked key").isEqualTo(401);
 
             // Cancelling the confirmation changes nothing.
-            page.onceDialog(dialog -> dialog.dismiss());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Disable deploy-bot")).click();
+            ConsoleDialogs.dismiss(page);
             PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("Active");
 
-            page.onceDialog(dialog -> dialog.accept());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Disable deploy-bot")).click();
+            ConsoleDialogs.accept(page);
             PlaywrightAssertions.assertThat(page.locator("#sa-list")).containsText("Disabled");
             PlaywrightAssertions.assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Disable deploy-bot")))
                 .hasCount(0);
@@ -158,7 +158,7 @@ class ServiceAccountConsoleE2EIT {
             PlaywrightAssertions.assertThat(page.locator("#sa-key-list")).not().containsText("Active");
 
             // Signing out removes the section.
-            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign out")).click();
+            ConsoleDialogs.signOut(page);
             page.waitForURL(console + "/");
             PlaywrightAssertions.assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign in"))).isVisible();
             PlaywrightAssertions.assertThat(section).isHidden();
@@ -233,7 +233,8 @@ class ServiceAccountConsoleE2EIT {
             PlaywrightAssertions.assertThat(page.locator("#role-list")).containsText("Owner");
             PlaywrightAssertions.assertThat(page.locator("#permission-table")).containsText("storage.object.put");
 
-            nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Settings")).click();
+            page.locator("#account-toggle").click();
+            page.locator("#account-menu").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Settings")).click();
             PlaywrightAssertions.assertThat(page.locator("#settings-facts")).containsText("Signed in as");
 
             nav.getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Compute")).click();
@@ -248,7 +249,7 @@ class ServiceAccountConsoleE2EIT {
                   body: JSON.stringify({ type: 'storage.bucket', name: 'web-files', settings: {} }) })).status""");
             assertThat(bucket).isEqualTo(202);
             page.evaluate("() => loadResources()");
-            Locator open = page.locator("#bucket-list").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Open bucket web-files"));
+            Locator open = page.locator("#resource-list").getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName("Open bucket web-files"));
             PlaywrightAssertions.assertThat(open).isVisible(new com.microsoft.playwright.assertions.LocatorAssertions.IsVisibleOptions().setTimeout(30_000));
             open.click();
             PlaywrightAssertions.assertThat(page.locator("#bucket-title")).containsText("web-files");
@@ -269,8 +270,8 @@ class ServiceAccountConsoleE2EIT {
             assertThat(shared.statusCode()).as("signed link works without signing in").isEqualTo(200);
             assertThat(shared.body()).isEqualTo("hello from the console");
 
-            page.onceDialog(dialog -> dialog.accept());
             page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Delete docs/notes.txt")).click();
+            ConsoleDialogs.accept(page);
             PlaywrightAssertions.assertThat(page.locator("#object-list")).containsText("This bucket is empty");
             PlaywrightAssertions.assertThat(page.locator("#link-box")).isHidden();
             assertThat(HTTP.send(HttpRequest.newBuilder(URI.create(link)).GET().build(), HttpResponse.BodyHandlers.ofString())
