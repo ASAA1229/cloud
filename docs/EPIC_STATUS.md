@@ -35,3 +35,13 @@ Normalized progress is now **38.1% across 86 requirement rows** using the common
 ## Documentation sync — 2026-12-19
 
 The generated matrix (`scripts/traceability.py`) has **95** rows, not 86. After this sync it records 54 planned, 8 in development, 5 implemented and 28 tested. With the common mapping (Planned=0, In development=0.50, Implemented=0.75, Tested=1.00): (54 × 0 + 8 × 0.50 + 5 × 0.75 + 28 × 1.00) / 95 = **37.6%**. Before this sync the matrix gave 57/7/3/28, which is 35.5% normalized, so the 38.1%/86-row figure in the 2026-12-19 monitoring addenda came from a miscount. The matrix's own credit mapping gives 34% overall. The epic states do not change. CLOUD-EPIC-05 stays NOT STARTED, because the only provider is simulated and no compute, storage, network, database or AI service exists.
+
+
+## Organization-wide epic and pending-work sync — 2027-01-02
+
+**Latest observed main commit:** recorded in the repository project-status document.  
+**Review basis:** GitHub default-branch commit history, open pull requests and open issues queried 2027-01-02.
+
+Cloud latest main commit e6bb2f69. PRs #109 and #108 remain open against `new`; issue #77 remains open for dependency approval and policy-gate findings.
+
+**Evidence rule:** No epic score or state is changed by an open PR, a planned task or a code-only merge. Retain each acceptance item until the required tests, runtime/business validation and owner approval are evidenced.

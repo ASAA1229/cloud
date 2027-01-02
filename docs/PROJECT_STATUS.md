@@ -184,3 +184,16 @@ Branch `fix-docs-sync`. The documentation was checked against the code on `new` 
 - Changed rows: PLT-04 promotion flow (Planned → Implemented: `dev`/`main` exist, PRs #31/#32/#34/#36, not enforced); PLT-07 non-local deployment (Planned → Implemented: Render/Vercel free-tier preview, no automated check); SEC-09 TLS (Planned → In development: HTTPS terminated by Render/Vercel only). Evidence or gaps were updated for TEN-01, RES-06, DEV-03, OBS-02, SEC-06 and PLT-03.
 - The hosted API at `asaa-cloud.onrender.com` exists: `/actuator/health` returned `UP` and `/api/v1/platform/overview` returned 200 at 2026-12-18 22:30 UTC, and `/api/v1/platform/console-config` names an Auth0 development tenant as issuer. It runs `main`, which does not contain the provisioning work. Later checks at 2026-12-19 07:45-07:50 UTC got 502 and then timed out, so it is not reliably available (free-tier instances sleep, and nothing has been diagnosed). No automated check watches it.
 - README, ARCHITECTURE, ROADMAP, TECHNOLOGY-STACK, IMPLEMENTATION-REPORT, THREAT-MODEL (unmodelled items listed) and MASTER-BASELINE (dated superseded notes; RP-3 closed) were brought in line with the code. PR #38 (policies and approvals) is open and is not counted.
+
+
+## Organization-wide documentation sync — 2027-01-02
+**Repository:** `ASAA1229/cloud`  
+**Default branch:** `main`  
+**Latest observed main commit:** `e6bb2f69` (latest commit date 2026-12-30).  
+**Review basis:** GitHub default-branch commit history, open pull requests and open issues queried 2027-01-02.
+
+- PR #109 — Maven minor/patch dependency updates; open against `new` (updated 2027-01-02).
+- PR #108 — Oracle capacity retry and false-alarm fixes; open against `new`.
+- Issue #77 — dependency approval and policy-gate findings remain open. Keep unapproved dependencies and unresolved policy findings as blockers; do not infer production provider readiness from the Oracle adapter work.
+
+**Status interpretation:** Open pull requests are proposed work, not merged implementation. No epic state, completion score or release state is upgraded by this sync alone. Preserve existing feature and test evidence; re-evaluate each epic only when its acceptance criteria have new merged and verified evidence.

@@ -63,3 +63,13 @@ No paid infrastructure, external cloud services or paid subscriptions were activ
 - **CLOUD-PW-07 (Resource control plane):** catalogue, lifecycle, async operations, idempotency and quotas are on `new` (PRs #35, #37), with the simulated provider only. Policy checks and approvals are PR #38 (open). None of it is on `dev` or `main` yet.
 - **CLOUD-PW-12 (Vercel/Render API integration):** the Render service does exist. The hosted API at `asaa-cloud.onrender.com` exists: `/actuator/health` returned `UP` and `/api/v1/platform/overview` returned 200 at 2026-12-18 22:30 UTC, and `/api/v1/platform/console-config` names an Auth0 development tenant as issuer. It runs `main`, which does not contain the provisioning work. Later checks at 2026-12-19 07:45-07:50 UTC got 502 and then timed out, so it is not reliably available (free-tier instances sleep, and nothing has been diagnosed). No automated check watches it.
 - **Progress figure:** The generated matrix (`scripts/traceability.py`) has **95** rows, not 86. After this sync it records 54 planned, 8 in development, 5 implemented and 28 tested. With the common mapping (Planned=0, In development=0.50, Implemented=0.75, Tested=1.00): (54 × 0 + 8 × 0.50 + 5 × 0.75 + 28 × 1.00) / 95 = **37.6%**. Before this sync the matrix gave 57/7/3/28, which is 35.5% normalized, so the 38.1%/86-row figure in the 2026-12-19 monitoring addenda came from a miscount. The matrix's own credit mapping gives 34% overall.
+
+
+## Organization-wide epic and pending-work sync — 2027-01-02
+
+**Latest observed main commit:** recorded in the repository project-status document.  
+**Review basis:** GitHub default-branch commit history, open pull requests and open issues queried 2027-01-02.
+
+Keep dependency approval/policy remediation (#77), Oracle capacity verification and provider-neutral security/cost controls open. PR #109 and #108 are not merged; simulated/provider work is not production readiness.
+
+**Evidence rule:** No epic score or state is changed by an open PR, a planned task or a code-only merge. Retain each acceptance item until the required tests, runtime/business validation and owner approval are evidenced.

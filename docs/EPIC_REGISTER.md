@@ -60,3 +60,10 @@ The normalized overall score uses the 86-row requirements matrix, not the six-ep
 ## Documentation sync — 2026-12-19
 
 The matrix has 95 rows; normalized progress is 37.6% (see EPIC_STATUS.md). The Render backend of the hosted preview exists and runs `main`; see PROJECT_STATUS.md.
+
+
+## Organization-wide scope and evidence sync — 2027-01-02
+
+Latest main evidence head observed: e6bb2f69. PRs #109/#108 remain open and issue #77 remains open for dependency approval/policy findings. Provider production readiness is not inferred.
+
+Review date: 2027-01-02. Open pull requests remain proposed work until merged and verified. Epic state, completion and release readiness remain evidence-gated.
