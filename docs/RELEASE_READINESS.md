@@ -44,3 +44,10 @@ Do not release or provision production infrastructure. Resolve owner-level branc
 ## Documentation sync — 2026-12-19
 
 The decision stays **NO-GO**. Correction to the 2026-12-19 addendum: the Render backend was created. The hosted API at `asaa-cloud.onrender.com` exists: `/actuator/health` returned `UP` and `/api/v1/platform/overview` returned 200 at 2026-12-18 22:30 UTC, and `/api/v1/platform/console-config` names an Auth0 development tenant as issuer. It runs `main`, which does not contain the provisioning work. Later checks at 2026-12-19 07:45-07:50 UTC got 502 and then timed out, so it is not reliably available (free-tier instances sleep, and nothing has been diagnosed). No automated check watches it. This is a free-tier preview, with no backups, monitoring or owned TLS. Progress is 37.6% normalized across 95 requirement rows (not 38.1% across 86); see PROJECT_STATUS.md.
+
+
+## Readiness evidence sync — 2027-01-02
+
+Current review 2027-01-02: latest main head e6bb2f69. Issue #77 remains open for dependency approval and policy findings; PR #109/#108 remain open. Keep real-provider and production release claims gated on security, credentials, cost approval, isolation and verified operational evidence.
+
+No release state is changed by this documentation sync.
