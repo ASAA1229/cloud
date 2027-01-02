@@ -95,7 +95,9 @@ Once it is active, set `ASAA_CLOUD_ROW_SECURITY=required`, so that a later chang
 1. **Without a deployment:** set `ASAA_CLOUD_ROW_SECURITY=off` and restart.
 2. **To the previous version:** deploy it. Nothing has to be undone in the database: the previous version works as the owner, for whom the policies do not count, and Flyway accepts a database that is ahead of it. `RowSecuritySetupIT` tests both.
 
-The migration reads and rewrites no rows. It needs each table for itself for a moment, and gives up after waiting 10 seconds for one; the deployment then fails, the previous version keeps running, and it can be started again.
+The migration reads and rewrites no rows. It needs each table for itself for a moment, and keeps it until the end, so live requests can wait while the migration waits. It therefore gives up after waiting 2 seconds for one table; the deployment then fails, the previous version keeps running, and it can be started again. Do not deploy while a backup or a long audit check is running.
+
+The role is checked when the application starts. After a change of the role or its membership, or a restore into the running database, restart the application: until then every database request fails (nothing is shown to the wrong person), although the health check stays green.
 
 ## Cost
 

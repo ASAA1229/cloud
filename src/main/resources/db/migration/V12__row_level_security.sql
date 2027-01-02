@@ -9,9 +9,10 @@
 --
 -- A new table with organization data needs a policy here and an entry in RowSecurity.GRANTS; RowSecurityIT fails without.
 
--- Each ALTER needs the table for itself for a moment. Give up rather than queue behind (and block) live requests: the
--- deployment then fails, the previous version keeps running, and it can be started again.
-SET LOCAL lock_timeout = '10s';
+-- Each ALTER needs the table for itself for a moment, and keeps it until the end. Waiting for one table therefore holds up
+-- live requests for the tables before it, so the wait for each is short: the deployment then fails, the previous version
+-- keeps running, and it can be started again. Do not deploy while a backup or a long audit check is running.
+SET LOCAL lock_timeout = '2s';
 
 -- Set for one transaction only. Not set, or reset to '' after an earlier transaction on the same connection: null, which
 -- equals nothing, so no row is visible.
