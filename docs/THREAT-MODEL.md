@@ -82,6 +82,18 @@ These have no attack surface yet, because the features do not exist: hypervisor 
 
 Provisioning and the Oracle Cloud provider were added as T19 to T27 on 2026-12-30. The provider is off by default and has not been verified against a real tenancy. **Not yet modelled here:** object storage in PostgreSQL, and the free-tier hosted preview of `main` (Render API with Neon PostgreSQL, Vercel console proxying `/api`, Auth0 development tenant). They need their own rows.
 
+### Personal data and erasure requests
+
+**There is no built or tested procedure for erasing a person's data**, neither in the API or console nor as a script. This section states what a request meets today; how it is answered is the owner's decision.
+
+- Name and email address are in `app_user`, and the addresses of invited people in `organization_invitation`. Removing somebody from an organization deletes the membership only.
+- An `app_user` row cannot simply be deleted: organizations, resources, approvals and other records refer to it. Signing in again fills in the name and address again.
+- Audit events hold no name or email address of their own. They identify a person by the internal user id (`actor_user_id`, and `target_id` for membership changes), which leads to a person only through `app_user`. Free text chosen by a user, such as an idempotency key, can appear in an event.
+- Since V10 the database refuses to change or delete audit events. Switching the triggers off and editing a row would break the organization's hash chain, and the verification would report it. Audit events therefore stay as they are when a request is handled.
+- The identity provider has its own copy of the account, backups keep earlier data until they are deleted, and uploaded files may contain anything.
+
+Open before people outside the project use the service: decide with legal advice whether keeping the internal id in the audit log is acceptable and for how long, then build and test the erasure of `app_user` and invitation data.
+
 ## 6. Review
 
 | Date | Reviewer | Result |

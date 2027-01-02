@@ -453,6 +453,7 @@ async function handleCallback() {
   }
   if (params.has("error")) {
     sessionStorage.removeItem(SIGNED_IN_KEY);
+    sessionStorage.removeItem(PLACE_KEY); // whoever signs in next in this tab may be somebody else
     if (!(pending.silent && ["login_required", "interaction_required", "consent_required"].includes(params.get("error")))) {
       showAuthError("Sign-in did not finish (" + params.get("error").replace(/_/g, " ") + "). Please try again.");
     }
@@ -944,14 +945,19 @@ function renderResources(allResources) {
       + (canWrite() ? "" : " A member of this organization can create one."));
 }
 
-/** Puts a resource the server just answered with into the list, without waiting for the next refresh. */
-function mergeResource(resource) {
+/**
+ * Puts a resource the server just answered with into the list, without waiting for the next refresh. `path` is the
+ * resourcesPath() the request was made for: returns false, and changes nothing, when another project is shown by now.
+ */
+function mergeResource(resource, path) {
+  if (path !== resourcesPath()) return false;
   workspace.turn++; // an answer that is still on its way is older than this one
   workspace.changedAt = Date.now();
   const list = (workspace.resources || []).slice();
   const at = list.findIndex(r => r.id === resource.id);
   if (at >= 0) list.splice(at, 1, resource); else list.push(resource);
   renderResources(list.filter(r => r.state !== "DELETED"));
+  return true;
 }
 
 function resourceRow(r) {
@@ -1049,13 +1055,14 @@ function routeLink(label, href, ariaLabel) {
 function powerActions(resource, after) {
   const make = (label, action, confirm) => {
     const b = button(label, async () => {
+      const path = resourcesPath();
       if (confirm && !await ask({ title: label + " " + resource.name + "?", action: label, danger: false,
         text: resource.simulated ? "Simulated: only the recorded state changes." : "" })) return;
-      const response = await apiFetch(resourcesPath() + "/" + resource.id + "/actions/" + action, { method: "POST" });
+      const response = await apiFetch(path + "/" + resource.id + "/actions/" + action, { method: "POST" });
       setText(after ? "instance-error" : "resource-form-error", response.ok ? "" : await problemText(response));
       if (response.ok) {
         notify(label + " requested for " + resource.name + (resource.simulated ? " (simulated)." : "."));
-        mergeResource(await response.json());
+        if (!mergeResource(await response.json(), path)) return;
       }
       await (after || (response.ok ? refreshAround : loadResources))();
     }, true);
@@ -1407,9 +1414,10 @@ async function createResource(event) {
     form.dataset.key = crypto.randomUUID();
   }
   const submit = form.querySelector("button[type=submit]");
+  const path = resourcesPath();
   submit.disabled = true;
   try {
-    const response = await apiFetch(resourcesPath(), {
+    const response = await apiFetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": form.dataset.key },
       body
@@ -1422,10 +1430,11 @@ async function createResource(event) {
     delete form.dataset.key;
     const created = await response.json();
     notify(created.state === "AWAITING_APPROVAL" ? created.name + " waits for an admin's approval." : created.name + " is being created" + (created.simulated ? " (simulated)." : "."));
+    if (path !== resourcesPath()) return; // another project is shown by now, perhaps with a form being filled in
     form.elements.namedItem("resourceName").value = "";
     toggleForm("resource", false);
     document.getElementById("resource-new").focus({ preventScroll: true });
-    mergeResource(created);
+    mergeResource(created, path);
     const row = document.querySelector("#resource-list [data-resource-id='" + created.id + "']");
     if (row) row.scrollIntoView({ block: "nearest", behavior: MOTION.matches ? "smooth" : "auto" });
     refreshAround(!!created.pendingApproval);
@@ -1437,12 +1446,13 @@ async function createResource(event) {
 }
 
 async function deleteResource(resource) {
+  const path = resourcesPath();
   if (!await ask({ title: "Delete " + resource.name + "?", text: "This cannot be undone.", action: "Delete" })) return;
-  const response = await apiFetch(resourcesPath() + "/" + resource.id, { method: "DELETE" });
+  const response = await apiFetch(path + "/" + resource.id, { method: "DELETE" });
   setText("resource-form-error", response.ok ? "" : await problemText(response));
   if (response.ok) {
     notify(resource.name + " is being deleted.");
-    mergeResource(await response.json());
+    if (!mergeResource(await response.json(), path)) return;
     await refreshAround(!!resource.pendingApproval);
   } else {
     await loadResources();
@@ -2545,12 +2555,13 @@ function renderInstance(r) {
   if (canWrite() && !r.activeOperation && r.state === "ACTIVE") buttons.push(...powerActions(r, () => loadInstance(r.id)));
   if (canWrite() && (r.activeOperation ? r.activeOperation.waitingForCapacity : r.state === "ACTIVE" || r.state === "FAILED")) {
     const remove = button("Delete", async () => {
+      const path = resourcesPath();
       if (!await ask({ title: "Delete " + r.name + "?", text: "This cannot be undone.", action: "Delete" })) return;
-      const response = await apiFetch(resourcesPath() + "/" + r.id, { method: "DELETE" });
+      const response = await apiFetch(path + "/" + r.id, { method: "DELETE" });
       setText("instance-error", response.ok ? "" : await problemText(response));
       if (!response.ok) return;
       notify(r.name + " is being deleted.");
-      mergeResource(await response.json());
+      if (!mergeResource(await response.json(), path)) return;
       window.location.hash = "#/compute";
     }, true);
     remove.classList.add("danger");

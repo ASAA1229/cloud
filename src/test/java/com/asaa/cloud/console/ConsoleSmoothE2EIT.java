@@ -131,6 +131,53 @@ class ConsoleSmoothE2EIT {
         }
     }
 
+    /** The answer to a create arrives after the person went to another project, and before that project's own list. */
+    @Test
+    void anAnswerForThePreviousProjectIsNotPutIntoTheNewList() {
+        try (BrowserContext context = browser.newContext()) {
+            Page page = signIn(context);
+            page.evaluate("async () => { await apiFetch(projectsPath(), { method: 'POST', headers: { 'Content-Type': 'application/json' },"
+                + " body: JSON.stringify({ slug: 'ops', name: 'Operations' }) }); await loadSignedInView(); }");
+            page.selectOption("#ws-project", new com.microsoft.playwright.options.SelectOption().setLabel("Operations · ops"));
+            open(page, "#/network");
+            page.fill("#resource-name", "ops-net");
+            click(page, "Create resource");
+            assertThat(page.locator("#resource-list")).containsText("Active", SLOW);
+            page.selectOption("#ws-project", new com.microsoft.playwright.options.SelectOption().setLabel("Web · web"));
+            assertThat(page.locator("#resource-list")).containsText("No resources");
+
+            page.fill("#resource-name", "late-net");
+            page.evaluate("() => { const real = fetch; window.fetch = async (url, options) => { const answer = await real(url, options);"
+                + " const wait = options && options.method === 'POST' ? 700 : String(url).endsWith('/resources') ? 1500 : 0;"
+                + " await new Promise(r => setTimeout(r, wait)); return answer; };"
+                + " window.mixed = false; new MutationObserver(() => { if (document.querySelector('#ws-project option:checked').textContent.includes('ops')"
+                + " && document.getElementById('resource-list').textContent.includes('late-net')) window.mixed = true; })"
+                + " .observe(document.getElementById('resource-list'), { childList: true, subtree: true, characterData: true }); }");
+            click(page, "Create resource");
+            page.selectOption("#ws-project", new com.microsoft.playwright.options.SelectOption().setLabel("Operations · ops"));
+            assertThat(page.locator("#resource-list")).containsText("ops-net");
+            page.waitForTimeout(2000);
+            assertThat(page.locator("#resource-list")).containsText("ops-net");
+            assertThat(page.evaluate("() => mixed || workspace.resources.some(r => r.name === 'late-net')")).isEqualTo(false);
+            page.selectOption("#ws-project", new com.microsoft.playwright.options.SelectOption().setLabel("Web · web"));
+            assertThat(page.locator("#resource-list")).containsText("late-net");
+        }
+    }
+
+    /** The session at the identity provider is over, so the next person in this tab may be somebody else. */
+    @Test
+    void anExpiredSessionForgetsTheChosenOrganization() {
+        try (BrowserContext context = browser.newContext()) {
+            Page page = signIn(context);
+            assertThat(page.evaluate("() => sessionStorage.getItem(PLACE_KEY) !== null")).isEqualTo(true);
+            open(page, "#/network");
+            context.clearCookies();
+            page.reload();
+            assertThat(page.locator("#signin-needed")).isVisible();
+            assertThat(page.evaluate("() => sessionStorage.length")).isEqualTo(0);
+        }
+    }
+
     @Test
     void nothingOfAnOrganizationOrASessionIsKept() {
         try (BrowserContext context = browser.newContext()) {

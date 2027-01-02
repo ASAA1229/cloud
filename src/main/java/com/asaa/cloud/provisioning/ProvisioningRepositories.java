@@ -109,6 +109,8 @@ interface ApprovalRequestRepository extends JpaRepository<ApprovalRequest, UUID>
     @Query("SELECT a FROM ApprovalRequest a WHERE a.resourceId = :resourceId AND a.state = com.asaa.cloud.provisioning.ApprovalState.PENDING")
     Optional<ApprovalRequest> lockPendingByResourceId(@Param("resourceId") UUID resourceId);
 
+    boolean existsByResourceIdAndState(UUID resourceId, ApprovalState state);
+
     Optional<ApprovalRequest> findFirstByResourceIdAndState(UUID resourceId, ApprovalState state);
 
     List<ApprovalRequest> findByOrganizationIdAndProjectIdAndState(UUID organizationId, UUID projectId, ApprovalState state);

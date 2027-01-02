@@ -73,6 +73,14 @@ class RetryPolicyTest {
         assertEquals(Action.FAIL, whileWaiting(Outcome.failed("refused"), 1, until).action());
     }
 
+    /** Such a call may have launched the machine, so the end of the wait is left to the worker, which looks for it. */
+    @Test
+    void aCallThatRanOutOfTimeNeverEndsAWait() {
+        assertEquals(Action.WAIT, whileWaiting(Outcome.outOfTime("slow"), 3, NOW.plusSeconds(2)).action());
+        assertEquals(Action.FAIL, whileWaiting(Outcome.inProgress("starting"), 3, NOW.plusSeconds(2)).action());
+        assertEquals(Action.FAIL, decide(Outcome.outOfTime("slow"), 1, false, NOW.plusSeconds(2)).action());
+    }
+
     @Test
     void theWaitEndsWithItsRealCause() {
         var d = whileWaiting(Outcome.retryLater("slow down", Obstacle.RATE_LIMITED, null), 1, NOW.plusSeconds(60));

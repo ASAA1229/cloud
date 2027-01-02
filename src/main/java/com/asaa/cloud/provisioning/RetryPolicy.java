@@ -44,7 +44,9 @@ final class RetryPolicy {
         }
         if (outcome.inProgress()) {
             Instant next = now.plus(backoff);
-            return next.isAfter(deadline)
+            // A slow call during a wait may have launched the machine: the worker looks for it once the wait is over.
+            boolean unknown = wait.waiting() && !outcome.accepted();
+            return next.isAfter(deadline) && !unknown
                 ? new Decision(Action.FAIL, null, reason + " (operation deadline reached)")
                 : new Decision(Action.WAIT, next, reason);
         }

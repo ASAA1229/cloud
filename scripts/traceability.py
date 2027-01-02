@@ -96,7 +96,7 @@ ROWS = [
     ("PRV-02", "PRV", "Local development adapter, clearly labelled as simulated", "Tested", "`src/main/java/com/asaa/cloud/provisioning/LocalSimulatedProvider.java`: creates no infrastructure; every resource shows `simulated: true`", "Disable with ASAA_CLOUD_LOCAL_SIMULATOR_ENABLED=false"),
     ("PRV-03", "PRV", "ASAA-owned infrastructure adapter (Linux + KVM/libvirt)", "Planned", "-", "Stage 3; needs a host"),
     ("PRV-04", "PRV", "Third-party infrastructure adapters (hybrid/private cloud)", "In development",
-     "Oracle Cloud adapter `src/main/java/com/asaa/cloud/provisioning/oci/` (machines, networks, subnets, incoming rules): off by default, one compartment, Always Free limits, listed organizations only, tag check before every change; a machine without free capacity waits up to 24 hours and is tried again about every 10 minutes (`CapacityWaitIT`); tested only against a local fake Oracle server (`OciProviderTest`, `OciProvisioningIT`), never against a real tenancy; `OracleConsoleE2EIT`",
+     "Oracle Cloud adapter `src/main/java/com/asaa/cloud/provisioning/oci/` (machines, networks, subnets, incoming rules): off by default, one compartment, Always Free limits, listed organizations only, tag check before every change; a machine without free capacity waits up to 24 hours and is tried again about every 10 minutes, each time checking role, policy and quotas again, and is looked for at Oracle before it is reported as failed (`CapacityWaitIT`); tested only against a local fake Oracle server (`OciProviderTest`, `OciProvisioningIT`), never against a real tenancy; `OracleConsoleE2EIT`",
      "Not verified: needs one run in the owner's tenancy (docs/ORACLE-PROVIDER.md). No drift detection; other clouds missing"),
 
     ("CMP-01", "CMP", "Virtual machines", "In development",
@@ -205,7 +205,7 @@ ROWS = [
     ("PLT-02", "PLT", "Local lab: app + PostgreSQL + Keycloak in Docker Compose; health, restart, persistence, safe binding", "Tested",
      "`scripts/compose-smoke.sh` via `.github/workflows/compose-smoke.yml`", "Phone LAN test (manual)"),
     ("PLT-03", "PLT", "Database migrations (Flyway) applied and validated", "Tested",
-     "Every `*IT` applies all migrations (V1..V7) to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test with data from an older schema"),
+     "Every `*IT` applies all migrations (V1..V11) to an empty database; JPA `ddl-auto: validate`", "Upgrade-path test with data from an older schema"),
     ("PLT-04", "PLT", "Promotion flow new > dev > main", "Implemented", "`dev` and `main` exist; promotions via PRs #31/#32 and #34/#36; CI runs on all three branches", "Not enforced: branches unprotected, no required checks or owner-authorization gate (issue #26)"),
     ("PLT-05", "PLT", "Performance and load testing", "Planned", "-", "-"),
     ("PLT-06", "PLT", "Failure and recovery testing", "In development",

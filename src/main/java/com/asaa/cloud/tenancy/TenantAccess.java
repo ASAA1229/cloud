@@ -39,6 +39,12 @@ public class TenantAccess {
         return membership;
     }
 
+    /** For background work on somebody's behalf: whether they still have at least this role. Nothing is audited. */
+    public boolean stillHas(UUID userId, UUID organizationId, Role required) {
+        return memberships.findById(new Membership.Key(organizationId, userId))
+            .filter(m -> m.getRole().atLeast(required)).isPresent();
+    }
+
     /**
      * Actions that only a person may take (IAM-10): creating organizations, changing memberships, managing service
      * accounts and API keys, and deciding approvals. A service account gets 403 and the attempt is audited.

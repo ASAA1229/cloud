@@ -61,6 +61,6 @@ The matrix has 95 rows; normalized progress is 37.6% (see EPIC_STATUS.md). The R
 
 ## Organization-wide scope and evidence sync — 2027-01-02
 
-Latest main evidence head observed: e6bb2f69. PRs #109/#108 remain open and issue #77 remains open for dependency approval/policy findings. Provider production readiness is not inferred.
+Latest main evidence head observed: e6bb2f69. PRs #108, #109, #110 and #111 were merged into `new` later that day; issue #77 remains open for dependency approval/policy findings. Provider production readiness is not inferred.
 
 Review date: 2027-01-02. Open pull requests remain proposed work until merged and verified. Epic state, completion and release readiness remain evidence-gated.

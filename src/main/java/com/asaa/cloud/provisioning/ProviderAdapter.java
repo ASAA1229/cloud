@@ -77,6 +77,16 @@ public interface ProviderAdapter {
      */
     Outcome provision(Request request);
 
+    /**
+     * What an earlier {@link #provision} left at the provider, asked once before a create is given up. It only reads:
+     * it must never create or change anything. Success: the resource exists and is ready. In progress: it exists but is
+     * not ready. {@link Outcome#failed}: it does not exist (the reason is null) or has ended (the reason says why).
+     * {@link Outcome#retryLater}: this could not be found out.
+     */
+    default Outcome findCreated(Request request) {
+        return Outcome.retryLater("Provider '" + id() + "' cannot look for a resource");
+    }
+
     /** Remove the resource identified by the id {@link #provision} returned. */
     Outcome deprovision(String providerResourceId, String type);
 
@@ -122,7 +132,9 @@ public interface ProviderAdapter {
         /** The provider has nothing free of this kind right now: a create waits and tries again for hours. */
         NO_CAPACITY,
         /** The provider asks for fewer requests; says nothing about the resource itself. */
-        RATE_LIMITED
+        RATE_LIMITED,
+        /** The adapter used up its time for this call; says nothing about whether the provider accepted the work. */
+        OUT_OF_TIME
     }
 
     /**
@@ -145,6 +157,16 @@ public interface ProviderAdapter {
         /** Accepted by the provider and not finished yet; {@code what} says what is being waited for. */
         public static Outcome inProgress(String what) {
             return new Outcome(false, null, what, true, true, null, null, null);
+        }
+
+        /** Nothing went wrong, but the time for this call ended before the provider was seen to accept the work. */
+        public static Outcome outOfTime(String what) {
+            return new Outcome(false, null, what, true, true, null, Obstacle.OUT_OF_TIME, null);
+        }
+
+        /** True when the provider has the resource and is still working on it. */
+        public boolean accepted() {
+            return inProgress && obstacle != Obstacle.OUT_OF_TIME;
         }
 
         /** Permanent failure: retrying cannot help (invalid request, unsupported, refused). */

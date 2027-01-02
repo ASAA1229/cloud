@@ -38,6 +38,6 @@ The generated matrix (`scripts/traceability.py`) has **95** rows, not 86. After 
 **Latest observed main commit:** recorded in the repository project-status document.  
 **Review basis:** GitHub default-branch commit history, open pull requests and open issues queried 2027-01-02.
 
-Cloud latest main commit e6bb2f69. PRs #109 and #108 remain open against `new`; issue #77 remains open for dependency approval and policy-gate findings.
+Cloud latest main commit e6bb2f69. PRs #108, #109, #110 and #111 were merged into `new` later that day; issue #77 remains open for dependency approval and policy-gate findings.
 
 **Evidence rule:** No epic score or state is changed by an open PR, a planned task or a code-only merge. Retain each acceptance item until the required tests, runtime/business validation and owner approval are evidenced.
