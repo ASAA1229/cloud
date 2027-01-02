@@ -53,6 +53,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class AuditExportController {
 
     static final Duration MAX_WINDOW = Duration.ofDays(366);
+    private static final int MAX_PAGE = 10000;
     static final String NDJSON = "application/x-ndjson";
     static final String NEXT_HEADER = "X-Next-After-Id";
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -89,7 +90,7 @@ public class AuditExportController {
                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
                                   @RequestParam(defaultValue = "0") @Min(0) long afterId,
-                                  @RequestParam(defaultValue = "1000") @Min(1) @Max(10000) int limit) {
+                                  @RequestParam(defaultValue = "1000") @Min(1) @Max(MAX_PAGE) int limit) {
         AppUser user = currentUser.resolve(jwt);
         List<AuditEvent> page = transaction.execute(status -> page(user, organizationId, format, from, to, afterId, limit));
         boolean more = page.size() > limit;
@@ -147,7 +148,7 @@ public class AuditExportController {
             throw new ApiExceptions.BadRequest("The window may span at most 366 days");
         }
         return events.findByOrganizationIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThanAndIdGreaterThanOrderByIdAsc(
-            organizationId, start, end, afterId, PageRequest.of(0, limit + 1));
+            organizationId, start, end, afterId, PageRequest.of(0, Math.min(limit, MAX_PAGE) + 1));
     }
 
     /** RFC 4180 quoting, plus formula neutralisation (OWASP CSV injection): a leading = + - @ tab or CR gets a quote. */

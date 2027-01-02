@@ -98,8 +98,11 @@ class RowSecurityIT {
             connection.setAutoCommit(false);
             try (var sql = connection.createStatement()) {
                 sql.execute("SET LOCAL ROLE " + ROLE);
-                if (organization != null) {
-                    sql.execute("SET LOCAL asaa.organization_id = '" + organization + "'");
+            }
+            if (organization != null) {
+                try (PreparedStatement set = connection.prepareStatement("SELECT set_config('asaa.organization_id', ?, true)")) {
+                    set.setString(1, organization.toString());
+                    set.execute();
                 }
             }
             try {

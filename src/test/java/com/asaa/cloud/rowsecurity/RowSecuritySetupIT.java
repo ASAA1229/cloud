@@ -120,11 +120,14 @@ class RowSecuritySetupIT {
             connection.setAutoCommit(false);
             ((RowSecurityDataSource.ScopedConnection) connection).scope(RowSecurityDataSource.Scope.organization(mine));
             for (String table : RowSecurity.GRANTS.keySet()) {
-                try (var sql = connection.createStatement(); var rows = sql.executeQuery("SELECT count(*), count(*) FILTER (WHERE "
-                        + Organizations.owner(table) + " IS DISTINCT FROM '" + mine + "') FROM " + table)) {
-                    rows.next();
-                    assertThat(rows.getLong(1)).as(table).isPositive();
-                    assertThat(rows.getLong(2)).as(table).isZero();
+                try (var sql = connection.prepareStatement("SELECT count(*), count(*) FILTER (WHERE "
+                        + Organizations.owner(table) + " IS DISTINCT FROM ?) FROM " + table)) {
+                    sql.setObject(1, mine);
+                    try (var rows = sql.executeQuery()) {
+                        rows.next();
+                        assertThat(rows.getLong(1)).as(table).isPositive();
+                        assertThat(rows.getLong(2)).as(table).isZero();
+                    }
                 }
             }
             connection.rollback();
